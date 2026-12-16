@@ -50,8 +50,7 @@ teste começa.
 
 ## Volumes (D1 + D2)
 
-Medidos no passo 03 (`dist/`, fatias de até 200 MiB). O índice SQLite
-continua estimado até o passo 04.
+Medidos nos passos 03 e 04 (`dist/`, fatias de até 200 MiB).
 
 | Item | Estimativa | Medido |
 |---|---|---|
@@ -59,4 +58,4 @@ continua estimado até o passo 04.
 | MXL | ~1,7 GB, ~9 fatias de 200 MB | 1,62 GB, 8 fatias |
 | MIDI | ~0,2 GB, 1 fatia | 1,11 GB, 6 fatias (o tar.gz comprimido era 214 MB) |
 | Total hospedado | ~2 GB | 2,72 GB, 14 fatias |
-| Índice SQLite comprimido | ~20 MB | ainda estimativa (passo 04) |
+| Índice SQLite comprimido | ~20 MB | 37,5 MiB (39,3 MB), acima do critério de 30 MB (passo 04) |
