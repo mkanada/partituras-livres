@@ -1,0 +1,20 @@
+# Dados grandes: ficam fora do git (ver docs/plano/02 a 04)
+PDMX.csv
+*.tar.gz
+catalog.db
+extraidas/
+dist/
+
+# Chaves de assinatura e caminhos locais do Android
+*.jks
+*.keystore
+app/android/key.properties
+app/android/local.properties
+app/android/.gradle/
+
+# Python
+__pycache__/
+
+# Configuração local do Claude Code: skills copiadas de outro projeto,
+# ainda não adaptadas (tirar esta linha quando forem versionadas)
+.claude/
