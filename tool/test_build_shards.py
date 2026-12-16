@@ -1,0 +1,250 @@
+"""Testes do passo 03 (pytest): tool/build_shards.py com dados sintéticos."""
+
+import csv
+import io
+import os
+import random
+import tarfile
+import zipfile
+import zlib
+from pathlib import Path
+
+import pytest
+
+import build_shards as bs
+
+
+def _escrever_csv(path: Path, linhas: list[dict]) -> None:
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(
+            f, fieldnames=["path", "mxl", "mid", "subset:no_license_conflict"]
+        )
+        w.writeheader()
+        w.writerows(linhas)
+
+
+def _escrever_tar(path: Path, arquivos: dict[str, bytes]) -> None:
+    with tarfile.open(path, "w:gz") as tar:
+        for nome, dados in arquivos.items():
+            info = tarfile.TarInfo(nome)
+            info.size = len(dados)
+            tar.addfile(info, io.BytesIO(dados))
+
+
+def _ler_entries(out: Path) -> list[dict]:
+    with open(out / "entries.csv", newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def _conteudo_esperado(entrada: dict) -> bytes:
+    """Bytes que o teste gravou no tar para esta entrada (ver fixture)."""
+    return CONTEUDOS[f"{entrada['kind']}/{entrada['hash']}"]
+
+
+CONTEUDOS: dict[str, bytes] = {}
+
+
+@pytest.fixture
+def pdmx(tmp_path):
+    """PDMX sintético: A e B permitidas, C não permitida, D sem arquivos (NA)."""
+    CONTEUDOS.clear()
+    src = tmp_path / "src"
+    src.mkdir()
+
+    _escrever_csv(
+        src / "PDMX.csv",
+        [
+            {
+                "path": "./data/1/11/QmA.json",
+                "mxl": "./mxl/1/11/QmA.mxl",
+                "mid": "./mid/1/11/QmA.mid",
+                "subset:no_license_conflict": "True",
+            },
+            {
+                "path": "./data/1/12/QmB.json",
+                "mxl": "./mxl/1/12/QmB.mxl",
+                "mid": "./mid/1/12/QmB.mid",
+                "subset:no_license_conflict": "True",
+            },
+            {
+                "path": "./data/1/13/QmC.json",
+                "mxl": "./mxl/1/13/QmC.mxl",
+                "mid": "./mid/1/13/QmC.mid",
+                "subset:no_license_conflict": "False",
+            },
+            {
+                "path": "./data/1/14/QmD.json",
+                "mxl": "NA",
+                "mid": "NA",
+                "subset:no_license_conflict": "True",
+            },
+        ],
+    )
+
+    mxl = {
+        "mxl/1/11/QmA.mxl": b"A" * 1000,
+        "mxl/1/12/QmB.mxl": b"<score-partwise>B</score-partwise>" * 30,
+        "mxl/1/13/QmC.mxl": b"C" * 500,  # não permitida
+        "mxl/9/99/QmZ.mxl": b"Z" * 500,  # fora do CSV
+    }
+    # QmB.mid falta no tar: deve ser contado como ausente, sem erro.
+    mid = {
+        "mid/1/11/QmA.mid": b"MThd" + bytes(range(256)) * 4,
+        "mid/1/13/QmC.mid": b"C" * 300,
+    }
+    for kind, arquivos in (("mxl", mxl), ("mid", mid)):
+        for nome, dados in arquivos.items():
+            CONTEUDOS[f"{kind}/{Path(nome).stem}"] = dados
+    _escrever_tar(src / "mxl.tar.gz", mxl)
+    _escrever_tar(src / "mid.tar.gz", mid)
+    return src
+
+
+def _rodar(src: Path, out: Path, shard_mb: float = 200.0) -> None:
+    rc = bs.main(["--src", str(src), "--out", str(out), "--shard-mb", str(shard_mb)])
+    assert rc == 0
+
+
+def test_selecao_so_obras_permitidas_e_na_contado_a_parte(pdmx):
+    sel = bs.ler_selecao(pdmx / "PDMX.csv")
+    assert sel.obras == 3  # A, B e D; C tem no_license_conflict False
+    assert sel.caminhos["mxl"] == {
+        "mxl/1/11/QmA.mxl": "QmA",
+        "mxl/1/12/QmB.mxl": "QmB",
+    }
+    assert sel.caminhos["mid"] == {
+        "mid/1/11/QmA.mid": "QmA",
+        "mid/1/12/QmB.mid": "QmB",
+    }
+    assert sel.sem_caminho == {"mxl": 1, "mid": 1}
+
+
+def test_hash_repetido_no_csv_e_erro(tmp_path):
+    csv_path = tmp_path / "PDMX.csv"
+    linha = {
+        "path": "./data/1/11/QmA.json",
+        "mxl": "./mxl/1/11/QmA.mxl",
+        "mid": "./mid/1/11/QmA.mid",
+        "subset:no_license_conflict": "True",
+    }
+    _escrever_csv(csv_path, [linha, dict(linha)])
+    with pytest.raises(ValueError, match="repetido"):
+        bs.ler_selecao(csv_path)
+
+
+def test_grava_so_entradas_permitidas(pdmx, tmp_path):
+    out = tmp_path / "dist"
+    _rodar(pdmx, out)
+
+    entradas = _ler_entries(out)
+    pares = sorted((e["kind"], e["hash"]) for e in entradas)
+    assert pares == [("mid", "QmA"), ("mxl", "QmA"), ("mxl", "QmB")]
+
+    nomes_nas_fatias = set()
+    for fatia in out.glob("*.zip"):
+        with zipfile.ZipFile(fatia) as zf:
+            nomes_nas_fatias.update(zf.namelist())
+    assert nomes_nas_fatias == {"QmA.mxl", "QmB.mxl", "QmA.mid"}
+
+
+def test_cada_entrada_confere_por_posicao_e_crc(pdmx, tmp_path):
+    out = tmp_path / "dist"
+    _rodar(pdmx, out)
+
+    entradas = _ler_entries(out)
+    assert entradas
+    for e in entradas:
+        offset, tamanho = int(e["data_offset"]), int(e["size"])
+        with open(out / e["shard"], "rb") as f:
+            f.seek(offset)
+            dados = f.read(tamanho)
+        assert len(dados) == tamanho
+        assert zlib.crc32(dados) == int(e["crc32"])
+        assert dados == _conteudo_esperado(e)
+
+
+def test_entradas_sao_sem_compressao(pdmx, tmp_path):
+    out = tmp_path / "dist"
+    _rodar(pdmx, out)
+    for fatia in out.glob("*.zip"):
+        with zipfile.ZipFile(fatia) as zf:
+            assert all(i.compress_type == zipfile.ZIP_STORED for i in zf.infolist())
+
+
+def test_troca_de_fatia_pelo_limite(tmp_path):
+    rng = random.Random(1)
+    origem = tmp_path / "mxl.tar.gz"
+    arquivos = {
+        f"mxl/0/{i:02d}/Qm{i:04d}.mxl": rng.randbytes(rng.randint(100, 900))
+        for i in range(30)
+    }
+    _escrever_tar(origem, arquivos)
+    esperados = {nome: Path(nome).stem for nome in arquivos}
+    out = tmp_path / "dist"
+    out.mkdir()
+
+    limite = 4000
+    tipo = bs.gravar_tipo("mxl", origem, esperados, out, limite)
+
+    assert len(tipo.fatias) > 1
+    for nome in tipo.fatias:
+        assert (out / nome).stat().st_size <= limite
+    assert tipo.encontrados == 30
+    assert tipo.ausentes == []
+    assert len(tipo.linhas) == 30
+
+    for h, kind, shard, offset, size, crc in tipo.linhas:
+        with open(out / shard, "rb") as f:
+            f.seek(offset)
+            dados = f.read(size)
+        assert zlib.crc32(dados) == crc
+        assert dados == arquivos[f"mxl/0/{int(h[2:]):02d}/{h}.mxl"]
+
+
+def test_troca_de_fatia_pelo_numero_de_entradas(tmp_path):
+    origem = tmp_path / "mid.tar.gz"
+    arquivos = {f"mid/0/Qm{i:02d}.mid": bytes([i]) * 10 for i in range(12)}
+    _escrever_tar(origem, arquivos)
+    esperados = {nome: Path(nome).stem for nome in arquivos}
+    out = tmp_path / "dist"
+    out.mkdir()
+
+    tipo = bs.gravar_tipo("mid", origem, esperados, out, 10**9, max_entries=5)
+
+    assert tipo.fatias == ["mid-000.zip", "mid-001.zip", "mid-002.zip"]
+    contagens = []
+    for nome in tipo.fatias:
+        with zipfile.ZipFile(out / nome) as zf:
+            contagens.append(len(zf.infolist()))
+    assert contagens == [5, 5, 2]
+
+
+def test_saida_deterministica(pdmx, tmp_path):
+    a = tmp_path / "a"
+    b = tmp_path / "b"
+    _rodar(pdmx, a)
+    _rodar(pdmx, b)
+    nomes = sorted(os.listdir(a))
+    assert nomes == sorted(os.listdir(b))
+    for nome in nomes:
+        assert (a / nome).read_bytes() == (b / nome).read_bytes()
+
+
+def test_execucao_nova_apaga_saidas_antigas(pdmx, tmp_path):
+    out = tmp_path / "dist"
+    out.mkdir()
+    (out / "mxl-009.zip").write_bytes(b"antigo")
+    (out / "entries.csv").write_text("velho")
+    _rodar(pdmx, out)
+    assert not (out / "mxl-009.zip").exists()
+    assert "velho" not in (out / "entries.csv").read_text()
+
+
+def test_arquivo_de_origem_ausente_da_erro(tmp_path):
+    with pytest.raises(SystemExit):
+        bs.main(["--src", str(tmp_path), "--out", str(tmp_path / "dist")])
+
+
+def test_shard_mb_deve_ser_positivo(pdmx, tmp_path):
+    with pytest.raises(SystemExit):
+        bs.main(["--src", str(pdmx), "--out", str(tmp_path), "--shard-mb", "0"])

@@ -19,9 +19,9 @@ Uso: `python3 tool/build_shards.py --src ~/dados/pdmx --out dist/ --shard-mb 200
    - ler os bytes;
    - gravar na fatia atual com `zipfile.ZIP_STORED`, nome interno
      `<hash>.mxl` (ou `.mid`);
-   - quando a fatia passar de `--shard-mb`, fechar e abrir a próxima
-     (`mxl-000.zip`, `mxl-001.zip`, …; nomes sem pastas, porque assets de
-     release do GitHub não têm pastas — D4).
+   - quando a fatia passaria de `--shard-mb` ou de 65.000 entradas, fechar
+     e abrir a próxima (`mxl-000.zip`, `mxl-001.zip`, …; nomes sem pastas,
+     porque assets de release do GitHub não têm pastas — D4).
 3. Depois de fechar cada fatia, reabri-la e, para cada entrada, calcular a
    **posição do dado**:
    `data_offset = header_offset + 30 + len(nome no cabeçalho local) + len(extra local)`
@@ -36,8 +36,9 @@ Uso: `python3 tool/build_shards.py --src ~/dados/pdmx --out dist/ --shard-mb 200
 
 - Manter cada fatia com < 65.535 entradas e < 4 GB, para não precisar de
   ZIP64 (com média ~8 KB por MXL, 200 MB ≈ 25 mil entradas: ok).
-- Os ~42 arquivos corrompidos do PDMX não têm MXL/MIDI: contá-los como
-  ausentes, sem erro.
+- Os arquivos corrompidos do PDMX aparecem no CSV com `NA` nos caminhos
+  `mxl` e `mid` (36 obras no filtro, não ~42): o script os conta como
+  "sem arquivo", sem erro.
 - Determinismo: ordenar a saída pela ordem do tar, para que reexecutar
   gere as mesmas fatias.
 - Escrever em `dist/` (fora do git, passo 01).
@@ -51,6 +52,19 @@ Uso: `python3 tool/build_shards.py --src ~/dados/pdmx --out dist/ --shard-mb 200
 
 ## Pronto quando
 
-- `dist/mxl-*.zip`, `dist/mid-*.zip` e `dist/entries.csv` gerados.
-- Para 1.000 entradas aleatórias, leitura por posição confere o CRC32.
-- Volumes reais anotados em `00-visao-geral.md` (substituir as estimativas).
+- [x] `dist/mxl-*.zip`, `dist/mid-*.zip` e `dist/entries.csv` gerados.
+- [x] Para 1.000 entradas aleatórias, leitura por posição confere o CRC32.
+- [x] Volumes reais anotados em `00-visao-geral.md` (substituir as estimativas).
+
+## Resultado (2026-12-16)
+
+- Filtro D1: 222.856 obras. 36 sem arquivo (`NA` nos dois tipos) e 0
+  ausentes no tar.
+- MXL: 222.820 entradas em 8 fatias (`mxl-000.zip` a `mxl-007.zip`), 1,62 GB.
+- MIDI: 222.820 entradas em 6 fatias (`mid-000.zip` a `mid-005.zip`), 1,11 GB.
+  Bem acima da estimativa de 0,2 GB: o `mid.tar.gz` de 214 MB está
+  comprimido, e a fatia "store" guarda os MIDI sem compressão.
+- `dist/entries.csv`: 445.640 linhas. Todas conferem em `data_offset`,
+  `size` e CRC32, e a assinatura de cada tipo (ZIP para MXL, `MThd` para MIDI).
+- Tempo de execução: 58 s, em streaming.
+- `tool/test_build_shards.py`: 11 testes passam (`pytest tool/`).

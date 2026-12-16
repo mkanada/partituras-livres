@@ -48,13 +48,15 @@ Nenhuma: todas registradas em `../DECISOES.md` (2026-12-16).
 Google Play (D7, passo 13). São 14 dias seguidos de espera depois que o
 teste começa.
 
-## Volumes estimados (D1 + D2)
+## Volumes (D1 + D2)
 
-| Item | Estimativa |
-|---|---|
-| Obras | 222.856 |
-| MXL | ~1,7 GB, ~9 fatias de 200 MB |
-| MIDI | ~0,2 GB, 1 fatia |
-| Índice SQLite comprimido | ~20 MB |
+Medidos no passo 03 (`dist/`, fatias de até 200 MiB). O índice SQLite
+continua estimado até o passo 04.
 
-Números a confirmar no passo 03 (os `.tar.gz` não estão mais no disco).
+| Item | Estimativa | Medido |
+|---|---|---|
+| Obras | 222.856 | 222.856 no filtro; 222.820 com MXL e MIDI |
+| MXL | ~1,7 GB, ~9 fatias de 200 MB | 1,62 GB, 8 fatias |
+| MIDI | ~0,2 GB, 1 fatia | 1,11 GB, 6 fatias (o tar.gz comprimido era 214 MB) |
+| Total hospedado | ~2 GB | 2,72 GB, 14 fatias |
+| Índice SQLite comprimido | ~20 MB | ainda estimativa (passo 04) |
