@@ -352,14 +352,3 @@ def test_indice_real_busca_cirilico_acha_obras():
         "SELECT count(*) FROM works_fts WHERE works_fts MATCH 'редберд'"
     ).fetchone()[0]
     assert n == 2  # artista "Редберд" em duas obras
-
-
-@real
-@pytest.mark.xfail(
-    strict=True,
-    reason="passo 04: index.sqlite.gz tem 37,5 MiB com o esquema do plano; "
-    "critério de 30 MB pendente de decisão (ver docs/plano/04)",
-)
-def test_indice_real_gz_abaixo_de_30_mb():
-    gz = REAL.parent / "index.sqlite.gz"
-    assert gz.stat().st_size < 30 * 1024 * 1024

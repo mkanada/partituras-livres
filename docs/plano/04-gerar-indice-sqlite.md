@@ -64,8 +64,8 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);  -- versão, data, contage
 
 ## Pronto quando
 
-- [ ] `index.sqlite.gz` < 30 MB. **Não atendido:** 37,5 MiB (39,3 MB).
-  Ver "Tamanho" abaixo.
+- ~~`index.sqlite.gz` < 30 MB~~. Critério retirado por decisão (2026-12-16):
+  não há limite de tamanho para o índice. Ficou com 37,5 MiB (39,3 MB).
 - [x] `SELECT count(*) FROM works` ≈ 222 mil: 222.820.
 - [x] Busca "dvorak" encontra obras de Dvořák (42 obras, inclusive as de
   Antonín Dvořák).
@@ -82,9 +82,8 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);  -- versão, data, contage
   (`integrity-check`, dentro do script).
 - Buscas: "dvorak" e "dvořák" acham 42 obras; "bach", 1.500; "редберд"
   (artista cirílico), 2.
-- `tool/test_build_index.py`: 16 testes com dados sintéticos e 5 sobre o
-  índice real. Quatro passam; o de tamanho está como `xfail` até o critério
-  ser decidido.
+- `tool/test_build_index.py`: 16 testes com dados sintéticos e 4 sobre o
+  índice real, todos passando.
 
 ### Decisões tomadas
 
@@ -101,10 +100,11 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);  -- versão, data, contage
   `mkanada/partituras-livres`, D4). A release ainda não existe: é o passo 06,
   que também versiona o `manifest.json` na raiz.
 
-### Tamanho: acima do critério
+### Tamanho: sem limite
 
-O plano estimava ~20 MB, e o medido é quase o dobro. Variantes medidas no
-índice real (gz):
+O plano estimava ~20 MB, e o medido é quase o dobro. Decidido manter o esquema
+do plano e não ter limite de tamanho. Variantes medidas no índice real (gz),
+para referência:
 
 | Variante | `index.sqlite.gz` |
 |---|---|
@@ -115,7 +115,5 @@ O plano estimava ~20 MB, e o medido é quase o dobro. Variantes medidas no
 | FTS5 com `detail=column` | 36,6 MiB |
 
 Os hashes `Qm…` (base58) são quase incompressíveis e aparecem duas vezes: na
-tabela e no índice UNIQUE. O esquema ficou como o plano pede. Falta decidir:
-(a) tirar o UNIQUE de `hash` (a unicidade continua checada na geração; perde-se
-só a busca por hash), e mesmo assim ficaria em 31 MB; ou (b) aceitar um limite
-maior, de 40 MB.
+tabela e no índice UNIQUE. Se algum dia o tamanho importar, tirar o UNIQUE de
+`hash` é a primeira opção (a unicidade continua checada na geração).
