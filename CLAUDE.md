@@ -11,6 +11,8 @@ Objetivo: app Android para qualquer pessoa baixar partituras do PDMX no celular.
   sem modo offline (D10).
 - Plano passo a passo: `docs/plano/00-visao-geral.md` (um arquivo por passo).
   Ao concluir um passo, marque as caixas no arquivo dele.
+- Fluxo de trabalho: trabalhe só na `main`. Não crie branches (nem por passo,
+  nem para PR); commit e push vão direto para `main`.
 - O código atual em `app/lib/` ainda é a versão desktop (lê `PDMX.csv`, extrai
   com `tar`); será substituído pelos passos 08–11.
 - Dados grandes (`PDMX.csv`, `*.tar.gz`, `dist/`) não vão para o git.
