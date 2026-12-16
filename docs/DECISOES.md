@@ -134,3 +134,7 @@ desde que se dê crédito ao dataset e ao artigo (Long et al., *PDMX: A
 Large-Scale Public Domain MusicXML Dataset for Symbolic Music Processing*,
 arXiv:2409.10831; Zenodo, DOI 10.5281/zenodo.15571083). O crédito deve
 aparecer no README do dataset hospedado e numa tela "Sobre" do app.
+
+**Versão do dataset usada:** PDMX **v9** (Zenodo, registro 15571083).
+Arquivos de origem conferidos por md5 em 2026-12-16: `PDMX.csv`,
+`mxl.tar.gz` e `mid.tar.gz` (ver passo 02).

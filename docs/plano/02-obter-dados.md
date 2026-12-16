@@ -16,13 +16,13 @@
 
 ## Tarefas
 
-- [ ] Baixar pelo navegador em https://zenodo.org/records/15571083
+- [x] Baixar pelo navegador em https://zenodo.org/records/15571083
   (o Zenodo devolveu 403 a acessos automatizados desta máquina; o navegador
   evita o bloqueio).
-- [ ] Guardar numa pasta fora do repositório, ex.: `~/dados/pdmx/`.
+- [x] Guardar numa pasta fora do repositório, ex.: `~/dados/pdmx/`.
   O `PDMX.csv` atual na raiz do projeto pode ser reaproveitado se o md5 bater.
-- [ ] Conferir: `md5sum PDMX.csv mxl.tar.gz mid.tar.gz`.
-- [ ] Anotar em `docs/DECISOES.md` (seção de licença) a versão usada: v9.
+- [x] Conferir: `md5sum PDMX.csv mxl.tar.gz mid.tar.gz`.
+- [x] Anotar em `docs/DECISOES.md` (seção de licença) a versão usada: v9.
 
 ## Pronto quando
 
