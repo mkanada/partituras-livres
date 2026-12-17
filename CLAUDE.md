@@ -19,5 +19,8 @@ PDMX no celular, com o nível de dificuldade de cada uma.
   nem para PR); commit e push vão direto para `main`.
 - O código atual em `app/lib/` ainda é a versão desktop (lê `PDMX.csv`, extrai
   com `tar`); será substituído pelos passos 13–16.
+- Renderizar partituras no app: é possível com o pacote Flutter
+  `verovio_flutter` (pub.dev, 0.3.3; plugin FFI do Verovio para Android, iOS e
+  web). O nome `verovio_flutter_bridge` não existe no pub.dev.
 - Dados grandes (`PDMX.csv`, `*.tar.gz`, `dist/`) não vão para o git.
 - Não colocar dados pessoais (ex.: destino do Hermes) nos arquivos do projeto.
