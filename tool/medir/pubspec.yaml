@@ -1,0 +1,18 @@
+name: medir_piano
+description: "Passo 07 do app Partituras Livres: mede cada obra de piano.csv com o Verovio."
+publish_to: none
+
+environment:
+  sdk: ^3.13.3
+
+# Ferramenta de linha de comando (PC). Usa o medidor do zywny-aprendizado, que
+# já lê o MusicXML pelo Verovio (regra do zywny: a informação musical sai do
+# Verovio). Os caminhos são os checkouts ao lado, como no zywny-aprendizado.
+dependencies:
+  zywny_aprendizado:
+    path: ../../../zywny-aprendizado
+  verovio:
+    path: ../../../verovio_flutter_bridge/verovio/bindings/dart
+
+dev_dependencies:
+  test: any
