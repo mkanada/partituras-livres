@@ -1,9 +1,9 @@
-# Passo 09 — Baixar partituras por `Range`
+# Passo 14 — Baixar partituras por `Range`
 
 **Objetivo:** substituir `lib/extractor.dart` (que usa `Process.start('tar')`,
 inviável no Android) por download direto dos bytes de cada arquivo.
 
-**Pré-requisitos:** passo 08.
+**Pré-requisitos:** passo 13.
 
 ## Tarefas
 

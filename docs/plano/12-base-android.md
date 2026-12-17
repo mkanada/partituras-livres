@@ -1,4 +1,4 @@
-# Passo 07 — Base do app Android
+# Passo 12 — Base do app Android
 
 **Objetivo:** deixar o projeto Flutter pronto para um app público.
 
@@ -15,8 +15,8 @@
   - ícone (`flutter_launcher_icons`).
 - [ ] **Permissões** em `app/android/app/src/main/AndroidManifest.xml`:
   - `android.permission.INTERNET` (hoje só existe nos manifestos debug/profile);
-  - `POST_NOTIFICATIONS` (Android 13+) se o passo 09 usar notificação de progresso;
-  - `WRITE_EXTERNAL_STORAGE` com `maxSdkVersion="28"`, só para Android ≤ 9 (passo 10).
+  - `POST_NOTIFICATIONS` (Android 13+) se o passo 14 usar notificação de progresso;
+  - `WRITE_EXTERNAL_STORAGE` com `maxSdkVersion="28"`, só para Android ≤ 9 (passo 15).
 - [ ] **Assinatura de release:**
   - gerar keystore com `keytool` **fora do repositório** e com backup
     (perder a chave impede atualizar o app por cima);
@@ -26,8 +26,8 @@
   - `sqflite` — abrir o índice;
   - `http` — `manifest.json`, índice e `Range`;
   - `crypto` — sha256 do índice;
-  - `share_plus`, `open_filex` — compartilhar/abrir (passo 10);
-  - `media_store_plus` (ou equivalente) — salvar em Downloads (passo 10);
+  - `share_plus`, `open_filex` — compartilhar/abrir (passo 15);
+  - `media_store_plus` (ou equivalente) — salvar em Downloads (passo 15);
   - `flutter_localizations` + `intl` — pt e en (D8);
   - remover `file_picker` (sem modo offline, D10).
 - [ ] Definir `minSdk` (sugestão: 24 / Android 7) e o `targetSdk` exigido

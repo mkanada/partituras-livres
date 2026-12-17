@@ -1,8 +1,8 @@
-# Passo 12 — Testes e APK
+# Passo 17 — Testes e APK
 
 **Objetivo:** garantir que funciona fora da máquina de desenvolvimento.
 
-**Pré-requisitos:** passos 07 a 11.
+**Pré-requisitos:** passos 12 a 16.
 
 ## Tarefas
 
@@ -15,10 +15,10 @@
   - lote de 100 obras.
 - [ ] Medir: tempo da primeira abertura, uso de memória, tamanho do APK.
 - [ ] `flutter build apk --release --split-per-abi` para testes no celular
-  e `flutter build appbundle --release` para a Play Store (passo 13).
+  e `flutter build appbundle --release` para a Play Store (passo 18).
 - [ ] Mandar o APK para o celular pelo Hermes (comando e destino no
   `~/.claude/CLAUDE.md` global; não copiar o destino para este repositório).
-  Atualizações só instalam por cima se a assinatura for a mesma (passo 07).
+  Atualizações só instalam por cima se a assinatura for a mesma (passo 12).
 
 ## Pronto quando
 

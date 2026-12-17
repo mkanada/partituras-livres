@@ -1,15 +1,15 @@
-# Passo 10 — Salvar, abrir e compartilhar
+# Passo 15 — Salvar, abrir e compartilhar
 
 **Objetivo:** os arquivos baixados ficam onde o usuário encontra, e abrem
 em outros apps.
 
-**Pré-requisitos:** passo 09.
+**Pré-requisitos:** passo 14.
 
 ## Tarefas
 
 - [ ] Salvar em `Download/Partituras PDMX/` (ou `Music/`):
   - Android 10+: MediaStore (sem permissão de armazenamento);
-  - Android ≤ 9: caminho público com `WRITE_EXTERNAL_STORAGE` (passo 07).
+  - Android ≤ 9: caminho público com `WRITE_EXTERNAL_STORAGE` (passo 12).
   - Não usar `File()` em pasta escolhida pelo usuário: no Android 11+ o
     acesso direto a pastas externas é bloqueado.
 - [ ] Tipos MIME: `.mxl` → `application/vnd.recordare.musicxml`,

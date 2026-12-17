@@ -1,10 +1,16 @@
-# Plano: app Android para baixar partituras do PDMX
+# Plano: app Android para baixar partituras de piano do PDMX
 
 Decisões que este plano segue: [`../DECISOES.md`](../DECISOES.md)
 (D1 só `no_license_conflict`, D2 sem PDF, D3 fatias ZIP + `Range`,
 D4 GitHub Releases, D5 índice SQLite, D6 "Partituras Livres" /
 `io.github.mkanada.partituraslivres`, D7 Google Play, D8 pt+en, D9 MIT,
-D10 só Android e sem modo offline).
+D10 só Android e sem modo offline, D11 só piano, D12 e D13 nível de
+dificuldade, D14 revisão de direitos).
+
+**Mudança de 2026-12-17:** o app é o mesmo, mas só com partituras de **piano**, e
+cada uma traz o **nível de dificuldade**, de 1 a 100, avaliado como na "Leitura
+à primeira vista" do zywny-aprendizado. Os projetos são separados: o app não
+depende do zywny nem se comunica com ele.
 
 ## Arquitetura alvo
 
@@ -12,11 +18,12 @@ D10 só Android e sem modo offline).
 PC (uma vez por versão do dataset)            GitHub Releases              Celular
 ---------------------------------             ---------------------        -------
 PDMX.csv + mxl.tar.gz + mid.tar.gz
-   │  tool/build_shards.py  (passo 03)
+   │  selecionar piano, medir, nivelar  (passos 06 a 09)
+   │  tool/build_shards.py  (passos 03 e 10)
    ├─► mxl-000.zip … mxl-00N.zip  ──────────►  mxl-*.zip   ◄── HTTP Range ── baixa 1 partitura
    ├─► mid-000.zip                ──────────►  mid-*.zip   ◄── HTTP Range ──      (alguns KB)
-   │  tool/build_index.py   (passo 04)
-   └─► index.sqlite.gz            ──────────►  index.sqlite.gz ◄── 1ª abertura (≈20 MB)
+   │  tool/build_index.py   (passos 04 e 10)
+   └─► index.sqlite.gz            ──────────►  index.sqlite.gz ◄── 1ª abertura
        manifest.json              ──────────►  manifest.json   ◄── toda abertura (versão, URLs, sha256)
 ```
 
@@ -31,26 +38,34 @@ Cada passo é um arquivo. Siga em ordem; cada um tem critérios de "pronto".
 | 03 | [03-gerar-fatias-zip.md](03-gerar-fatias-zip.md) | PC | reempacotar em fatias ZIP "store" |
 | 04 | [04-gerar-indice-sqlite.md](04-gerar-indice-sqlite.md) | PC | índice SQLite + FTS5 + manifest |
 | 05 | [05-validar-localmente.md](05-validar-localmente.md) | PC | servidor local com Range, amostras |
-| 06 | [06-hospedar.md](06-hospedar.md) | GitHub | release `dados-v1` e teste de Range |
-| 07 | [07-base-android.md](07-base-android.md) | app | pacote, nome, permissões, assinatura, deps |
-| 08 | [08-catalogo-sqlite-no-app.md](08-catalogo-sqlite-no-app.md) | app | baixar índice, consultas, busca |
-| 09 | [09-download-por-range.md](09-download-por-range.md) | app | baixar partituras com Range, fila, CRC |
-| 10 | [10-salvar-e-compartilhar.md](10-salvar-e-compartilhar.md) | app | Downloads/MediaStore, compartilhar, abrir com |
-| 11 | [11-interface-mobile.md](11-interface-mobile.md) | app | telas para celular, seleção, Sobre/créditos |
-| 12 | [12-testes-e-apk.md](12-testes-e-apk.md) | app | testes, APK release, envio pelo Hermes |
-| 13 | [13-publicacao.md](13-publicacao.md) | Play | teste fechado (12 testadores, 14 dias) e produção |
+| 06 | [06-selecionar-piano.md](06-selecionar-piano.md) | PC | filtrar piano de verdade, conferido na partitura |
+| 07 | [07-medir.md](07-medir.md) | PC | medir o que cada música exige |
+| 08 | [08-nivelar.md](08-nivelar.md) | PC | das medidas ao nível, 1 a 100 |
+| 09 | [09-calibrar.md](09-calibrar.md) | PC | conferir os níveis com peças conhecidas |
+| 10 | [10-refazer-fatias-e-indice.md](10-refazer-fatias-e-indice.md) | PC | fatias e índice só de piano, com nível |
+| 11 | [11-hospedar.md](11-hospedar.md) | GitHub | release `dados-v1` e teste de Range |
+| 12 | [12-base-android.md](12-base-android.md) | app | pacote, nome, permissões, assinatura, deps |
+| 13 | [13-catalogo-sqlite-no-app.md](13-catalogo-sqlite-no-app.md) | app | baixar índice, consultas, busca |
+| 14 | [14-download-por-range.md](14-download-por-range.md) | app | baixar partituras com Range, fila, CRC |
+| 15 | [15-salvar-e-compartilhar.md](15-salvar-e-compartilhar.md) | app | Downloads/MediaStore, compartilhar, abrir com |
+| 16 | [16-interface-mobile.md](16-interface-mobile.md) | app | telas para celular, seleção, Sobre/créditos |
+| 17 | [17-testes-e-apk.md](17-testes-e-apk.md) | app | testes, APK release, envio pelo Hermes |
+| 18 | [18-publicacao.md](18-publicacao.md) | Play | teste fechado (12 testadores, 14 dias) e produção |
 
 ## Decisões em aberto
 
-Nenhuma: todas registradas em `../DECISOES.md` (2026-12-16).
+- **Nome:** talvez "Partituras de Piano Livres" (D6). Decidir antes do passo 12; o
+  `applicationId` não muda depois de publicado.
+- **D14** (direitos) é proposta, a confirmar.
 
 **Comece cedo, em paralelo:** recrutar os 12 testadores do teste fechado da
-Google Play (D7, passo 13). São 14 dias seguidos de espera depois que o
+Google Play (D7, passo 18). São 14 dias seguidos de espera depois que o
 teste começa.
 
 ## Volumes (D1 + D2)
 
-Medidos nos passos 03 e 04 (`dist/`, fatias de até 200 MiB).
+Todos os instrumentos, medidos nos passos 03 e 04. Só com piano (passo 10), o
+censo prevê 18.025 obras, 181 MB de MXL e 75 MB de MIDI.
 
 | Item | Estimativa | Medido |
 |---|---|---|

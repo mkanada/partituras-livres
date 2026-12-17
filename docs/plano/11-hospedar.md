@@ -1,4 +1,4 @@
-# Passo 06 — Hospedar os dados no GitHub Releases
+# Passo 11 — Hospedar os dados no GitHub Releases
 
 **Objetivo:** publicar os arquivos de `dist/` como assets de uma release,
 com download parcial (`Range`) funcionando (D4).

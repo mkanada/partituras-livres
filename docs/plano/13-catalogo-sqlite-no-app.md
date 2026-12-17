@@ -1,9 +1,9 @@
-# Passo 08 — Catálogo SQLite no app
+# Passo 13 — Catálogo SQLite no app
 
 **Objetivo:** substituir `lib/catalog.dart` (CSV em memória) pelo índice
 SQLite baixado (D5).
 
-**Pré-requisitos:** passos 04 e 06 (ou o servidor local do passo 05), 07.
+**Pré-requisitos:** passos 04 e 11 (ou o servidor local do passo 05), 12.
 
 ## Tarefas
 
@@ -23,7 +23,9 @@ SQLite baixado (D5).
   - `worksOfComposer(name, {filter, limit, offset})` + contagem;
   - `search(query, {limit, offset, onlyDedup})` — `works_fts MATCH`,
     termos com prefixo (`"bach"*`), escapando aspas da entrada do usuário;
-  - ordenações: nome, popularidade (`n_views`), nota (`rating`).
+  - filtro por faixa de nível (`minLevel`, `maxLevel`) nas três consultas, e
+    `worksByLevel`; obra sem nível só aparece sem filtro;
+  - ordenações: nome, nível, popularidade (`n_views`), nota (`rating`).
 - [ ] Remover o código de localizar pasta/CSV (`candidateDirs`, `findCsv`,
   `detectLibDir`) e o parser de CSV.
 - [ ] Testes (`sqflite_common_ffi` para rodar no PC): índice pequeno de

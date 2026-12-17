@@ -1,6 +1,6 @@
 # Partituras Livres
 
-App Android para baixar, no celular, partituras do acervo
+App Android para baixar, no celular, partituras de piano do acervo
 [PDMX](https://doi.org/10.5281/zenodo.15571083): partituras de domínio público
 em MusicXML.
 
@@ -14,6 +14,8 @@ em MusicXML.
 
 ## O que o app vai fazer
 
+- Só partituras de piano, cada uma com um nível de dificuldade de 1 a 100
+  (D11 e D12).
 - Oferece só as obras com licença compatível (`no_license_conflict`, D1).
 - Entrega MusicXML comprimido (`.mxl`) e MIDI (`.mid`). Sem PDF (D2).
 - Baixa só os bytes de cada partitura, de arquivos hospedados no GitHub

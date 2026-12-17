@@ -97,7 +97,7 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);  -- versão, data, contage
 - Sem trigram. O filtro não tem kana nem ideogramas CJK, e hangul aparece só
   em poucos campos. O plano pedia só para avaliar.
 - `base_urls` usa a URL do plano (release `dados-v1` de
-  `mkanada/partituras-livres`, D4). A release ainda não existe: é o passo 06,
+  `mkanada/partituras-livres`, D4). A release ainda não existe: é o passo 11,
   que também versiona o `manifest.json` na raiz.
 
 ### Tamanho: sem limite

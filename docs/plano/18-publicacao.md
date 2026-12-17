@@ -1,8 +1,8 @@
-# Passo 13 — Publicação na Google Play
+# Passo 18 — Publicação na Google Play
 
 **Objetivo:** "Partituras Livres" disponível para qualquer pessoa na Play (D7).
 
-**Pré-requisitos:** passo 12. Conta pessoal da Play (já existe).
+**Pré-requisitos:** passo 17. Conta pessoal da Play (já existe).
 
 > **Comece já, em paralelo com os outros passos:** a conta pessoal foi
 > criada depois de 13/11/2023, então a Google exige um **teste fechado com
@@ -28,7 +28,7 @@
 ### Teste fechado
 - [ ] Criar o app no Play Console com o pacote
   `io.github.mkanada.partituraslivres` (D6) e ativar a assinatura de apps
-  da Play (a chave do passo 07 vira a chave de upload).
+  da Play (a chave do passo 12 vira a chave de upload).
 - [ ] `flutter build appbundle --release`; subir o `.aab` na faixa de
   teste fechado e adicionar os testadores.
 - [ ] Mandar aos testadores o link de inscrição e pedir que **não saiam do

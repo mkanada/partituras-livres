@@ -2,7 +2,8 @@
 
 Registro das decisões de arquitetura para transformar o navegador de
 partituras em um app Android que qualquer pessoa possa usar para baixar
-partituras do PDMX no celular.
+partituras **de piano** do PDMX no celular, com o nível de dificuldade de cada
+uma (D11 a D13, 2026-12-17).
 
 Plano de implementação: [`plano/`](plano/00-visao-geral.md).
 
@@ -68,7 +69,7 @@ por `raw.githubusercontent.com`; ele aponta para a tag dos dados.
 fica junto do código. Hugging Face e Cloudflare R2 continuam como
 alternativas; trocar de host é só mudar URLs no `manifest.json`.
 
-**A confirmar no passo 05/06:** que o download dos assets aceita `Range`
+**A confirmar no passo 05/11:** que o download dos assets aceita `Range`
 (resposta `206`) depois do redirecionamento.
 
 ---
@@ -91,6 +92,8 @@ títulos em russo, japonês etc. não são encontrados, e "dvorak" não acha
 - Nome: **Partituras Livres** (sem "MuseScore", que é marca registrada).
 - `applicationId`/`namespace`: **`io.github.mkanada.partituraslivres`**.
   Não pode mudar depois de publicado na Play.
+- **Em aberto (2026-12-17):** o nome talvez mude para "Partituras de Piano Livres".
+  Decidir, com o identificador, antes do passo 12.
 
 ---
 
@@ -101,7 +104,7 @@ títulos em russo, japonês etc. não são encontrados, e "dvorak" não acha
 **Consequência:** a conta foi criada depois de 13/11/2023, então a Google
 exige um **teste fechado com pelo menos 12 testadores inscritos por 14 dias
 seguidos** antes de liberar a produção. Os testadores devem ser recrutados
-cedo (ver passo 13). Também é obrigatória uma política de privacidade.
+cedo (ver passo 18). Também é obrigatória uma política de privacidade.
 
 ---
 
@@ -124,6 +127,42 @@ Arquivo `LICENSE` na raiz. Os dados continuam sob CC-BY 4.0 (seção abaixo).
 - Fora do escopo: modo offline em que o usuário traz o próprio `.tar.gz`
   (melhoria futura) e geração de PDF no celular (D2).
 - O legado `catalog.db` e `tool/make_catalog.py` será apagado no passo 01.
+
+---
+
+## D11 — Só piano, conferido na partitura (2026-12-17)
+
+**Decisão:** o app oferece só obras para piano: uma parte, duas pautas, com notas
+na pauta 2. A coluna `tracks` do PDMX não basta, porque piano é o instrumento
+padrão do MuseScore: das 183.767 obras marcadas como piano, só 18.025 passam.
+
+---
+
+## D12 — Nível de dificuldade igual ao do zywny-aprendizado (2026-12-17)
+
+**Decisão:** cada obra recebe um nível de 1 a 100, avaliado da mesma forma que a
+"Leitura à primeira vista" do zywny-aprendizado. O nível fica no índice e aparece
+nas telas. **Os projetos são separados:** só a ferramenta que gera os dados, no
+PC, usa o código de lá; o app não.
+
+**Por quê:** a coluna `complexity` do PDMX só vai de 0 a 3, e cerca de 90% das
+obras marcadas como piano têm 1.
+
+---
+
+## D13 — Nível por recursos e por carga, não por uma nota só (2026-12-17)
+
+**Decisão:** o nível é o maior entre o piso dos recursos usados e o piso da
+carga. O piloto mostrou que a nota única põe hinos simples no nível 99
+(`plano/08-nivelar.md`).
+
+---
+
+## D14 — Revisão de direitos (2026-12-17, proposta)
+
+**Proposta:** tirar obras de autores recentes, mesmo que marcadas como domínio
+público por quem as enviou. D1 só garante que os metadados não se contradizem: no
+censo há títulos de Maroon 5 e Lewis Capaldi, um risco num app público na Play.
 
 ---
 
