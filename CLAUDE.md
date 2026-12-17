@@ -21,9 +21,25 @@ PDMX no celular, com o nível de dificuldade de cada uma.
   com `tar`); será substituído pelos passos 13–16.
 - Renderizar partituras: é possível com o `verovio_flutter_bridge`, fork local
   do Verovio 6.4.1 (`~/rust_projects/verovio_flutter_bridge`, GitHub
-  `mkanada/verovio_flutter_bridge`). Ele exporta a partitura para `.vsb`, e o
-  pacote Flutter `score_bridge` (hoje em `~/IdeaProjects/zywny-comum/score_bridge`,
-  usado pelo zywny-aprendizado) a desenha com `CustomPaint`. Não é pacote do
-  pub.dev.
+  `mkanada/verovio_flutter_bridge`; não está no pub.dev). Os bindings Dart FFI
+  ficam em `verovio/bindings/dart` (`VerovioToolkit`). A `libverovio.so` já
+  existe para arm64-v8a, armeabi-v7a, x86 e x86_64 (13 a 21 MB cada, em
+  `android-libs/`) e precisa das fontes `verovio/data` (14 MB); não há projeto
+  Gradle, quem empacota é o app. **Não é preciso gerar o `.vsb`.** Opções
+  (testadas com um MXL do PDMX, ~50 ms para carregar e desenhar):
+  1. **SVG:** `setOptions(json)`, `loadZipDataBuffer(bytesDoMxl)` (aceita o MXL
+     como baixado) e `renderToSVG(página)`; no CLI, `verovio -t svg`. Opções de
+     layout para celular: `pageWidth`, `pageHeight`, `scale`,
+     `adjustPageHeight` (uma página comprida), `header`/`footer` = `none`,
+     `svgViewBox`. Para exibir, o fork só validou o SVG com `resvg` (Rust);
+     `flutter_svg` não foi testado.
+  2. **Cena em memória:** `setOutputTo('vsb-json')` antes de carregar,
+     `renderToBridgeJson()` e, no `score_bridge`, `VsbDocument.fromJson`.
+     É o mesmo desenho do `.vsb`, sem o zip, com cor e animação por nota (o
+     zywny-aprendizado usa assim). O `score_bridge` fica em
+     `~/IdeaProjects/zywny-comum/score_bridge` e desenha com `CustomPaint`.
+     No mesmo MXL: 446 KB, 171 ms.
+  3. **Só dados, sem desenho:** `renderToMusicJson` (estrutura sem layout),
+     `renderToMIDI`, `renderToTimemap`, `renderToPAE`, `getMEI`, `getHumdrum`.
 - Dados grandes (`PDMX.csv`, `*.tar.gz`, `dist/`) não vão para o git.
 - Não colocar dados pessoais (ex.: destino do Hermes) nos arquivos do projeto.
