@@ -18,6 +18,7 @@ import 'dart:io';
 
 import 'package:medir_piano/medida_piano.dart';
 import 'package:verovio/verovio.dart';
+import 'package:zywny_aprendizado/music_reading/music_verovio.dart' show MusicRead;
 import 'package:zywny_aprendizado/music_reading/music_toolkit.dart';
 
 const _bridge = '../../../verovio_flutter_bridge/verovio';
@@ -96,7 +97,7 @@ Future<void> main(List<String> args) async {
 Map<String, Object?> _medirArquivo(VerovioToolkit tk, String hash, String caminho) {
   try {
     final xml = File(caminho).readAsStringSync();
-    final lida = loadMusic(tk, xml);
+    final (lida, padrao) = _lerMusica(tk, xml);
     // O andamento está escrito quando a partitura traz um `<tempo>` com `mm`
     // (metrônomo); sem ele, o Verovio usa o padrão e a velocidade não vale.
     final escrito = RegExp(r'<tempo\b[^>]*\bmm="').hasMatch(tk.getMEI()) &&
@@ -106,9 +107,21 @@ Map<String, Object?> _medirArquivo(VerovioToolkit tk, String hash, String caminh
       bpm: lida.piece.tempoBpm ?? kAndamentoPadrao,
       escrito: escrito,
     );
-    return {'hash': hash, 'ok': true, ...medida};
+    return {'hash': hash, 'ok': true, if (padrao) 'formula_padrao': kFormulaPadrao, ...medida};
   } on Object catch (e) {
     return {'hash': hash, 'ok': false, 'erro': '$e'};
+  }
+}
+
+/// Lê a música. Sem nenhuma fórmula no MusicXML, o Verovio não tem como dar uma:
+/// assume-se 4/4 (o pedido do passo 07). A obra com fórmula escrita, que o
+/// Verovio não desenhou, não entra aqui e segue como erro.
+(MusicRead, bool) _lerMusica(VerovioToolkit tk, String xml) {
+  try {
+    return (loadMusic(tk, xml), false);
+  } on FormatException catch (e) {
+    if (!e.message.contains('não tem fórmula') || xml.contains('<time')) rethrow;
+    return (loadMusic(tk, comFormulaPadrao(xml)), true);
   }
 }
 

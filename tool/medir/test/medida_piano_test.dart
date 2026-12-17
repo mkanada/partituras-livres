@@ -120,4 +120,12 @@ void main() {
     expect(r['andamento'], 'padrao');
     expect(r['bpm'], 120);
   });
+
+  test('sem fórmula, o primeiro compasso ganha 4/4 antes dos atributos', () {
+    const xml = '<score-partwise><part-list/><part id="P1"><measure number="0">'
+        '<attributes><divisions>1</divisions></attributes></measure></part></score-partwise>';
+    final novo = comFormulaPadrao(xml);
+    expect(novo, contains('<measure number="0"><attributes><time><beats>4</beats>'
+        '<beat-type>4</beat-type></time></attributes><attributes><divisions>1'));
+  });
 }

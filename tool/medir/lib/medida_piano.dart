@@ -251,6 +251,23 @@ Map<String, Object?> medirPeca(
   };
 }
 
+/// A fórmula que se põe numa obra sem nenhuma (o passo 07: "assuma 4/4").
+const String kFormulaPadrao = '4/4';
+
+/// O MusicXML com a fórmula [kFormulaPadrao] no primeiro compasso da primeira
+/// parte, para a obra que o Verovio lê sem fórmula nenhuma. Só dá uma fórmula a
+/// quem não tem nenhuma: a obra com fórmula escrita não passa por aqui.
+String comFormulaPadrao(String xml) {
+  final parte = RegExp(r'<part\b[^>]*>').firstMatch(xml);
+  if (parte == null) throw const FormatException('sem parte no MusicXML');
+  final compasso = RegExp(r'<measure\b[^>]*>').matchAsPrefix(xml, parte.end) ??
+      RegExp(r'<measure\b[^>]*>').allMatches(xml, parte.end).first;
+  final fim = compasso.end;
+  const formula = '<attributes><time><beats>4</beats><beat-type>4</beat-type>'
+      '</time></attributes>';
+  return xml.substring(0, fim) + formula + xml.substring(fim);
+}
+
 /// Quantas notas de cada figura (valor, pontos e quiáltera), contadas nos ataques.
 Map<String, int> _figuras(List<MusicNote> ataques) {
   final saida = <String, int>{};
