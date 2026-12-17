@@ -181,7 +181,12 @@ regra, o catálogo seria principalmente hinos.
 tinham `Grand Piano`, e nenhuma das 19 obras de outro tipo tinha. Numa amostra
 nova de 40 excluídas, 38 eram hinos. As 2 restantes eram um estudo de Czerny e
 um cântico (falso positivo do estudo, que fica de fora). O hino nacional
-austríaco é `Piano` e continua dentro.
+austríaco é `Piano` e passa por esse filtro.
+
+**Complemento (2026-12-17):** cantos e corais com outro nome de parte saem pelo
+detector de escrita de piano (`tool/piano_style.py`), que lê só o MusicXML. Tira
+mais 524 obras; ficam 5.623. Validação e limites em
+`plano/06-selecionar-piano.md`.
 
 ---
 

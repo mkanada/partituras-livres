@@ -19,7 +19,9 @@ Filtros, nesta ordem (docs/plano/06):
    mais na pauta 2 (<staff>2</staff>, sem pausas) e claves de sol na pauta 1 e
    de fá na pauta 2 (a pauta dupla do piano; hinos a quatro vozes costumam
    ter duas claves de sol ou de fá).
-5. De 4 a 200 compassos: contados pelos <measure> do MXL (não pelo
+5. Escrita de piano, e não canto ou coral, pela textura (tool/piano_style.py).
+   As obras tiradas aqui vão para piano-fora.csv, com o motivo.
+6. De 4 a 200 compassos: contados pelos <measure> do MXL (não pelo
    song_length.bars do CSV, que erra em obras longas e curtas).
 
 Hinos a quatro vozes (SATB em duas pautas) são tirados pelo nome do
@@ -50,6 +52,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 import build_index as bi  # noqa: E402  (ler_entries, listar_fatias, Fatia)
+import piano_style  # noqa: E402  (escrita de piano x canto/coral)
 
 NA = "NA"
 PROGRAMA_PIANO = "0"
@@ -57,6 +60,7 @@ MIN_NOTAS_PAUTA2 = 8
 MIN_COMPASSOS = 4
 MAX_COMPASSOS = 200
 COLUNAS_PIANO = ["hash", "title", "composer", "compassos", "letra", "cifra", "dedup", "notas_pauta2"]
+COLUNAS_FORA = ["hash", "title", "motivo"]
 COLUNAS_AMOSTRA = [
     "hash", "title", "composer", "compassos", "letra", "cifra",
     "clave_pauta1", "clave_pauta2", "altura_media_pauta1", "altura_media_pauta2",
@@ -102,6 +106,7 @@ class Analise:
     nome_parte: str = ""     # <part-name> do instrumento (primeiro da partitura)
     letra: bool = False      # alguma <lyric>
     cifra: bool = False      # alguma <harmony> (cifra)
+    motivo: str = ""         # por que não é escrita de piano (só se passar em e_piano)
 
 
 def _nome(tag: str) -> str:
@@ -270,7 +275,11 @@ def _analisa_fatia(tarefa: tuple[str, list[tuple[str, int, int, int]]]):
                 saida.append((h, None, "posição ou CRC-32 não confere"))
                 continue
             try:
-                saida.append((h, analisa_xml(xml_do_mxl(dados)), None))
+                xml = xml_do_mxl(dados)
+                analise = analisa_xml(xml)
+                if e_piano(analise):
+                    analise.motivo = piano_style.motivo_nao_piano(piano_style.tracos(xml))
+                saida.append((h, analise, None))
             except (ValueError, KeyError, zipfile.BadZipFile, ET.ParseError) as e:
                 saida.append((h, None, f"{type(e).__name__}: {e}"))
     return saida
@@ -290,8 +299,8 @@ def _tarefas(out_dir: Path, fatias: dict[str, bi.Fatia]):
 
 # ---------------------------------------------------------------- principal
 
-def selecionar(src: Path, out_dir: Path, workers: int) -> tuple[list[dict], Counter]:
-    """Aplica os filtros e devolve as linhas de piano.csv e as contagens por etapa."""
+def selecionar(src: Path, out_dir: Path, workers: int) -> tuple[list[dict], list[dict], Counter]:
+    """Aplica os filtros: linhas de piano.csv, de piano-fora.csv e contagens por etapa."""
     cont: Counter = Counter()
     candidatas: dict[str, dict] = {}  # hash -> linha do PDMX.csv
     with open(src / "PDMX.csv", newline="", encoding="utf-8") as f:
@@ -328,6 +337,7 @@ def selecionar(src: Path, out_dir: Path, workers: int) -> tuple[list[dict], Coun
     cont["erros de leitura do MXL"] = len(erros)
 
     piano: list[dict] = []
+    fora: list[dict] = []
     for h, analise in analises.items():
         linha = candidatas[h]
         if len(analise.partes) == 2 and tem_pauta_dupla_em_varias_partes(analise):
@@ -348,12 +358,17 @@ def selecionar(src: Path, out_dir: Path, workers: int) -> tuple[list[dict], Coun
         compassos = analise.partes[0].medidas
         if not compassos_validos(compassos):
             continue
-        cont["5 de 4 a 200 compassos"] += 1
+        titulo = _valor(linha, "title") or _valor(linha, "song_name") or h[:12]
+        if analise.motivo:
+            cont[f"5x {analise.motivo}, fora"] += 1
+            fora.append({"hash": h, "title": titulo, "motivo": analise.motivo})
+            continue
+        cont["5 de 4 a 200 compassos e escrita de piano"] += 1
         if dedup:
             cont["5a … e sem duplicatas"] += 1
         piano.append({
             "hash": h,
-            "title": _valor(linha, "title") or _valor(linha, "song_name") or h[:12],
+            "title": titulo,
             "composer": _valor(linha, "composer_name"),
             "compassos": compassos,
             "letra": int(analise.letra),
@@ -365,14 +380,15 @@ def selecionar(src: Path, out_dir: Path, workers: int) -> tuple[list[dict], Coun
         for h, motivo in erros[:20]:
             print(f"  erro em {h}: {motivo}", file=sys.stderr)
     piano.sort(key=lambda r: r["hash"])
-    return piano, cont
+    fora.sort(key=lambda r: r["hash"])
+    return piano, fora, cont
 
 
-def gravar_piano(linhas: list[dict], destino: Path) -> None:
+def gravar_csv(linhas: list[dict], colunas: list[str], destino: Path) -> None:
     destino.parent.mkdir(parents=True, exist_ok=True)
     tmp = destino.with_suffix(".csv.tmp")
     with open(tmp, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=COLUNAS_PIANO)
+        w = csv.DictWriter(f, fieldnames=colunas)
         w.writeheader()
         w.writerows(linhas)
     os.replace(tmp, destino)
@@ -433,8 +449,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Amostra de {args.amostra} obras gravada em {destino}")
         return 0
 
-    piano, cont = selecionar(args.src, args.out, args.workers)
-    gravar_piano(piano, args.out / "piano.csv")
+    piano, fora, cont = selecionar(args.src, args.out, args.workers)
+    gravar_csv(piano, COLUNAS_PIANO, args.out / "piano.csv")
+    gravar_csv(fora, COLUNAS_FORA, args.out / "piano-fora.csv")
     sem_dup = sum(1 for r in piano if r["dedup"])
     letra_dup = sum(1 for r in piano if r["dedup"] and r["letra"])
     _imprimir_contagens(cont)
