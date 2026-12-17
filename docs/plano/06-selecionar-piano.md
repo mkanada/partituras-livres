@@ -32,8 +32,8 @@ Das 14.837, 3.664 têm letra. Muitas das outras também são hinos a quatro voze
 ## Pronto quando
 
 - [ ] 50 sorteadas e olhadas: 48 ou mais são para teclado a duas mãos.
-  Conferência por título (60 sorteadas, semente 7): 1 hino, ver resultado.
-  Falta olhar as partituras (não dá para fazer daqui).
+  Olhadas em 2026-12-17: **47 de 50** (3 são peças vocais com letra). Falta 1
+  para o critério; ver "Conferência visual".
 
 ## Acréscimos ao plano
 
@@ -84,5 +84,26 @@ Das 14.837, 3.664 têm letra. Muitas das outras também são hinos a quatro voze
   hino ("ST. OLAVE", de Robert Hudson). Canções infantis e um natal entram
   (não são hinos a quatro vozes).
 - **Amostra oficial de 50** (`dist/piano-amostra.csv`, semente 1): todas com
-  clave de sol e fá. Ainda não foram olhadas no MuseScore.
+  clave de sol e fá. Conferência visual abaixo.
 - **Hino nacional austríaco** (parte `Piano`): fica dentro.
+
+### Conferência visual (2026-12-17)
+
+As 50 obras da amostra (semente 1) foram renderizadas e olhadas (primeiros
+sistemas de cada uma). Como: MXL tirado da fatia, SVG pelo CLI do fork
+(`verovio -t svg --page-width 1400 --adjust-page-height --scale 45 --header none
+--footer none`) e foto com o Chromium headless. Não usei o MuseScore.
+
+- **47 de 50 são escrita de teclado a duas mãos.** Critério: 48.
+- **3 não são**: nº 6 ("Salmo 78B", melodia com três estrofes e cifras), nº 12
+  ("What will you do when the Judge appears", hino a quatro vozes com quatro
+  estrofes) e nº 26 ("la miséricorde du Seigneur", canto com letra e cifras).
+  Têm a parte `Piano`, por isso o filtro do nome não os pega. Os três têm letra.
+- **Duvidosos, contados como piano:** nº 13 (blocos de acordes em colcheias,
+  parte "Grand Piano, Piano") e nº 36 (textura coral, 3/4).
+- **Letra como filtro não serve:** 649 das 6.147 obras têm letra (10,6%), mas
+  metade parece arranjo de piano de canções (Billie Eilish, Lady Gaga,
+  "Spiderman") e há falsos positivos (Debussy, Scarlatti). Tirar tudo com letra
+  perderia essas obras.
+- Com 50 obras, 47 contra 48 está dentro da margem de erro (cerca de ±7 pontos).
+
