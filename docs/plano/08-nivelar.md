@@ -32,13 +32,122 @@ Saída por música: `nivel`, `fase`, `motivo` ("tercinas; mãos independentes"),
 
 ## Tarefas
 
-- [ ] Tabela recurso → nível **gerada** a partir da escada do zywny-aprendizado,
-  não copiada à mão: a escada muda.
-- [ ] Gravar a versão da escada e da regra em cada resultado.
-- [ ] Nível da música inteira: a janela no percentil 75. Guardar também trechos
-  fáceis de músicas difíceis, úteis para os níveis baixos.
-- [ ] Testes com peças mínimas, uma por recurso.
+- [x] Tabela recurso → nível **gerada** a partir da escada do zywny-aprendizado,
+  não copiada à mão: `tool/nivelar/lib/escada_zywny.dart` lê `sightSteps` (o
+  `unlocked` de cada passo), as figuras e armaduras das receitas, as fórmulas e
+  os limites de `SightHandLimits`. Gera `dist/nivelar/escada.json`.
+- [x] Gravar a versão da escada e da regra em cada resultado (`versao`: `escada
+  7b79c68 · regra 1`, o hash do zywny-aprendizado no momento da geração).
+- [x] Nível da música inteira: a janela no percentil 75. Os trechos (o nível de
+  cada janela de 8 compassos) ficam no resultado, para os níveis baixos.
+- [ ] Testes com peças mínimas, uma por recurso: **feitos para 9 dos 30 recursos**
+  da escada (os que o medidor enxerga e que monto sem ambiguidade: `triplet`,
+  `thirtySecond`, `tie`, `ledgerLines`, `doubleNotes`, `octaves`,
+  `repeatedNote`, `accidental`, `compoundMeter`). Passam pelo medidor de
+  verdade (`medirPeca`) e pela escada gerada. Faltam os outros 21, e há
+  recursos que o medidor não vê (ver "Limites" do passo 07).
 
 ## Pronto quando
 
 - [ ] Todo exercício gerado pela escada para o nível N é nivelado em N ± 5.
+  **Não atingido** (ver "Resultado"): 67,9% dos 7.200 exercícios.
+
+## Resultado (2026-12-17)
+
+Regra 1 (`tool/nivelar/lib/nivel_piano.dart`), escada do zywny-aprendizado no
+commit `7b79c68`. Os 30 recursos da escada, do `repeatedNote` (nível 8) ao
+`fastLeap` (90); armadura 0 a 7 (níveis 1 a 71); fórmulas 4/4 (1), 3/4 (6), 2/4
+(27), 6/8 (28), 12/8 (62); limite de abertura 12 (nível 1), 14 (61), 16 (81);
+polifonia numa mão, 4 (1) e 5 (61).
+
+**Curva de carga:** o percentil 90 da pontuação de cada nível (30 exercícios
+por subnível), em ordem crescente. Nível 1: 4,5; 20: 9,2; 40: 13,6; 60: 18,0;
+80: 18,8; 100: 21,8.
+
+**Exercícios (Pronto quando):** 4.891 de 7.200 dentro de ±5 (67,9%), com
+sementes que não são as da curva. Por faixa:
+
+| Níveis | Dentro de ±5 |
+|---|---|
+| 1 a 20 | 100% |
+| 21 a 40 | 83% |
+| 41 a 60 | 71% |
+| 61 a 80 | 38% |
+| 81 a 90 | 25% |
+| 91 a 100 | 15% |
+
+**Por que falha acima do 40.** A escada não tem recurso medível novo entre o 79
+e o 89, nem entre o 91 e o 100 (a última feature é `cadenza`, no 78, e a
+próxima é `fastLeap`, no 90). Esses níveis acrescentam harmonia e textura
+(`SightRecipe.harmony`, `devices`, `rightTextures`) que a partitura real não
+traz como recurso medido, e a pontuação quase não cresce neles (17 a 18). Com
+o que se mede, nenhuma regra separa o 80 do 89. No teste, a parte do nível
+atribuída pelos recursos chega ao nível do exercício em 0 de 60 nos 80, 85, 95
+e 100. Corrigir isso pede a escada ter recurso medível em cada nível, ou o
+medidor enxergar a harmonia e a textura; não é coisa da regra.
+
+**Música real (5.470 obras de piano, `dist/niveis.jsonl`):** mediana 81; 45%
+no 91 a 100; 52% no 81 a 100; confiança baixa em 3.485 (64%). É o problema do
+piloto, de novo. Não é bug: as janelas reais passam do teto da curva (21,8) e
+caem no 100, e o p75 das janelas leva a peça junto. Exemplos: Minueto em sol
+(Anh. 116) → 33 (tercinas); Mozart, Minueto em lá bemol (K. 15ff) → 46; Chopin,
+Estudo op. 10 nº 5 → 100.
+
+**Termos da pontuação que mais inflam** (média por janela real): `notas_s`
+(5,2), `salto` (4,4), `abertura` (1,7), `polifonia` (1,4). Nas janelas acima de
+21,8, `salto` vai a 10,8 e `notas_s` a 8,1. O `salto` é o **máximo** de taxa
+por janela: mediana 54 st/s na música real, e 268 janelas com exatamente 84,0.
+É um máximo, sensível a ornamento. Isso é a entrada do **passo 09** (pesos e
+estatística do salto); não mexi nos pesos nem no medidor aqui.
+
+## Escolhas deste passo (ver também `tool/nivelar/lib/`)
+
+- **Carga = a pontuação inteira** do `SightDifficulty` (com os pesos da zywny),
+  não só os quatro componentes que o plano cita. Os pesos saem no passo 09.
+- **Curva no percentil 90**, não na mediana: o piso é "o menor nível que
+  consegue exigir esta carga". Com a mediana, o exercício do topo de cada nível
+  subia de nível (63,7% dentro de ±5); com o p90, 67,9%.
+- **Recurso raro:** menos de 5% dos compassos da peça vira observação. Para
+  figuras, a conta é em notas: o medidor não guarda o compasso de cada figura.
+- **Figura que a escada não usa** herda o maior nível das figuras de até o
+  dobro ou a metade do valor (a semicolcheia pontuada, 18, herda do 9). A fusa
+  e as menores (6 tiques ou menos) são o recurso `thirtySecond`, no 53. Sem
+  vizinha, o topo (100).
+- **Constantes da peça inteira:** armadura, fórmula e figura com 5% das notas
+  ou mais valem para a peça toda, e não entram nas janelas.
+- **Limite acima do último da escada** (abertura acima de 16 semitons, polifonia
+  acima de 5 numa mão) é o nível 100: a escada nunca pede isso.
+- **Confiança baixa:** andamento padrão, ou os pisos de recursos e de carga (p75)
+  a mais de 30 de distância.
+- **Exercício medido como peça de uma janela:** o recurso conta em todos os
+  compassos (o exercício não tem compasso a compasso). Por isso a verificação
+  testa a regra contra o que o exercício é, não contra o medidor.
+
+## Limites
+
+- **O passo 09 precisa vir antes de usar os níveis.** Com os pesos de hoje, a
+  carga põe 45% da música real no 91 a 100. Não é para mostrar no app.
+- **O critério de ±5 não é alcançável só com o que se mede** nos níveis 79 a 89 e
+  91 a 100 (ver "Resultado"). Isso é uma decisão a tomar: mudar a escada (um
+  recurso medível em cada nível), mudar o medidor, ou aceitar faixas de nível
+  mais largas nesses trechos.
+- **21 recursos da escada sem peça mínima** (ver "Tarefas").
+- **Figuras:** o medidor não tem o compasso de cada figura, então o corte de 5%
+  das figuras é pela contagem de notas (proxy).
+- **Versão:** o `escada.json` grava o hash do zywny. Se a escada mudar, gere de
+  novo e nivele de novo; os resultados antigos dizem de que escada vieram.
+
+## Como rodar
+
+```
+cd tool/nivelar && dart pub get                         # uma vez
+cd tool/nivelar && dart run bin/gerar_escada.dart       # dist/nivelar/escada.json (~20 s)
+cd tool/nivelar && dart run bin/nivelar.dart            # dist/niveis.jsonl (precisa do passo 07)
+cd tool/nivelar && dart run bin/verificar_escada.dart   # o "pronto quando" (~1 min)
+cd tool/nivelar && dart test                            # regras e peças mínimas
+```
+
+O zywny-aprendizado é preciso ao lado (`../../../zywny-aprendizado`), como no
+passo 07. Cada linha de `dist/niveis.jsonl` tem `hash`, `ok`, `nivel`, `fase`,
+`motivo`, `confianca`, `pisos` (`recursos`, `carga`, `constantes`), `trechos`
+(`[de, ate, nivel]` por janela), `observacoes` e `versao`.

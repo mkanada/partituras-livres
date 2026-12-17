@@ -1,0 +1,18 @@
+name: nivelar_piano
+description: "Passo 08 do app Partituras Livres: nível de 1 a 100 de cada obra de piano."
+publish_to: none
+
+environment:
+  sdk: ^3.13.3
+
+# Ferramenta de linha de comando (PC). Usa a escada e o `SightDifficulty` do
+# zywny-aprendizado (D12 e D13) por dependência de caminho, e as medidas do
+# passo 07 (`tool/medir`). O app não depende de nada disto.
+dependencies:
+  zywny_aprendizado:
+    path: ../../../zywny-aprendizado
+  medir_piano:
+    path: ../medir
+
+dev_dependencies:
+  test: any
