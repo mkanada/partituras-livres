@@ -25,20 +25,23 @@ Das 14.837, 3.664 têm letra. Muitas das outras também são hinos a quatro voze
   `hash`, título, compositor, compassos, letra, cifra (e `dedup` e
   `notas_pauta2`).
 - [x] Manter as duplicatas: o app já tem o filtro "sem duplicatas" (`is_dedup`).
-  Com elas ficam 16.163 obras; sem elas, 13.284 (coluna `dedup`).
+  Com elas ficam 6.147 obras; sem elas, 5.145 (coluna `dedup`).
 - [x] Avaliar as 656 obras com duas partes em que há pauta dupla (melodia +
   piano, quatro mãos). Padrão: ficam fora. Contadas: 661 (ver resultado).
 
 ## Pronto quando
 
 - [ ] 50 sorteadas e olhadas: 48 ou mais são para teclado a duas mãos.
-  **Não atingido** (ver resultado): 31 das 50 são hinos a quatro vozes.
+  Conferência por título (60 sorteadas, semente 7): 1 hino, ver resultado.
+  Falta olhar as partituras (não dá para fazer daqui).
 
-## Acréscimo ao plano: claves de piano
+## Acréscimos ao plano
 
-Além dos filtros listados, exigi **clave de sol na pauta 1 e de fá na pauta 2**.
-Sem isso, a amostra tinha 5 de 50 hinos com duas claves de sol ou de fá; com
-o filtro, a amostra tem só claves de piano. Custa 1.605 obras (de 18.025).
+- **Claves de piano:** além dos filtros listados, sol na pauta 1 e fá na pauta 2
+  (acréscimo de 2026-12-17). Sem isso, havia hinos com duas claves iguais.
+- **Hinos fora (D15, 2026-12-17):** hinos a quatro vozes têm a parte
+  `Grand Piano`. Ficam fora pelo nome da parte. Medido em
+  `docs/DECISOES.md` (D15).
 
 ## Resultado (2026-12-17)
 
@@ -47,7 +50,7 @@ o filtro, a amostra tem só claves de piano. Custa 1.605 obras (de 18.025).
   Compassos = número de `<measure>` do MXL: a coluna `song_length.bars` do CSV
   dá resultados errados em obras longas e em fragmentos (ex.: "Scale" de 27 s
   com 1 compasso).
-- Contagens, conferidas com o censo:
+- Contagens:
 
   | Etapa | Obras | Censo |
   |---|---|---|
@@ -56,34 +59,30 @@ o filtro, a amostra tem só claves de piano. Custa 1.605 obras (de 18.025).
   | 3 só programa 0 | 183.767 | 183.767 |
   | 4 uma parte, duas pautas, 8+ notas na pauta 2 | 18.025 | 18.025 |
   | 4a … sem duplicatas | 14.837 | 14.837 |
-  | 4b … claves de sol e fá (acréscimo) | 16.420 (sem duplicatas: 13.509) | — |
-  | 5 de 4 a 200 compassos (MXL) | 16.163 (sem duplicatas: 13.284) | — |
+  | 4b … claves de sol e fá | 16.420 | — |
+  | 4x … fora: hinos (`Grand Piano`) | −10.019 | — |
+  | 4c/4d … não é hino (sem duplicatas) | 6.401 (5.367) | — |
+  | 5 de 4 a 200 compassos (MXL) | 6.147 (sem duplicatas: 5.145) | — |
 
-  Sem o filtro 4b, a etapa 5 sem duplicatas dava 14.565, igual ao censo (medido
-  numa execução anterior, com a contagem de compassos pelo MXL).
-- `dist/piano.csv`: 16.163 linhas; 3.399 com letra e sem duplicatas.
+  Sem os filtros de claves e de hinos, a etapa 5 sem duplicatas dava 14.565,
+  igual ao censo (medido numa execução anterior, com a contagem de compassos
+  pelo MXL).
+- `dist/piano.csv`: **6.147 linhas**, 5.145 sem duplicatas, 550 delas com letra.
 - Obras com duas partes em que uma tem pauta dupla: 661 (censo: 656). Ficam
   fora. A diferença de 5 não foi investigada.
 - Erros de leitura do MXL: 0. CRC-32 conferido em todas as leituras.
-- `tool/test_select_piano.py`: 37 testes com MXL sintéticos e um teste do
-  `piano.csv` real. `pytest tool/`: 78 passam.
+- `tool/test_select_piano.py`: 39 testes com MXL sintéticos e um teste do
+  `piano.csv` real.
 
-### Pronto não atingido: hinos
+### Conferência da seleção
 
-A amostra de 50 (`dist/piano-amostra.csv`, semente 1) foi conferida pelo título
-e pelo CSV, sem abrir a partitura. Marquei 31 de 50 como hinos ou hinos nacionais a
-quatro vozes (ex.: "… - Wm. J. Kirkpatrick", "… - J. H. Ruebush"). Eles têm
-claves de sol e fá, então o filtro estrutural não os separa.
-
-Testei outros sinais, com os mesmos 50 títulos:
-
-- Compositor em branco no CSV: pega 30 dos 31 hinos, mas também 72% de todo o
-  `piano.csv`. Não serve.
-- Gênero "classical" e "tags": não separam (os hinos têm as mesmas etiquetas).
-- Traços do MXL (vozes por pauta, acordes, pausas, notas por compasso,
-  letra, cifra): sobreposição grande. Nenhum separa bem.
-
-Decisão pendente: o plano diz que esses hinos são tocáveis, mas não são escrita
-de piano (seção "Armadilha"). Pela amostra, seriam cerca de 60% do catálogo
-(31 de 50, com margem de erro grande). Falta decidir o que fazer antes do
-passo 07.
+- **Hinos fora (40 excluídas, semente 7, por título):** 38 são hinos. Um
+  estudo de piano de Czerny ("Die Schule der linken Hand") foi excluído por
+  engano; é o único falso positivo visto. Dois cânticos em árabe ficam fora
+  (provável hino; não confirmei).
+- **Dentro (60 aceitas, semente 7, por título):** 58 são peças de piano. Um é
+  hino ("ST. OLAVE", de Robert Hudson). Canções infantis e um natal entram
+  (não são hinos a quatro vozes).
+- **Amostra oficial de 50** (`dist/piano-amostra.csv`, semente 1): todas com
+  clave de sol e fá. Ainda não foram olhadas no MuseScore.
+- **Hino nacional austríaco** (parte `Piano`): fica dentro.

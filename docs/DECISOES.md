@@ -132,7 +132,8 @@ Arquivo `LICENSE` na raiz. Os dados continuam sob CC-BY 4.0 (seção abaixo).
 
 ## D11 — Só piano, conferido na partitura (2026-12-17)
 
-**Decisão:** o app oferece só obras para piano: uma parte, duas pautas, com notas
+**Decisão:** o app oferece só obras para piano (hinos a quatro vozes ficam
+fora, ver D15): uma parte, duas pautas, com notas
 na pauta 2. A coluna `tracks` do PDMX não basta, porque piano é o instrumento
 padrão do MuseScore: das 183.767 obras marcadas como piano, só 18.025 passam.
 
@@ -163,6 +164,24 @@ carga. O piloto mostrou que a nota única põe hinos simples no nível 99
 **Proposta:** tirar obras de autores recentes, mesmo que marcadas como domínio
 público por quem as enviou. D1 só garante que os metadados não se contradizem: no
 censo há títulos de Maroon 5 e Lewis Capaldi, um risco num app público na Play.
+
+---
+
+## D15 — Hinos a quatro vozes ficam fora (2026-12-17)
+
+**Decisão:** o app não oferece hinos a quatro vozes (SATB escrito em duas pautas
+de piano), mesmo que sejam tocáveis no teclado. Ficam fora da seleção pelo nome
+da parte: `Grand Piano`, o nome que esse conjunto de hinos usa (passo 06).
+
+**Por quê:** o D11 pede piano, e esses hinos são uns 60% das obras que
+passavam pelos filtros de estrutura e de claves (10.019 de 16.420). Sem essa
+regra, o catálogo seria principalmente hinos.
+
+**Como foi medido:** em 50 obras com os títulos conferidos à mão, 30 de 31 hinos
+tinham `Grand Piano`, e nenhuma das 19 obras de outro tipo tinha. Numa amostra
+nova de 40 excluídas, 38 eram hinos. As 2 restantes eram um estudo de Czerny e
+um cântico (falso positivo do estudo, que fica de fora). O hino nacional
+austríaco é `Piano` e continua dentro.
 
 ---
 

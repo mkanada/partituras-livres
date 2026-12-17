@@ -22,7 +22,10 @@ Filtros, nesta ordem (docs/plano/06):
 5. De 4 a 200 compassos: contados pelos <measure> do MXL (não pelo
    song_length.bars do CSV, que erra em obras longas e curtas).
 
-Obras com duas partes em que uma tem pauta dupla (melodia + piano, quatro mãos)
+Hinos a quatro vozes (SATB em duas pautas) são tirados pelo nome do
+instrumento: "Grand Piano", o nome da parte nesse conjunto de hinos (ver
+docs/plano/06). A obra do hino nacional austríaco, que se chama "Piano",
+continua dentro. Obras com duas partes em que uma tem pauta dupla (melodia + piano, quatro mãos)
 ficam fora por padrão; são contadas à parte.
 
 As duplicatas ficam (subset:deduplicated vai na coluna `dedup`; o app filtra).
@@ -60,6 +63,7 @@ COLUNAS_AMOSTRA = [
     "indicio_piano",
 ]
 # Semitons de cada nota natural, a partir de C
+NOME_HINO = "Grand Piano"  # <part-name> dos hinos a quatro vozes deste conjunto
 SEMITONS = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 
 csv.field_size_limit(10**9)
@@ -95,6 +99,7 @@ class Parte:
 @dataclass
 class Analise:
     partes: list[Parte] = field(default_factory=list)
+    nome_parte: str = ""     # <part-name> do instrumento (primeiro da partitura)
     letra: bool = False      # alguma <lyric>
     cifra: bool = False      # alguma <harmony> (cifra)
 
@@ -152,6 +157,8 @@ def analisa_xml(xml: bytes) -> Analise:
     raiz = ET.fromstring(xml)
     analise = Analise()
     timewise = _nome(raiz.tag) == "score-timewise"
+    analise.nome_parte = next(
+        ((e.text or "").strip() for e in raiz.iter() if _nome(e.tag) == "part-name"), "")
     medidas_raiz = sum(1 for m in raiz if _nome(m.tag) == "measure")
     for elementos in _grupos_de_partes(raiz):
         parte = Parte()
@@ -192,8 +199,13 @@ def tem_claves_de_piano(analise: Analise) -> bool:
     return claves.get(1) == "G" and claves.get(2) == "F"
 
 
+def e_hino(analise: Analise) -> bool:
+    """Hino a quatro vozes deste conjunto: a parte se chama "Grand Piano" (docs/plano/06)."""
+    return analise.nome_parte == NOME_HINO
+
+
 def e_piano(analise: Analise) -> bool:
-    return e_estrutura_piano(analise) and tem_claves_de_piano(analise)
+    return e_estrutura_piano(analise) and tem_claves_de_piano(analise) and not e_hino(analise)
 
 
 def tem_pauta_dupla_em_varias_partes(analise: Analise) -> bool:
@@ -326,9 +338,13 @@ def selecionar(src: Path, out_dir: Path, workers: int) -> tuple[list[dict], Coun
         if not tem_claves_de_piano(analise):
             continue
         cont["4b … e claves de sol e fá"] += 1
+        if e_hino(analise):
+            cont["4x hinos (\"Grand Piano\"), fora"] += 1
+            continue
+        cont["4c … e não é hino"] += 1
         dedup = linha["subset:deduplicated"] == "True"
         if dedup:
-            cont["4c … e sem duplicatas"] += 1
+            cont["4d … e sem duplicatas"] += 1
         compassos = analise.partes[0].medidas
         if not compassos_validos(compassos):
             continue

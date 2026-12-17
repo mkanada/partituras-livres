@@ -41,9 +41,9 @@ def parte(pid="P1", pautas=2, notas=()):
     )
 
 
-def partitura(*partes):
+def partitura(*partes, nome="x"):
     lista = "".join(
-        f'<score-part id="{p}"><part-name>x</part-name></score-part>'
+        f'<score-part id="{p}"><part-name>{nome}</part-name></score-part>'
         for p in _ids(partes)
     )
     return (
@@ -103,6 +103,23 @@ def _claves(sol_fa=True, pauta2="F"):
         f'<clef number="1"><sign>{sinal1}</sign><line>2</line></clef>'
         f'<clef number="2"><sign>{pauta2}</sign><line>4</line></clef>'
     )
+
+
+def test_hino_grand_piano_fica_fora():
+    notas = [nota(pauta=2) for _ in range(9)]
+    hino = partitura(parte(notas=[_claves()] + notas), nome="Grand Piano")
+    an = sp.analisa_xml(hino.encode())
+    assert an.nome_parte == "Grand Piano"
+    assert sp.e_hino(an)
+    assert sp.tem_claves_de_piano(an)
+    assert not sp.e_piano(an)
+
+
+def test_piano_comum_nao_e_hino():
+    notas = [nota(pauta=2) for _ in range(9)]
+    an = sp.analisa_xml(partitura(parte(notas=[_claves()] + notas), nome="Piano").encode())
+    assert not sp.e_hino(an)
+    assert sp.e_piano(an)
 
 
 def test_claves_de_piano_sao_exigidas():
