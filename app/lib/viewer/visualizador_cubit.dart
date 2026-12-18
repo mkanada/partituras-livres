@@ -204,14 +204,16 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
     emit(state.copyWith(pagina: pagina));
   }
 
+  // As setas trocam de página na hora, sem animação: a animação da virada
+  // fica só para quando a música está tocando (quem a dirige é o player).
   void paginaAnterior() {
     if (state.pagina <= 0) return;
-    viewCubit.previousPage();
+    viewCubit.previousPage(animate: false);
   }
 
   void proximaPagina() {
     if (state.pagina >= state.paginas - 1) return;
-    viewCubit.nextPage();
+    viewCubit.nextPage(animate: false);
   }
 
   /// Play/pausa.
