@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:partituras_livres/catalog/catalog.dart';
+import 'package:partituras_livres/download/destino_publico.dart';
 import 'package:partituras_livres/download/fetcher.dart';
 import 'package:partituras_livres/download/queue.dart';
 import 'package:partituras_livres/remote/manifest.dart';
@@ -296,4 +297,156 @@ void main() {
     expect((await fila.contagem())[Situacao.ok], 0);
     await fila.fechar();
   });
+
+  group('cópia em Download (passo 15)', () {
+    Future<FilaDownload> abrirComDestino(
+      _DestinoFalso destino, {
+      int tentativas = 3,
+    }) => FilaDownload.abrir(
+      caminhoBanco: banco,
+      dirDestino: pastaBaixados,
+      fetcher: Fetcher(timeout: const Duration(seconds: 5)),
+      destino: destino,
+      tentativas: tentativas,
+      esperaBase: const Duration(milliseconds: 5),
+    );
+
+    test(
+      'cada arquivo pronto ganha cópia em Download, com o MIME certo',
+      () async {
+        final destino = _DestinoFalso();
+        final fila = await abrirComDestino(destino);
+        await fila.adicionar(catalogo.obras.take(2), manifest: manifesto());
+        await fila.iniciar();
+
+        final itens = await fila.itens();
+        expect(itens.every((i) => i.destino != null), isTrue);
+        final mxl = itens.firstWhere((i) => i.tipo == 'mxl');
+        expect(
+          destino.salvos.map((s) => s.nome),
+          contains(p.basename(mxl.caminho)),
+        );
+        final chamada = destino.salvos.firstWhere(
+          (s) => s.nome == p.basename(mxl.caminho),
+        );
+        expect(chamada.mime, 'application/vnd.recordare.musicxml');
+        expect(chamada.caminho, mxl.caminho);
+        expect(
+          destino.salvos.firstWhere((s) => s.mime == 'audio/midi'),
+          isNotNull,
+        );
+        await fila.fechar();
+      },
+    );
+
+    test(
+      'falha ao copiar para Download vira erro; tentarDeNovo recupera',
+      () async {
+        final destino = _DestinoFalso(falhas: 1);
+        final fila = await abrirComDestino(destino, tentativas: 1);
+        await fila.adicionar(catalogo.obras.take(1), manifest: manifesto());
+        await fila.iniciar();
+
+        final erro = (await fila.itens(situacao: Situacao.erro)).single;
+        expect(erro.erro, contains('sem espaço'));
+        expect(erro.destino, isNull);
+
+        expect(await fila.tentarDeNovo(), 1);
+        await fila.iniciar();
+        final c = await fila.contagem();
+        expect(c[Situacao.ok], 2);
+        expect(c[Situacao.erro], 0);
+        await fila.fechar();
+      },
+    );
+
+    test(
+      'remover apaga a cópia do app e a de Download, e libera a obra',
+      () async {
+        final destino = _DestinoFalso();
+        final fila = await abrirComDestino(destino);
+        await fila.adicionar(catalogo.obras.take(2), manifest: manifesto());
+        await fila.iniciar();
+
+        final mxl = (await fila.itens()).firstWhere(
+          (i) => i.obraId == 1 && i.tipo == 'mxl',
+        );
+        expect(await File(mxl.caminho).exists(), isTrue);
+        await fila.remover(mxl.id);
+
+        expect(await File(mxl.caminho).exists(), isFalse);
+        expect(destino.apagados, [mxl.destino]);
+        expect((await fila.itens()).any((i) => i.id == mxl.id), isFalse);
+        // A obra 1 ainda tem o MIDI, então continua marcada como baixada.
+        expect(await fila.obrasBaixadas([1, 2, 99]), {1, 2});
+        await fila.fechar();
+      },
+    );
+
+    test('se apagar em Download falhar, a fila não perde o item', () async {
+      final destino = _DestinoFalso(falhaAoApagar: true);
+      final fila = await abrirComDestino(destino);
+      await fila.adicionar(catalogo.obras.take(1), manifest: manifesto());
+      await fila.iniciar();
+
+      final item = (await fila.itens()).first;
+      await expectLater(
+        fila.remover(item.id),
+        throwsA(isA<DestinoException>()),
+      );
+      expect(await File(item.caminho).exists(), isTrue);
+      expect((await fila.itens()).length, 2);
+      await fila.fechar();
+    });
+
+    test('obrasBaixadas: só as que têm algum arquivo ok', () async {
+      final fila = await abrir();
+      await fila.adicionar(catalogo.obras.take(3), manifest: manifesto());
+      await fila.iniciar();
+      expect(await fila.obrasBaixadas([1, 2, 3]), {1, 2, 3});
+      expect(await fila.obrasBaixadas(const []), isEmpty);
+      await fila.fechar();
+    });
+
+    test('mimeDoTipo: MXL e MIDI', () {
+      expect(mimeDoTipo('mxl'), 'application/vnd.recordare.musicxml');
+      expect(mimeDoTipo('mid'), 'audio/midi');
+    });
+  });
+}
+
+class _Salvo {
+  _Salvo(this.caminho, this.nome, this.mime, this.destino);
+  final String caminho;
+  final String nome;
+  final String mime;
+  final String destino;
+}
+
+/// Destino público em memória: guarda o que foi "salvo" e "apagado".
+class _DestinoFalso implements DestinoPublico {
+  _DestinoFalso({this.falhas = 0, this.falhaAoApagar = false});
+
+  /// Quantas gravações falham antes de dar certo.
+  int falhas;
+  final bool falhaAoApagar;
+  final List<_Salvo> salvos = [];
+  final List<String> apagados = [];
+
+  @override
+  Future<String> salvar(String caminho, String nome, String mime) async {
+    if (falhas > 0) {
+      falhas--;
+      throw DestinoException('sem espaço em Download');
+    }
+    final destino = 'content://teste/${salvos.length + 1}';
+    salvos.add(_Salvo(caminho, nome, mime, destino));
+    return destino;
+  }
+
+  @override
+  Future<void> apagar(String destino) async {
+    if (falhaAoApagar) throw DestinoException('sem permissão para apagar');
+    apagados.add(destino);
+  }
 }

@@ -8,6 +8,7 @@ import 'package:sqflite/sqflite.dart';
 import '../catalog/catalog.dart';
 import '../diag/diag_log.dart';
 import '../remote/manifest.dart';
+import 'destino_publico.dart';
 import 'fetcher.dart';
 import 'nomes.dart';
 
@@ -24,6 +25,7 @@ class ItemDownload {
     required this.situacao,
     required this.tentativas,
     required this.erro,
+    required this.destino,
   });
 
   final int id;
@@ -32,7 +34,8 @@ class ItemDownload {
   /// `mxl` ou `mid`.
   final String tipo;
 
-  /// Onde o arquivo vai ficar (ou ficou), com o nome legível.
+  /// Onde o arquivo vai ficar (ou ficou), com o nome legível. É a cópia do
+  /// app: "Abrir com" e "Compartilhar" usam este caminho.
   final String caminho;
   final Situacao situacao;
 
@@ -41,6 +44,9 @@ class ItemDownload {
 
   /// Mensagem do último erro; `null` se não houve.
   final String? erro;
+
+  /// Cópia em Download (`content://` ou caminho), quando já foi salva.
+  final String? destino;
 }
 
 /// Fila de downloads de partituras (passo 14).
@@ -59,6 +65,7 @@ class FilaDownload {
     this._db,
     this.dirDestino,
     this._fetcher,
+    this._destino,
     this._paralelos,
     this._tentativasMax,
     this._esperaBase,
@@ -69,6 +76,7 @@ class FilaDownload {
   /// Pasta onde os arquivos prontos são gravados.
   final String dirDestino;
   final Fetcher _fetcher;
+  final DestinoPublico? _destino;
   final int _paralelos;
   final int _tentativasMax;
   final Duration _esperaBase;
@@ -97,14 +105,17 @@ CREATE TABLE fila (
   situacao TEXT NOT NULL,
   tentativas INTEGER NOT NULL DEFAULT 0,
   erro TEXT,
+  destino TEXT,
   UNIQUE (obra_id, tipo)
 )''';
 
   /// Abre (ou cria) a fila em [caminhoBanco]; os arquivos vão para [dirDestino].
+  /// Com [destino], cada arquivo pronto também é copiado para Download.
   static Future<FilaDownload> abrir({
     required String caminhoBanco,
     required String dirDestino,
     Fetcher? fetcher,
+    DestinoPublico? destino,
     int paralelos = 3,
     int tentativas = 3,
     Duration esperaBase = const Duration(seconds: 2),
@@ -112,8 +123,13 @@ CREATE TABLE fila (
     await Directory(dirDestino).create(recursive: true);
     final db = await openDatabase(
       caminhoBanco,
-      version: 1,
+      version: 2,
       onCreate: (db, _) => db.execute(_schema),
+      onUpgrade: (db, antiga, _) async {
+        if (antiga < 2) {
+          await db.execute('ALTER TABLE fila ADD COLUMN destino TEXT');
+        }
+      },
     );
     // Quem estava "baixando" quando o app fechou volta para a fila.
     await db.update(
@@ -126,6 +142,7 @@ CREATE TABLE fila (
       db,
       dirDestino,
       fetcher ?? Fetcher(),
+      destino,
       paralelos,
       tentativas,
       esperaBase,
@@ -233,6 +250,7 @@ CREATE TABLE fila (
       whereArgs: [id],
     )).single;
     final nome = linha['nome'] as String;
+    final tipo = linha['tipo'] as String;
     final destino = p.join(dirDestino, nome);
     final trecho = Trecho(
       url: Uri.parse(linha['url'] as String),
@@ -245,7 +263,12 @@ CREATE TABLE fila (
       await _gravar(id, Situacao.baixando, tentativas: tentativa);
       try {
         await _fetcher.baixar(trecho, destino);
-        await _gravar(id, Situacao.ok, tentativas: tentativa);
+        // Se a cópia em Download falhar, a linha vai para erro (e a próxima
+        // rodada baixa de novo, o que é barato: são poucos KB).
+        final salvo = _destino == null
+            ? null
+            : await _destino.salvar(destino, nome, mimeDoTipo(tipo));
+        await _gravar(id, Situacao.ok, tentativas: tentativa, destino: salvo);
         return;
       } catch (e) {
         final msg = e.toString();
@@ -270,10 +293,16 @@ CREATE TABLE fila (
     Situacao s, {
     required int tentativas,
     String? erro,
+    String? destino,
   }) async {
     await _db.update(
       'fila',
-      {'situacao': s.name, 'tentativas': tentativas, 'erro': erro},
+      {
+        'situacao': s.name,
+        'tentativas': tentativas,
+        'erro': erro,
+        'destino': destino,
+      },
       where: 'id = ?',
       whereArgs: [id],
     );
@@ -319,8 +348,42 @@ CREATE TABLE fila (
           situacao: Situacao.values.byName(l['situacao'] as String),
           tentativas: l['tentativas'] as int,
           erro: l['erro'] as String?,
+          destino: l['destino'] as String?,
         ),
     ];
+  }
+
+  /// Quais destas obras já têm um arquivo baixado (qualquer tipo). Usado para
+  /// marcar na lista e não baixar de novo.
+  Future<Set<int>> obrasBaixadas(Iterable<int> ids) async {
+    final lista = ids.toList();
+    if (lista.isEmpty) return {};
+    final marcas = List.filled(lista.length, '?').join(',');
+    final linhas = await _db.rawQuery(
+      'SELECT DISTINCT obra_id FROM fila '
+      'WHERE situacao = ? AND obra_id IN ($marcas)',
+      [Situacao.ok.name, ...lista],
+    );
+    return {for (final l in linhas) l['obra_id'] as int};
+  }
+
+  /// Tira um item da fila: apaga a cópia do app e a cópia em Download. Se a
+  /// cópia em Download não puder ser apagada, lança e não mexe na fila.
+  Future<void> remover(int id) async {
+    if (_emCurso.contains(id)) {
+      throw StateError('O arquivo está sendo baixado; espere terminar.');
+    }
+    final linhas = await _db.query('fila', where: 'id = ?', whereArgs: [id]);
+    if (linhas.isEmpty) return;
+    final linha = linhas.single;
+    final destino = linha['destino'] as String?;
+    if (destino != null && _destino != null) {
+      await _destino.apagar(destino);
+    }
+    final copia = File(p.join(dirDestino, linha['nome'] as String));
+    if (await copia.exists()) await copia.delete();
+    await _db.delete('fila', where: 'id = ?', whereArgs: [id]);
+    _mudou.add(null);
   }
 
   /// Quantos itens há em cada situação.

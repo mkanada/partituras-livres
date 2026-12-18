@@ -4,12 +4,15 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'baixados/tela_baixados.dart';
 import 'catalog/abrir_catalogo.dart';
 import 'catalog/catalog.dart';
 import 'diag/diag_entrega.dart';
 import 'diag/diag_log.dart';
 import 'diag/diag_relatorio.dart';
 import 'diag/diag_storage.dart';
+import 'download/abrir_fila.dart';
+import 'download/queue.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -79,6 +82,11 @@ class _BrowserPageState extends State<BrowserPage> {
   int workCount = 0;
   int composerCount = 0;
 
+  // downloads (passo 15): a fila abre na primeira vez que for preciso
+  Future<FilaDownload>? _abrindoFila;
+  // obras da lista que já têm arquivo baixado
+  Set<int> baixadas = {};
+
   // navegação por compositor
   String composerFilter = '';
   bool sortComposersByCount = false;
@@ -114,6 +122,7 @@ class _BrowserPageState extends State<BrowserPage> {
     DiagLog.soltarRetrato('catalogo');
     _composerSearchCtrl.dispose();
     catalog?.close();
+    _abrindoFila?.then((fila) => fila.fechar());
     _workSearchCtrl.dispose();
     _globalSearchCtrl.dispose();
     super.dispose();
@@ -172,6 +181,7 @@ class _BrowserPageState extends State<BrowserPage> {
       });
       _reloadComposers();
       _atualizarDepois();
+      _atualizarBaixadas();
     } catch (e, pilha) {
       DiagLog.erro('catálogo', e, pilha);
       if (mounted) setState(() => error = e.toString());
@@ -317,6 +327,7 @@ class _BrowserPageState extends State<BrowserPage> {
       worksTotal = total;
       worksHasMore = works.length < total;
     });
+    _atualizarBaixadas();
   }
 
   Future<void> _runGlobalSearch() async {
@@ -332,12 +343,78 @@ class _BrowserPageState extends State<BrowserPage> {
             ? 'Nenhum resultado para "$globalQuery".'
             : '${res.length} resultado(s).';
       });
+      _atualizarBaixadas();
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
+  Future<FilaDownload> _obterFila() => _abrindoFila ??= abrirFilaDownload();
+
+  /// Relê, da fila, quais obras das listas na tela já foram baixadas.
+  Future<void> _atualizarBaixadas() async {
+    try {
+      final fila = await _obterFila();
+      final ids = {
+        for (final w in works) w.id,
+        for (final w in globalResults) w.id,
+      };
+      final nova = await fila.obrasBaixadas(ids);
+      if (mounted) setState(() => baixadas = nova);
+    } catch (e, pilha) {
+      DiagLog.erro('marcar baixadas', e, pilha);
+    }
+  }
+
+  /// Põe a obra na fila (MXL e MIDI) e começa a baixar. Quem já está na fila
+  /// não entra de novo.
+  Future<void> _baixar(Work w) async {
+    try {
+      final fila = await _obterFila();
+      final manifest = await manifestParaDownload();
+      final novos = await fila.adicionar([w], manifest: manifest);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            novos == 0
+                ? 'Esta obra já está nos downloads.'
+                : 'Baixando ${w.song}...',
+          ),
+        ),
+      );
+      unawaited(fila.iniciar().then((_) => _atualizarBaixadas()));
+    } catch (e, pilha) {
+      DiagLog.erro('baixar obra', e, pilha);
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Não foi possível baixar: $e')));
+      }
+    }
+  }
+
+  Future<void> _abrirBaixados() async {
+    try {
+      final fila = await _obterFila();
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => TelaBaixados(fila: fila)),
+      );
+      _atualizarBaixadas();
+    } catch (e, pilha) {
+      DiagLog.erro('abrir baixados', e, pilha);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Não foi possível abrir os downloads: $e')),
+        );
+      }
+    }
+  }
+
   void _showWorkDetail(Work w) {
+    final jaBaixada = baixadas.contains(w.id);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -370,6 +447,20 @@ class _BrowserPageState extends State<BrowserPage> {
           ),
         ),
         actions: [
+          if (jaBaixada)
+            const Padding(
+              padding: EdgeInsets.only(right: 8),
+              child: Text('Já baixada'),
+            )
+          else
+            FilledButton.icon(
+              icon: const Icon(Icons.download),
+              label: const Text('Baixar'),
+              onPressed: () {
+                Navigator.pop(ctx);
+                _baixar(w);
+              },
+            ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Fechar'),
@@ -401,6 +492,11 @@ class _BrowserPageState extends State<BrowserPage> {
       appBar: AppBar(
         title: const Text('Partituras Livres'),
         actions: [
+          IconButton(
+            tooltip: 'Baixados',
+            icon: const Icon(Icons.download_done_outlined),
+            onPressed: _abrirBaixados,
+          ),
           IconButton(
             tooltip: 'Enviar relatório de diagnóstico',
             icon: const Icon(Icons.bug_report_outlined),
@@ -661,6 +757,7 @@ class _BrowserPageState extends State<BrowserPage> {
                 );
               }
               final w = list[i];
+              final baixada = baixadas.contains(w.id);
               return ListTile(
                 dense: true,
                 title: Text(
@@ -673,14 +770,21 @@ class _BrowserPageState extends State<BrowserPage> {
                     if (globalMode) w.composerDisplay,
                     if (w.title.isNotEmpty && w.title != w.song) w.title,
                     w.level == null ? 'sem nível' : 'nível ${w.level}',
+                    if (baixada) 'baixada',
                   ].join(' • '),
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12),
                 ),
-                trailing: IconButton(
-                  tooltip: 'Detalhes',
-                  icon: const Icon(Icons.info_outline),
-                  onPressed: () => _showWorkDetail(w),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (baixada) const Icon(Icons.download_done, size: 18),
+                    IconButton(
+                      tooltip: 'Detalhes',
+                      icon: const Icon(Icons.info_outline),
+                      onPressed: () => _showWorkDetail(w),
+                    ),
+                  ],
                 ),
                 onTap: () => _showWorkDetail(w),
               );
