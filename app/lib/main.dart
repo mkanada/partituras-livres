@@ -1,10 +1,7 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as p;
-import 'package:shared_preferences/shared_preferences.dart';
 
-import 'catalog.dart';
-import 'extractor.dart';
+import 'catalog/abrir_catalogo.dart';
+import 'catalog/catalog.dart';
 
 void main() => runApp(const ScoreBrowserApp());
 
@@ -29,15 +26,17 @@ class BrowserPage extends StatefulWidget {
 }
 
 class _BrowserPageState extends State<BrowserPage> {
-  String libDir = '';
-  String outDir = '';
   Catalog? catalog;
-  String? csvPath;
   String? error;
+  String status = 'Preparando o catálogo...';
+  double? progress; // null = indeterminado
+  bool busy = false;
+
+  String? datasetVersion;
   int workCount = 0;
   int composerCount = 0;
 
-  // navegacao
+  // navegação por compositor
   String composerFilter = '';
   bool sortComposersByCount = false;
   List<Composer> composers = [];
@@ -48,16 +47,10 @@ class _BrowserPageState extends State<BrowserPage> {
   bool worksHasMore = false;
   static const _pageSize = 300;
 
+  // busca global
   String globalQuery = '';
   List<Work> globalResults = [];
   bool globalMode = false;
-  bool busy = false;
-  int loadedWorks = 0; // progresso da leitura do CSV
-
-  final Set<String> selected = {};
-  bool wantMxl = true;
-  bool wantPdf = false;
-  String statusMsg = '';
 
   final _composerSearchCtrl = TextEditingController();
   final _workSearchCtrl = TextEditingController();
@@ -66,118 +59,122 @@ class _BrowserPageState extends State<BrowserPage> {
   @override
   void initState() {
     super.initState();
-    _init();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _iniciar());
   }
 
   @override
   void dispose() {
     _composerSearchCtrl.dispose();
+    catalog?.close();
     _workSearchCtrl.dispose();
     _globalSearchCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _init() async {
-    final prefs = await SharedPreferences.getInstance();
-    var lib = prefs.getString('libDir') ?? '';
-    var out = prefs.getString('outDir') ?? '';
-    if (lib.isEmpty) lib = Catalog.detectLibDir();
-    if (out.isEmpty) {
-      out = p.join(lib.isEmpty ? Directory.current.path : lib, 'extraidas');
-    }
-    setState(() {
-      libDir = lib;
-      outDir = out;
-    });
-    if (lib.isNotEmpty) await _openCatalog();
-  }
-
-  Future<void> _openCatalog() async {
+  Future<void> _iniciar() async {
     setState(() {
       busy = true;
       error = null;
-      loadedWorks = 0;
-      statusMsg = 'Procurando PDMX.csv...';
+      progress = null;
+      status = 'Preparando o catálogo...';
     });
     try {
-      catalog = null;
-      final found = Catalog.findCsv(libDir);
-      if (found == null) {
-        final tried = Catalog.candidateDirs(libDir).take(6).join('\n• ');
-        throw Exception(
-            'PDMX.csv nao encontrado a partir de "$libDir".\n\nPastas procuradas:\n• $tried\n\n'
-            'O app le o PDMX.csv direto para a memoria (sem banco de dados).\n'
-            'Use Procurar e aponte a pasta com PDMX.csv, mxl.tar.gz e pdf.tar.gz.');
-      }
-      setState(() {
-        csvPath = found;
-        libDir = p.dirname(found);
-        statusMsg = 'Lendo ${p.basename(found)}...';
-      });
-      final cat = await Catalog.loadCsv(
-        found,
-        onProgress: (n, done) {
+      final cat = await abrirCatalogo(
+        onStatus: (s) {
+          if (mounted) setState(() => status = s);
+        },
+        onProgresso: (recebidos, total) {
           if (mounted) {
             setState(() {
-              loadedWorks = n;
-              statusMsg = done
-                  ? 'Organizando ${n} obras...'
-                  : 'Lendo CSV... ${n} obras...';
+              progress = total > 0 ? recebidos / total : null;
+              status =
+                  'Baixando o catálogo: ${_mb(recebidos)} de ${_mb(total)}';
             });
           }
         },
       );
+      final meta = await cat.meta();
+      final works = int.tryParse(meta['works'] ?? '') ?? 0;
+      final comps = int.tryParse(meta['composers'] ?? '') ?? 0;
+      if (!mounted) return;
       setState(() {
         catalog = cat;
-        workCount = cat.workCount;
-        composerCount = cat.composerCount;
-        selectedComposer = null;
-        works = [];
-        selected.clear();
-        statusMsg = 'Pronto: $workCount obras em memoria.';
+        datasetVersion = meta['dataset_version'];
+        workCount = works;
+        composerCount = comps;
+        status = 'Pronto.';
       });
       _reloadComposers();
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('libDir', libDir);
+      _atualizarDepois();
     } catch (e) {
-      setState(() => error = e.toString());
+      if (mounted) setState(() => error = e.toString());
     } finally {
-      setState(() => busy = false);
+      if (mounted) setState(() => busy = false);
     }
   }
 
-  void _reloadComposers() {
-    if (catalog == null) return;
-    final list = catalog!.composers(
-      filter: composerFilter,
-      sortByCount: sortComposersByCount,
-      limit: 1000,
+  /// Versão nova dos dados: baixa em segundo plano e troca o catálogo. Sem rede
+  /// ou sem versão nova, não faz nada.
+  Future<void> _atualizarDepois() async {
+    final nova = await atualizarEmSegundoPlano(
+      onProgresso: (recebidos, total) {
+        if (mounted) {
+          setState(() => status =
+              'Atualizando o catálogo: ${_mb(recebidos)} de ${_mb(total)}');
+        }
+      },
     );
-    setState(() => composers = list);
+    if (nova == null || !mounted) return;
+    final meta = await nova.meta();
+    if (!mounted) return;
+    final antigo = catalog;
+    setState(() {
+      catalog = nova;
+      datasetVersion = meta['dataset_version'];
+      workCount = int.tryParse(meta['works'] ?? '') ?? 0;
+      composerCount = int.tryParse(meta['composers'] ?? '') ?? 0;
+      status = 'Catálogo atualizado.';
+    });
+    await antigo?.close();
+    _reloadComposers();
   }
 
-  void _selectComposer(String name) {
+  static String _mb(int bytes) =>
+      '${(bytes / (1024 * 1024)).toStringAsFixed(1).replaceAll('.', ',')} MB';
+
+  Future<void> _reloadComposers() async {
+    final cat = catalog;
+    if (cat == null) return;
+    final list = await cat.composers(
+      filter: composerFilter,
+      sortByCount: sortComposersByCount,
+    );
+    if (mounted) setState(() => composers = list);
+  }
+
+  Future<void> _selectComposer(String name) async {
     setState(() {
       selectedComposer = name;
       workFilter = '';
       _workSearchCtrl.clear();
-      selected.clear();
       globalMode = false;
     });
-    _reloadWorks(reset: true);
+    await _reloadWorks(reset: true);
   }
 
-  void _reloadWorks({bool reset = false}) {
-    if (catalog == null || selectedComposer == null) return;
+  Future<void> _reloadWorks({bool reset = false}) async {
+    final cat = catalog;
+    final comp = selectedComposer;
+    if (cat == null || comp == null) return;
     final offset = reset ? 0 : works.length;
-    final page = catalog!.worksOfComposer(
-      selectedComposer!,
+    final page = await cat.worksOfComposer(
+      comp,
       filter: workFilter,
       limit: _pageSize,
       offset: offset,
     );
-    final total =
-        catalog!.countWorksOfComposer(selectedComposer!, filter: workFilter);
+    final total = await cat.countWorksOfComposer(comp, filter: workFilter);
+    if (!mounted) return;
     setState(() {
       works = reset ? page : [...works, ...page];
       worksTotal = total;
@@ -185,168 +182,56 @@ class _BrowserPageState extends State<BrowserPage> {
     });
   }
 
-  void _runGlobalSearch() {
-    if (catalog == null || globalQuery.trim().isEmpty) return;
-    setState(() {
-      busy = true;
-    });
+  Future<void> _runGlobalSearch() async {
+    final cat = catalog;
+    if (cat == null || globalQuery.trim().isEmpty) return;
+    setState(() => busy = true);
     try {
-      final res = catalog!.globalSearch(globalQuery, limit: 300);
-      setState(() => globalResults = res);
-      if (res.isEmpty) {
-        statusMsg = 'Nenhum resultado para "$globalQuery".';
-      } else {
-        statusMsg = '${res.length} resultado(s).';
-      }
+      final res = await cat.search(globalQuery, limit: 300);
+      if (!mounted) return;
+      setState(() {
+        globalResults = res;
+        status = res.isEmpty
+            ? 'Nenhum resultado para "$globalQuery".'
+            : '${res.length} resultado(s).';
+      });
     } finally {
-      setState(() => busy = false);
+      if (mounted) setState(() => busy = false);
     }
   }
 
-  // Passo 12: sem file_picker (D10, sem modo offline). A escolha de pasta
-  // some aqui e é substituída pelo catálogo do app (passos 13 a 15).
-  Future<void> _pickLibDir() async {
-    _snack('Esta versão do app não usa pasta local. O catálogo chega no passo 13.');
-  }
-
-  Future<void> _pickOutDir() async {
-    _snack('Esta versão do app não usa pasta local. O salvamento chega no passo 15.');
-  }
-
-  Future<void> _extractWorks(List<Work> list) async {
-    if (list.isEmpty) return;
-    if (!wantMxl && !wantPdf) {
-      _snack('Marque MXL e/ou PDF para extrair.');
-      return;
-    }
-    setState(() {
-      busy = true;
-      statusMsg = 'Extraindo ${list.length} obra(s)...';
-    });
-    final ex = Extractor(libDir);
-    var ok = 0;
-    final failures = <String>[];
-    for (final w in list) {
-      final base = Extractor.baseName(
-        composerDisplay: w.composerDisplay,
-        song: w.song,
-        hash: w.hash,
-      );
-      try {
-        final r = await ex.extractWork(
-          mxlEntry: w.mxlPath,
-          pdfEntry: w.pdfPath,
-          destDir: outDir,
-          destBaseName: base,
-          wantMxl: wantMxl,
-          wantPdf: wantPdf,
-        );
-        if (r.warning != null) {
-          failures.add('${w.song}: ${r.warning}');
-        }
-        ok += 1;
-      } catch (e) {
-        failures.add('${w.song}: $e');
-      }
-    }
-    setState(() {
-      busy = false;
-      statusMsg = 'Extraidas $ok/${list.length} para $outDir.'
-          '${failures.isNotEmpty ? ' ${failures.length} falha(s).' : ''}';
-    });
-    if (failures.isNotEmpty) {
-      _showFailures(failures);
-    } else {
-      _snack('Extracao concluida: $ok arquivo(s) em $outDir.');
-    }
-  }
-
-  void _snack(String msg) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(msg)));
-  }
-
-  void _showFailures(List<String> failures) {
+  void _showWorkDetail(Work w) {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Extracao com avisos'),
-        content: SizedBox(
-          width: 500,
-          height: 300,
-          child: ListView(
-            children: [for (final f in failures.take(50)) Text('• $f')],
+      builder: (ctx) => AlertDialog(
+        title: Text(w.song),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _kv('Compositor', w.composerDisplay),
+              _kv('Título', w.title.isEmpty ? '—' : w.title),
+              _kv('Artista', w.artist.isEmpty ? '—' : w.artist),
+              _kv('Gênero', w.genres.isEmpty ? '—' : w.genres),
+              _kv('Nível', w.level == null ? 'sem nível' : '${w.level} de 100'),
+              _kv('Visualizações', '${w.nViews ?? '—'}'),
+              _kv('Nota', w.rating == null ? '—' : w.rating!.toStringAsFixed(1)),
+              _kv('Licença', w.license.isEmpty ? '—' : w.license),
+              _kv('Formatos', [
+                if (w.mxl != null) 'MXL',
+                if (w.mid != null) 'MIDI',
+              ].join(', ')),
+              _kv('Hash', w.hash),
+            ],
           ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Fechar')),
-        ],
-      ),
-    );
-  }
-
-  void _showWorkDetail(Work w) {
-    var mxl = wantMxl;
-    var pdf = wantPdf;
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: Text(w.song),
-          content: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _kv('Compositor', w.composerDisplay),
-                _kv('Titulo', w.title.isEmpty ? '—' : w.title),
-                _kv('Artista', w.artist.isEmpty ? '—' : w.artist),
-                _kv('Genero', w.genres.isEmpty ? '—' : w.genres),
-                _kv('Faixas', '${w.nTracks}'),
-                _kv('Hash', w.hash),
-                _kv('MXL', w.mxlPath.isEmpty ? '—' : w.mxlPath),
-                _kv('PDF', w.pdfPath.isEmpty ? '—' : w.pdfPath),
-                const SizedBox(height: 8),
-                const Text('Arquivo de destino:'),
-                Text(
-                  Extractor.friendlyName(composerDisplay: w.composerDisplay, song: w.song, hash: w.hash, ext: 'mxl'),
-                  style: const TextStyle(fontSize: 12),
-                ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('.mxl (MusicXML comprimido)'),
-                  value: mxl,
-                  onChanged: (v) => setDlg(() => mxl = v ?? true),
-                ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('.pdf (partitura)'),
-                  value: pdf,
-                  onChanged: (v) => setDlg(() => pdf = v ?? false),
-                ),
-              ],
-            ),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Fechar'),
           ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Fechar')),
-            FilledButton(
-              onPressed: () {
-                setState(() {
-                  wantMxl = mxl;
-                  wantPdf = pdf;
-                });
-                Navigator.pop(ctx);
-                _extractWorks([w]);
-              },
-              child: const Text('Extrair'),
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -358,8 +243,9 @@ class _BrowserPageState extends State<BrowserPage> {
             style: DefaultTextStyle.of(context).style,
             children: [
               TextSpan(
-                  text: '$k: ',
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
+                text: '$k: ',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
               TextSpan(text: v),
             ],
           ),
@@ -368,137 +254,94 @@ class _BrowserPageState extends State<BrowserPage> {
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.of(context).size.width > 750;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Partituras Livres'),
-        actions: [
-          IconButton(
-            tooltip: 'Abrir pasta de destino',
-            icon: const Icon(Icons.folder_open),
-            onPressed: outDir.isEmpty
-                ? null
-                : () => Process.run('xdg-open', [outDir]),
-          ),
-          IconButton(
-            tooltip: 'Recarregar catalogo',
-            icon: const Icon(Icons.refresh),
-            onPressed: busy ? null : _openCatalog,
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          _configBar(),
-          if (busy && catalog == null && loadedWorks > 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                children: [
-                  LinearProgressIndicator(
-                      value: workCount > 0
-                          ? loadedWorks / workCount
-                          : null),
-                  const SizedBox(height: 4),
-                  Text('Lendo CSV... $loadedWorks obras...',
-                      style: const TextStyle(fontSize: 12)),
-                ],
-              ),
-            ),
-          if (error != null)
-            Container(
-              width: double.infinity,
-              color: Colors.red.shade50,
-              padding: const EdgeInsets.all(8),
-              child: Text(error!,
-                  style: TextStyle(color: Colors.red.shade900)),
-            ),
-          _searchModeBar(),
-          Expanded(
-            child: catalog == null
-                ? const Center(
-                    child: Text('Configure a pasta da biblioteca acima.'))
-                : (wide ? _wideBody() : _narrowBody()),
-          ),
-          _statusBar(),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Partituras Livres')),
+      body: catalog == null ? _loadingOrError() : _catalogBody(),
     );
   }
 
-  Widget _configBar() => Card(
-        margin: const EdgeInsets.all(8),
+  Widget _loadingOrError() {
+    if (error != null) {
+      return Center(
         child: Padding(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(24),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.library_music, size: 18),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      libDir.isEmpty ? 'Biblioteca: (nao definida)' : 'Bib: $libDir',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ),
-                  TextButton(
-                      onPressed: busy ? null : _pickLibDir,
-                      child: const Text('Procurar')),
-                ],
-              ),
-              Row(
-                children: [
-                  const Icon(Icons.save_alt, size: 18),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      outDir.isEmpty ? 'Destino: (nao definido)' : 'Dest: $outDir',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ),
-                  TextButton(
-                      onPressed: _pickOutDir,
-                      child: const Text('Procurar')),
-                ],
-              ),
-              Row(
-                children: [
-                  if (busy)
-                    const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2)),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      catalog == null
-                          ? (busy
-                              ? statusMsg
-                              : 'Catalogo nao carregado (lido do PDMX.csv).')
-                          : '$workCount obras • $composerCount compositores'
-                              '${csvPath != null ? ' • ${p.basename(csvPath!)} (memoria)' : ''}',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ),
-                  const Text('MXL', style: TextStyle(fontSize: 12)),
-                  Checkbox(
-                    value: wantMxl,
-                    onChanged: (v) => setState(() => wantMxl = v ?? true),
-                  ),
-                  const Text('PDF', style: TextStyle(fontSize: 12)),
-                  Checkbox(
-                    value: wantPdf,
-                    onChanged: (v) => setState(() => wantPdf = v ?? false),
-                  ),
-                ],
+              Icon(Icons.cloud_off,
+                  size: 48, color: Theme.of(context).colorScheme.error),
+              const SizedBox(height: 12),
+              Text(error!, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: busy ? null : _iniciar,
+                child: const Text('Tentar de novo'),
               ),
             ],
           ),
         ),
       );
+    }
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 280,
+              child: LinearProgressIndicator(value: progress),
+            ),
+            const SizedBox(height: 12),
+            Text(status, textAlign: TextAlign.center),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _catalogBody() {
+    final wide = MediaQuery.of(context).size.width > 750;
+    return Column(
+      children: [
+        Card(
+          margin: const EdgeInsets.all(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                const Icon(Icons.library_music, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '$workCount obras • $composerCount compositores'
+                    '${datasetVersion != null ? ' • $datasetVersion' : ''}',
+                    style: const TextStyle(fontSize: 12),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        _searchModeBar(),
+        Expanded(
+          child: wide
+              ? Row(
+                  children: [
+                    SizedBox(width: 320, child: _composerPanel()),
+                    const VerticalDivider(width: 1),
+                    Expanded(child: _worksPanel()),
+                  ],
+                )
+              : (globalMode || selectedComposer != null
+                  ? _worksPanel()
+                  : _composerPanel()),
+        ),
+        _statusBar(),
+      ],
+    );
+  }
 
   Widget _searchModeBar() => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -521,7 +364,7 @@ class _BrowserPageState extends State<BrowserPage> {
                 child: TextField(
                   controller: _globalSearchCtrl,
                   decoration: const InputDecoration(
-                    hintText: 'Buscar em titulo, musica, compositor...',
+                    hintText: 'Buscar em título, música, compositor...',
                     isDense: true,
                     border: OutlineInputBorder(),
                   ),
@@ -533,23 +376,11 @@ class _BrowserPageState extends State<BrowserPage> {
               IconButton(
                 tooltip: 'Buscar',
                 icon: const Icon(Icons.search),
-                onPressed: _runGlobalSearch,
+                onPressed: busy ? null : _runGlobalSearch,
               ),
           ],
         ),
       );
-
-  Widget _wideBody() => Row(
-        children: [
-          SizedBox(width: 320, child: _composerPanel()),
-          const VerticalDivider(width: 1),
-          Expanded(child: _worksPanel()),
-        ],
-      );
-
-  Widget _narrowBody() => globalMode
-      ? _worksPanel()
-      : (selectedComposer == null ? _composerPanel() : _worksPanel());
 
   Widget _composerPanel() => Column(
         children: [
@@ -598,7 +429,7 @@ class _BrowserPageState extends State<BrowserPage> {
                   dense: true,
                   selected: sel,
                   selectedTileColor: Colors.indigo.shade50,
-                  title: Text(c.name,
+                  title: Text(c.displayName,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           fontWeight:
@@ -620,41 +451,15 @@ class _BrowserPageState extends State<BrowserPage> {
         ? 'Resultados (${list.length})'
         : (selectedComposer == null
             ? 'Selecione um compositor'
-            : '$selectedComposer — $worksTotal obra(s)');
+            : '${selectedComposer!.isEmpty ? 'Desconhecido' : selectedComposer} — $worksTotal obra(s)');
+    final showMore = worksHasMore && !globalMode;
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.all(8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(title,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-              ),
-              if (selected.isNotEmpty)
-                FilledButton.tonal(
-                  onPressed: busy
-                      ? null
-                      : () {
-                          final all = {
-                            for (final w in list) w.hash: w
-                          };
-                          _extractWorks([
-                            for (final h in selected)
-                              if (all.containsKey(h)) all[h]!
-                          ]);
-                        },
-                  child: Text('Extrair ${selected.length}'),
-                ),
-              if (selected.isNotEmpty)
-                IconButton(
-                  tooltip: 'Limpar selecao',
-                  icon: const Icon(Icons.clear),
-                  onPressed: () => setState(() => selected.clear()),
-                ),
-            ],
-          ),
+          child: Text(title,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.bold)),
         ),
         if (!globalMode && selectedComposer != null)
           Padding(
@@ -678,13 +483,12 @@ class _BrowserPageState extends State<BrowserPage> {
             onPressed: () => setState(() {
               selectedComposer = null;
               works = [];
-              selected.clear();
             }),
             child: const Text('‹ Voltar aos compositores'),
           ),
         Expanded(
           child: ListView.builder(
-            itemCount: list.length + ((worksHasMore && !globalMode) ? 1 : 0),
+            itemCount: list.length + (showMore ? 1 : 0),
             itemBuilder: (_, i) {
               if (i >= list.length) {
                 return Center(
@@ -695,34 +499,26 @@ class _BrowserPageState extends State<BrowserPage> {
                 );
               }
               final w = list[i];
-              final checked = selected.contains(w.hash);
-              return CheckboxListTile(
+              return ListTile(
                 dense: true,
-                value: checked,
-                onChanged: (v) => setState(() {
-                  if (v == true) {
-                    selected.add(w.hash);
-                  } else {
-                    selected.remove(w.hash);
-                  }
-                }),
                 title: Text(w.song,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 14)),
                 subtitle: Text(
-                  globalMode
-                      ? '${w.composerDisplay} • ${w.title}'
-                      : (w.title.isEmpty || w.title == w.song
-                          ? w.hash
-                          : w.title),
+                  [
+                    if (globalMode) w.composerDisplay,
+                    if (w.title.isNotEmpty && w.title != w.song) w.title,
+                    w.level == null ? 'sem nível' : 'nível ${w.level}',
+                  ].join(' • '),
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12),
                 ),
-                secondary: IconButton(
-                  tooltip: 'Detalhes / extrair',
+                trailing: IconButton(
+                  tooltip: 'Detalhes',
                   icon: const Icon(Icons.info_outline),
                   onPressed: () => _showWorkDetail(w),
                 ),
+                onTap: () => _showWorkDetail(w),
               );
             },
           ),
@@ -731,11 +527,12 @@ class _BrowserPageState extends State<BrowserPage> {
     );
   }
 
-  Widget _statusBar() => Container(        width: double.infinity,
+  Widget _statusBar() => Container(
+        width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         color: Colors.grey.shade100,
         child: Text(
-          statusMsg.isEmpty ? 'Pronto.' : statusMsg,
+          status,
           style: const TextStyle(fontSize: 12),
           overflow: TextOverflow.ellipsis,
         ),
