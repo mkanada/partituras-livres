@@ -22,8 +22,8 @@ Barra inferior com 4 abas:
   selo de licença; botão de download rápido.
 - [ ] Seleção múltipla (toque longo) → barra de ação "Baixar N" com
   escolha **MXL**, **MIDI** ou ambos (lembrar a última escolha).
-- [ ] Tela de detalhe da obra: nível e o porquê ("tercinas, saltos"), aviso
-  quando a confiança é baixa, metadados, licença, botões MXL/MIDI.
+- [ ] Tela de detalhe da obra: nível (o número exato, D16) e o porquê
+  ("tercinas, saltos"), metadados, licença, botões MXL/MIDI.
 - [ ] Filtros: faixa de nível, "sem duplicatas" (`is_dedup`), ordenação por popularidade.
 - [ ] Primeira abertura: tela explicando o download do catálogo e
   sugerindo Wi-Fi.

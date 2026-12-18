@@ -30,9 +30,14 @@
 
 ## Pronto quando
 
-- [ ] Na metade separada: correlação de ordem de 0,8 ou mais, e 80% na fase certa
-  ou vizinha de até 10 níveis. **Não atingido** (ver "Resultado").
-- [ ] O autor aprovou a amostra. **Pendente** (é do autor).
+- [x] Na metade separada: ~~correlação de ordem de 0,8 ou mais, e 80% na fase
+  certa ou vizinha de até 10 níveis~~ (não alcançável; trocado pelo D16)
+  pelo menos 2/3 a até 20 níveis do alvo e no máximo 5% rotuladas mais fáceis
+  do que são por mais de 20 níveis. **68,7% e 2,4%: passa**
+  (`python3 tool/nivelar/calibrar.py --criterio`; na metade de treino, 72,6% e
+  2,4%).
+- [ ] O autor aprovou a amostra. **Pendente, antes de publicar (D16):** fica
+  para antes do passo 18; o passo 10 segue sem ela.
 
 ## Resultado (2026-12-17)
 

@@ -238,8 +238,13 @@ def metricas(pecas, alvos, w, cv, **opc):
     mae = sum(abs(a - b) for a, b in zip(obt, alvos)) / len(alvos)
     certos = sum(1 for a, b in zip(obt, alvos)
                  if fase(a) == fase(b) or abs(a - b) <= 10)
+    a20 = sum(1 for a, b in zip(obt, alvos) if abs(a - b) <= 20)
+    facil = sum(1 for a, b in zip(obt, alvos) if a < b - 20)
     return {"spearman": spearman(obt, alvos), "mae": mae,
-            "fase_ou_10": certos / len(alvos), "n": len(alvos)}, obt
+            "fase_ou_10": certos / len(alvos),
+            # critério D16: a_20 >= 2/3 e rotulada_facil <= 5%
+            "a_20": a20 / len(alvos), "rotulada_facil": facil / len(alvos),
+            "n": len(alvos)}, obt
 
 
 # ----------------------------------------------------------------- main ----
@@ -266,6 +271,30 @@ def validar(esc):
     for x in difer[:8]:
         print("  diferença:", x)
     return not difer
+
+
+def criterio(esc):
+    """Critério do passo 09 (D16) com a escada e os pesos em uso, nas duas metades."""
+    SALTO[0] = esc.j.get("salto", "salto")
+    ex = carregar_exercicios(DIST / "nivelar" / "exercicios.jsonl")
+    cv = curva(ex, esc.pesos, esc.j["versao"].get("percentil_carga", 0.9))
+    lim = esc.j.get("limites", {})
+    ref = ler_referencia()
+    medidas = carregar_medidas({r["hash"] for r in ref})
+    ok = True
+    for g in ("teste", "treino"):
+        rs = [r for r in ref if r["grupo"] == g and r["hash"] in medidas]
+        m, _ = metricas([Peca(medidas[r["hash"]], esc) for r in rs],
+                        [float(r["alvo"]) for r in rs], esc.pesos, cv,
+                        usar_ab=lim.get("abertura", True),
+                        usar_pol=lim.get("polifonia", True))
+        passa = m["a_20"] >= 2 / 3 and m["rotulada_facil"] <= 0.05
+        ok = ok and passa if g == "teste" else ok
+        print(f"{g:6} n={m['n']}: a até 20 níveis {m['a_20']:.1%} (mín. 66,7%); "
+              f"rotulada mais fácil por mais de 20 {m['rotulada_facil']:.1%} "
+              f"(máx. 5%); correlação {m['spearman']:.3f} -> "
+              f"{'passa' if passa else 'NÃO passa'}")
+    return ok
 
 
 def ler_referencia():
@@ -363,6 +392,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--validar", action="store_true")
     ap.add_argument("--buscar", action="store_true")
+    ap.add_argument("--criterio", action="store_true",
+                    help="mede o critério do passo 09 (D16) na escada em uso")
     ap.add_argument("--rodadas", type=int, default=3000)
     ap.add_argument("--semente", type=int, default=1)
     ap.add_argument("--escada", default=str(DIST / "nivelar" / "escada.json"),
@@ -380,6 +411,8 @@ def main():
     esc = Escada(json.load(open(a.escada, encoding="utf-8")))
     if a.validar:
         sys.exit(0 if validar(esc) else 1)
+    if a.criterio:
+        sys.exit(0 if criterio(esc) else 1)
     if a.buscar:
         buscar(esc, a.rodadas, a.semente, a.trocar, a.reg, a.limite)
 

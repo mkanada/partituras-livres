@@ -10,7 +10,8 @@ PDMX no celular, com o nível de dificuldade de cada uma.
   `io.github.mkanada.partituraslivres` (D6), Google Play com teste fechado de
   12 testadores por 14 dias (D7), pt e en (D8), código MIT (D9), só Android e
   sem modo offline (D10), só piano (D11), nível de 1 a 100 avaliado como a
-  "Leitura à primeira vista" do zywny-aprendizado (D12 e D13).
+  "Leitura à primeira vista" do zywny-aprendizado (D12 e D13); o app mostra o
+  número exato, sem confiança, e o nível só precisa estar perto (D16).
 - Projeto separado do zywny: `../zywny-aprendizado` é só a referência do nível
   (não é o zywny-musicas). O app não depende dele.
 - Plano passo a passo: `docs/plano/00-visao-geral.md` (um arquivo por passo).

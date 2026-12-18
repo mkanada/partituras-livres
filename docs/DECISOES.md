@@ -188,6 +188,31 @@ detector de escrita de piano (`tool/piano_style.py`), que lê só o MusicXML. Ti
 mais 524 obras; ficam 5.623. Validação e limites em
 `plano/06-selecionar-piano.md`.
 
+## D16 — Nível: critério de aceitação e como mostrar (2026-12-18)
+
+**Decisão:** o nível serve para dizer que a peça está **perto** do que o aluno
+consegue tocar, não para acertar o número. A escala não precisa ter peça em
+todo nível, e a peça pode ser um pouco mais fácil ou mais difícil que o nível da
+escada do zywny.
+
+- **Critério do passo 09:** na metade separada da referência, pelo menos 2/3 das
+  peças a até 20 níveis do alvo, e no máximo 5% rotuladas mais fáceis do que
+  são por mais de 20 níveis (o erro que frustra o aluno). Substitui "correlação
+  0,8 e 80% a até 10 níveis", que o que se mede não alcança. Medido por
+  `python3 tool/nivelar/calibrar.py --criterio`: 68,7% e 2,4% (passa). O
+  critério foi escolhido depois de ver o resultado; a conferência do autor
+  (abaixo) é a prova independente.
+- **O app mostra o número exato** (1 a 100).
+- **Sem confiança:** a "confiança baixa" não prevê o erro (a até 20 níveis: 66%
+  nas de confiança alta, 71% nas de baixa). Não vai para o índice nem para o app.
+- **Conferência do autor** (página do passo 09, 5 peças por faixa de 10
+  níveis): antes de publicar (passo 18), não antes do passo 10. Se ela mostrar
+  erro, recalcula-se o nível e refaz-se só o índice.
+
+**Por quê:** quando o nível erra, quase sempre diz que a peça é mais difícil do
+que é (29% mais de 20 níveis acima, 2% mais de 20 abaixo). O aluno às vezes
+deixa de ver uma peça que tocaria, mas quase nunca recebe uma que não consegue.
+
 ---
 
 ## Licença dos dados

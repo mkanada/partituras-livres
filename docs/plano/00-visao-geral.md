@@ -5,7 +5,8 @@ Decisões que este plano segue: [`../DECISOES.md`](../DECISOES.md)
 D4 GitHub Releases, D5 índice SQLite, D6 "Partituras Livres" /
 `io.github.mkanada.partituraslivres`, D7 Google Play, D8 pt+en, D9 MIT,
 D10 só Android e sem modo offline, D11 só piano, D12 e D13 nível de
-dificuldade, D14 revisão de direitos, D15 hinos a quatro vozes fora).
+dificuldade, D14 revisão de direitos, D15 hinos a quatro vozes fora, D16 critério do nível e
+número exato no app).
 
 **Mudança de 2026-12-17:** o app é o mesmo, mas só com partituras de **piano**, e
 cada uma traz o **nível de dificuldade**, de 1 a 100, avaliado como na "Leitura

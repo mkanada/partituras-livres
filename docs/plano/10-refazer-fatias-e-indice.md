@@ -11,13 +11,14 @@
 - [ ] Colunas novas em `works`:
   ```sql
   level       INTEGER,  -- 1 a 100; NULL = não avaliada
-  level_why   TEXT,     -- códigos dos recursos que deram o nível ('triplet,leaps')
-  level_conf  INTEGER   -- 0 baixa, 1 normal
+  level_why   TEXT      -- códigos dos recursos que deram o nível ('triplet,leaps')
   ```
+  Sem `level_conf`: a confiança não prevê o erro (D16).
   e `CREATE INDEX idx_works_level ON works(level, song)`. São códigos, não
   frases, porque o app traduz (D8).
 - [ ] `n_tracks` deixa de ser útil (sempre 1): retirar.
-- [ ] `meta`: versão da regra de nível. `dataset_version` novo no manifest.
+- [ ] `meta`: versão da regra de nível, da escada do zywny e dos pesos, e o
+  critério aceito (D16). `dataset_version` novo no manifest.
 - [ ] Atualizar os testes e repetir a validação do passo 05.
 
 ## Pronto quando
