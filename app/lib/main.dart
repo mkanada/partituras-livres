@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -16,6 +17,10 @@ Future<void> main() async {
   runApp(const ScoreBrowserApp());
 }
 
+/// Versão do app para o relatório. Preenchida em segundo plano, para não atrasar
+/// a primeira tela (a primeira leitura leva cerca de 0,7 s no emulador).
+String _versaoApp = '?';
+
 /// Liga o registro antes de tudo, para os tempos da abertura entrarem nele.
 /// Se a pasta não puder ser usada, o registro fica só na memória.
 Future<void> _iniciarDiagnostico() async {
@@ -26,19 +31,21 @@ Future<void> _iniciarDiagnostico() async {
     armazenamento = MemoryDiagStorage();
   }
   DiagLog.init(armazenamento: armazenamento);
+  DiagLog.log('app', 'sistema ${Platform.operatingSystem}');
+  DiagLog.retrato('app', () => {'versao': _versaoApp});
+  unawaited(_lerVersaoApp());
+}
 
-  String versao = '?';
+Future<void> _lerVersaoApp() async {
   try {
     final info = await DiagLog.medir(
       'ler versão do app',
       PackageInfo.fromPlatform,
     );
-    versao = '${info.version}+${info.buildNumber}';
+    _versaoApp = '${info.version}+${info.buildNumber}';
   } catch (_) {
     // Sem a versão, o relatório sai igual, só sem este dado.
   }
-  DiagLog.log('app', 'versão $versao; ${Platform.operatingSystem}');
-  DiagLog.retrato('app', () => {'versao': versao});
 }
 
 class ScoreBrowserApp extends StatelessWidget {
