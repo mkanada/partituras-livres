@@ -228,6 +228,22 @@ deixa de ver uma peça que tocaria, mas quase nunca recebe uma que não consegue
 
 ---
 
+## D17 — Usar a renderização e o som do zywny-comum (2026-12-18)
+
+**Decisão:** o app reutiliza a infraestrutura de **renderização de partitura e
+de áudio** do `zywny-comum` (`score_bridge`, `lib/render`, `zywny_audio`,
+widgets comuns) para ver e ouvir as obras (passo 16b). A independência do zywny
+vale para **contas e serviços**: o app não envia partituras a conta de aluno ou
+de professor do zywny-aluno, nem usa login ou nuvem deles. O nível continua
+vindo da referência do zywny-aprendizado só como critério (D12), sem dependência
+de código.
+
+**Em aberto (resolver no passo 16b):** como o `zywny-comum` chega a quem clonar
+este repositório público (D9), a licença dele frente ao MIT, e a licença do
+Verovio (LGPL) e da SoundFont.
+
+---
+
 ## Licença dos dados
 
 O pacote PDMX é distribuído sob **CC-BY 4.0**: redistribuir é permitido

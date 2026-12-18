@@ -12,8 +12,10 @@ PDMX no celular, com o nível de dificuldade de cada uma.
   sem modo offline (D10), só piano (D11), nível de 1 a 100 avaliado como a
   "Leitura à primeira vista" do zywny-aprendizado (D12 e D13); o app mostra o
   número exato, sem confiança, e o nível só precisa estar perto (D16).
-- Projeto separado do zywny: `../zywny-aprendizado` é só a referência do nível
-  (não é o zywny-musicas). O app não depende dele.
+- Projeto separado do zywny **quanto a contas**: o app não envia partituras
+  para conta de aluno ou professor do zywny nem se comunica com os serviços
+  deles. `../zywny-aprendizado` é só a referência do nível. A **infraestrutura
+  de renderização e de som** (`../zywny-comum`) pode ser usada (D17, passo 16b).
 - Plano passo a passo: `docs/plano/00-visao-geral.md` (um arquivo por passo).
   Ao concluir um passo, marque as caixas no arquivo dele.
 - Fluxo de trabalho: trabalhe só na `main`. Não crie branches (nem por passo,

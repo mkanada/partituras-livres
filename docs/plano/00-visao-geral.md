@@ -10,8 +10,10 @@ número exato no app).
 
 **Mudança de 2026-12-17:** o app é o mesmo, mas só com partituras de **piano**, e
 cada uma traz o **nível de dificuldade**, de 1 a 100, avaliado como na "Leitura
-à primeira vista" do zywny-aprendizado. Os projetos são separados: o app não
-depende do zywny nem se comunica com ele.
+à primeira vista" do zywny-aprendizado. Os projetos são separados quanto a contas: o app não
+manda partituras para contas do zywny (aluno ou professor) nem se comunica com
+elas. A infraestrutura de renderização e de som do `zywny-comum` é reutilizada
+(D17, passo 16b).
 
 ## Arquitetura alvo
 
@@ -50,6 +52,7 @@ Cada passo é um arquivo. Siga em ordem; cada um tem critérios de "pronto".
 | 14 | [14-download-por-range.md](14-download-por-range.md) | app | baixar partituras com Range, fila, CRC |
 | 15 | [15-salvar-e-compartilhar.md](15-salvar-e-compartilhar.md) | app | Downloads/MediaStore, compartilhar, abrir com |
 | 16 | [16-interface-mobile.md](16-interface-mobile.md) | app | telas para celular, seleção, Sobre/créditos |
+| 16b | [16b-visualizador-de-partituras.md](16b-visualizador-de-partituras.md) | app | ver e ouvir a partitura no app com o zywny-comum (Verovio, áudio) |
 | 17 | [17-testes-e-apk.md](17-testes-e-apk.md) | app | testes, APK release, envio pelo Hermes |
 | 18 | [18-publicacao.md](18-publicacao.md) | Play | teste fechado (12 testadores, 14 dias) e produção |
 

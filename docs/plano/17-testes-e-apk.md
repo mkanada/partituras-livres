@@ -2,7 +2,7 @@
 
 **Objetivo:** garantir que funciona fora da máquina de desenvolvimento.
 
-**Pré-requisitos:** passos 12 a 16.
+**Pré-requisitos:** passos 12 a 16 (e 16b, se o visualizador entrar).
 
 ## Tarefas
 
@@ -13,7 +13,8 @@
   - internet caindo no meio do download do índice e de um lote;
   - modo avião depois de baixado → catálogo continua navegável;
   - lote de 100 obras.
-- [ ] Medir: tempo da primeira abertura, uso de memória, tamanho do APK.
+- [ ] Medir: tempo da primeira abertura, uso de memória, tamanho do APK
+  (com o 16b: `.so` do Verovio e do motor de áudio por ABI, fontes e SoundFont).
 - [ ] `flutter build apk --release --split-per-abi` para testes no celular
   e `flutter build appbundle --release` para a Play Store (passo 18).
 - [ ] Mandar o APK para o celular pelo Hermes (comando e destino no
