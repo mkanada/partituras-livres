@@ -1,19 +1,20 @@
 {
-  "origem": "calibrar.py --buscar --rodadas 1500 --semente 3 --reg 1 --limite 4 (metade 'treino' de referencia/referencia.csv; ver docs/plano/09-calibrar.md)",
+  "origem": "calibrar.py --buscar --rodadas 1500 --semente 3 --reg 1 --limite 4 (metade 'treino' de referencia/referencia.csv, medidas com salto em percentis; ver docs/plano/09-calibrar.md)",
   "pesos": {
-    "notas_s": 0.7,
-    "polifonia": 0.7,
-    "densidade": 2.1,
-    "abertura": 0.15,
-    "salto": 0.0375,
-    "acidentes": 1.176,
-    "armadura": 0.686,
-    "linhas": 0.225,
-    "ritmos": 0.42,
-    "independencia": 2.1,
+    "notas_s": 0.5,
+    "polifonia": 0.5,
+    "densidade": 1.4,
+    "abertura": 0.0735,
+    "salto": 0.0563,
+    "acidentes": 0.56,
+    "armadura": 0.7,
+    "linhas": 0.294,
+    "ritmos": 0.294,
+    "independencia": 2.0,
     "vozes": 0.8,
-    "partes": 0.84
+    "partes": 1.176
   },
+  "salto": "salto_p75",
   "percentil_carga": 0.9,
   "limite_abertura": false,
   "limite_polifonia": false

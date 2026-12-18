@@ -72,6 +72,12 @@ zywny.
 - **Pontuação:** é a do `SightDifficulty` aplicada à música, não calibrada contra
   o nível de leitura (isso é o passo 08 e o 09).
 
+## Atualização do passo 09
+
+Cada janela passou a ter também `salto_p90`, `salto_p75` e `salto_p50` nos
+`componentes` (percentis das taxas de salto; o `salto` continua o máximo). As
+5.470 obras foram medidas de novo (60 min). Nada mais mudou.
+
 ## Formato da linha (`dist/medidas.jsonl`)
 
 `hash`, `ok`; quando `ok`: `formula_padrao` (só se a obra foi medida com 4/4

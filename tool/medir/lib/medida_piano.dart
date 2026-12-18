@@ -145,6 +145,7 @@ Map<String, Object?> medirPeca(
     // Salto: entre dois instantes seguidos de uma pauta, o maior deslocamento
     // dos extremos, por segundo. Conta no compasso do segundo instante.
     var salto = 0.0;
+    final taxas = <double>[];
     for (final pauta in [1, 2]) {
       final lista = instantesDaPauta[pauta]!;
       for (var i = 1; i < lista.length; i++) {
@@ -154,6 +155,7 @@ Map<String, Object?> medirPeca(
         final semitons = [(a.low - b.low).abs(), (a.high - b.high).abs()]
             .reduce((x, y) => x > y ? x : y);
         final dt = segundosDe(b.onset - a.onset);
+        if (dt > 0) taxas.add(semitons / dt);
         if (dt > 0 && semitons / dt > salto) salto = semitons / dt;
       }
     }
@@ -219,6 +221,10 @@ Map<String, Object?> medirPeca(
         'densidade': _r(componentes.density),
         'abertura': componentes.maxSpan,
         'salto': _r(componentes.leapRate),
+        // Passo 09: o máximo é sensível a ornamento; estes são robustos.
+        'salto_p90': _r(percentilDeTaxas(taxas, 0.9)),
+        'salto_p75': _r(percentilDeTaxas(taxas, 0.75)),
+        'salto_p50': _r(percentilDeTaxas(taxas, 0.5)),
         'acidentes': _r(componentes.accidentalsPerBar),
         'armadura': componentes.keyAccidentals,
         'linhas': componentes.maxLedgerLines,
@@ -249,6 +255,15 @@ Map<String, Object?> medirPeca(
     'janelas': janelas,
     'pontos_max': _r(maxPontos),
   };
+}
+
+/// O percentil [p] (posto mais próximo) das taxas de salto (semitons por
+/// segundo) de uma janela; 0 sem nenhum par de instantes.
+double percentilDeTaxas(List<double> taxas, double p) {
+  if (taxas.isEmpty) return 0.0;
+  final o = [...taxas]..sort();
+  final posto = (p * o.length).ceil() - 1;
+  return o[posto < 0 ? 0 : posto];
 }
 
 /// A fórmula que se põe numa obra sem nenhuma (o passo 07: "assuma 4/4").

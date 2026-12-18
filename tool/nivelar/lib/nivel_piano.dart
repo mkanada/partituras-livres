@@ -235,6 +235,7 @@ class Escada {
     required this.pesos,
     this.limiteAbertura = true,
     this.limitePolifonia = true,
+    this.saltoChave = 'salto',
   }) : assert(carga.length == kNivelMaximo);
 
   /// `escada <git>`, `regra <n>`, `amostra <n>`: o que vai em cada resultado.
@@ -267,6 +268,11 @@ class Escada {
   /// abertura medida conta notas seguradas, então a calibração pode desligar).
   final bool limiteAbertura;
   final bool limitePolifonia;
+
+  /// O componente que vale como `salto` na carga: `salto` (o máximo da janela)
+  /// ou um percentil (`salto_p90`, `salto_p75`, `salto_p50`), que o ornamento
+  /// não infla (passo 09).
+  final String saltoChave;
 
   /// O nível da janela pela carga: o menor nível cuja pontuação típica chega a
   /// [pontos]. Acima da escada inteira, é o último nível.
@@ -350,6 +356,7 @@ class Escada {
       },
       limiteAbertura: ((j['limites'] as Map?)?['abertura'] as bool?) ?? true,
       limitePolifonia: ((j['limites'] as Map?)?['polifonia'] as bool?) ?? true,
+      saltoChave: (j['salto'] as String?) ?? 'salto',
     );
   }
 }
@@ -443,7 +450,7 @@ Nivelamento nivelarPeca(Peca peca, Escada escada) {
       rec = max(rec, escada.pisoRecurso(e.key));
     }
     final carga = escada.pisoCarga(
-      _pontosDaJanela(j, escada.pesos, peca.andamentoEscrito),
+      _pontosDaJanela(j, escada, peca.andamentoEscrito),
     );
     final limites = max(
       escada.limiteAbertura
@@ -495,7 +502,7 @@ Nivelamento nivelarPeca(Peca peca, Escada escada) {
   }
   if (cargaJ[w] >= nivel && cargaJ[w] > 1) {
     partes.add(
-      'carga: ${_componenteDominante(janela, escada.pesos, escrito: peca.andamentoEscrito)}',
+      'carga: ${_componenteDominante(janela, escada, escrito: peca.andamentoEscrito)}',
     );
   }
   // Nível acima de 1 sem nenhum dos pisos da janela ganhar: é o componente
@@ -504,7 +511,7 @@ Nivelamento nivelarPeca(Peca peca, Escada escada) {
     partes.add(
       nivel == 1
           ? 'sem recurso novo'
-          : 'carga: ${_componenteDominante(janela, escada.pesos, escrito: peca.andamentoEscrito)}',
+          : 'carga: ${_componenteDominante(janela, escada, escrito: peca.andamentoEscrito)}',
     );
   }
   final motivo = partes.take(3).join('; ');
@@ -534,8 +541,12 @@ Nivelamento nivelarPeca(Peca peca, Escada escada) {
 /// Verovio (120), então a velocidade não vale: as notas por segundo e o salto
 /// saem da soma, e o nível sai do resto (o passo 07 pede esse tratamento à
 /// parte). A confiança dessas peças é sempre baixa.
-double _pontosDaJanela(Janela j, Map<String, double> pesos, bool escrito) =>
-    pontosDosComponentes(j.componentes, pesos, escrito: escrito);
+double _pontosDaJanela(Janela j, Escada e, bool escrito) => pontosDosComponentes(
+  j.componentes,
+  e.pesos,
+  escrito: escrito,
+  saltoChave: e.saltoChave,
+);
 
 /// A pontuação a partir dos componentes e dos pesos da escada (os do zywny ou os
 /// calibrados no passo 09). Sem andamento escrito, sem velocidade nem salto.
@@ -543,8 +554,9 @@ double pontosDosComponentes(
   Map<String, num> componentes,
   Map<String, double> pesos, {
   bool escrito = true,
+  String saltoChave = 'salto',
 }) {
-  final termos = _termosDaPontuacao(componentes, pesos);
+  final termos = _termosDaPontuacao(componentes, pesos, saltoChave);
   if (!escrito) {
     termos['notas_s'] = 0;
     termos['salto'] = 0;
@@ -602,10 +614,10 @@ String _nomeDaFigura(int tiques) => switch (tiques) {
 /// `SightDifficulty.score` de maior valor).
 String _componenteDominante(
   Janela j,
-  Map<String, double> pesos, {
+  Escada e, {
   bool escrito = true,
 }) {
-  final termos = _termosDaPontuacao(j.componentes, pesos);
+  final termos = _termosDaPontuacao(j.componentes, e.pesos, e.saltoChave);
   if (!escrito) {
     termos.remove('notas_s');
     termos.remove('salto');
@@ -622,8 +634,9 @@ String _componenteDominante(
 /// duas.
 Map<String, double> _termosDaPontuacao(
   Map<String, num> c,
-  Map<String, double> pesos,
-) {
+  Map<String, double> pesos, [
+  String saltoChave = 'salto',
+]) {
   double p(String k) => pesos[k] ?? 0;
   double v(String k) => (c[k] ?? 0).toDouble();
   return {
@@ -631,7 +644,7 @@ Map<String, double> _termosDaPontuacao(
     'polifonia': v('polifonia') * p('polifonia'),
     'densidade': max(0.0, v('densidade') - 2.5) * p('densidade'),
     'abertura': v('abertura') * p('abertura'),
-    'salto': v('salto') * p('salto'),
+    'salto': v(saltoChave) * p('salto'),
     'acidentes': v('acidentes') * p('acidentes'),
     'armadura': v('armadura') * p('armadura'),
     'linhas': v('linhas') * p('linhas'),

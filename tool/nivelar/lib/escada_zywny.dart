@@ -79,11 +79,13 @@ Map<String, Object?> construirEscada({
   };
   final percentil =
       (calibracao?['percentil_carga'] as num?)?.toDouble() ?? kPercentilCarga;
+  final saltoChave = (calibracao?['salto'] as String?) ?? 'salto';
   final carga = _curvaDeCarga(
     amostra: amostra,
     semente: semente,
     pesos: pesos,
     percentil: percentil,
+    saltoChave: saltoChave,
   );
 
   return {
@@ -103,6 +105,7 @@ Map<String, Object?> construirEscada({
     'polifonia': {for (final e in polifonia.entries) '${e.key}': e.value},
     'carga': [for (final c in carga) double.parse(c.toStringAsFixed(3))],
     'pesos': pesos,
+    'salto': saltoChave,
     'limites': {
       'abertura': calibracao?['limite_abertura'] ?? true,
       'polifonia': calibracao?['limite_polifonia'] ?? true,
@@ -118,6 +121,7 @@ List<double> _curvaDeCarga({
   required int semente,
   required Map<String, double> pesos,
   required double percentil,
+  required String saltoChave,
 }) {
   final curva = <double>[];
   var acumulado = 0.0;
@@ -131,6 +135,7 @@ List<double> _curvaDeCarga({
           pontosDosComponentes(
             pecaDeExercicio(generateSight(step, rng)).janelas.single.componentes,
             pesos,
+            saltoChave: saltoChave,
           ),
         );
       }
@@ -198,6 +203,7 @@ Peca pecaDeExercicio(SightExercise ex) {
           'densidade': d.density,
           'abertura': d.maxSpan,
           'salto': d.leapRate,
+          ..._saltosPorPercentil(ex),
           'acidentes': d.accidentalsPerBar,
           'armadura': d.keyAccidentals,
           'linhas': d.maxLedgerLines,
@@ -228,5 +234,45 @@ Map<String, double> _pesosDoZywny() {
     'independencia': p.independence,
     'vozes': p.voices,
     'partes': p.parts,
+  };
+}
+
+/// O salto do exercício em percentis das taxas (semitons por segundo) entre
+/// começos seguidos de uma mão, como o medidor faz nas janelas da música.
+Map<String, double> _saltosPorPercentil(SightExercise ex) {
+  final events = sightSoundingEvents(ex);
+  final msPorTique = 60000 / ex.step.bpm / sightTicksPerQuarter;
+  (int, int) extremos(int pauta, num em) {
+    var baixo = 1000;
+    var alto = -1000;
+    for (final e in events) {
+      if (e.staff != pauta || e.start != em) continue;
+      if (e.midi < baixo) baixo = e.midi;
+      if (e.midi > alto) alto = e.midi;
+    }
+    return (baixo, alto);
+  }
+
+  final taxas = <double>[];
+  for (final pauta in [1, 2]) {
+    final tiques = sightOnsetsOf(events, pauta);
+    for (var i = 1; i < tiques.length; i++) {
+      final a = extremos(pauta, tiques[i - 1]);
+      final b = extremos(pauta, tiques[i]);
+      final salto = max((a.$1 - b.$1).abs(), (a.$2 - b.$2).abs());
+      final segundos = (tiques[i] - tiques[i - 1]) * msPorTique / 1000;
+      if (segundos > 0) taxas.add(salto / segundos);
+    }
+  }
+  double perc(double p) {
+    if (taxas.isEmpty) return 0.0;
+    final o = [...taxas]..sort();
+    return o[max(0, (p * o.length).ceil() - 1)];
+  }
+
+  return {
+    'salto_p90': perc(0.9),
+    'salto_p75': perc(0.75),
+    'salto_p50': perc(0.5),
   };
 }

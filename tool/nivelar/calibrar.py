@@ -92,13 +92,17 @@ def p75(xs):
     return s[max(0, math.ceil(0.75 * len(s)) - 1)]
 
 
+SALTO = ["salto"]  # o componente que vale como salto (passo 09)
+MEDIDAS = [DIST / "medidas.jsonl"]
+
+
 def pontos(c, w, escrito=True):
     t = {
         "notas_s": c["notas_s"] * w["notas_s"],
         "polifonia": c["polifonia"] * w["polifonia"],
         "densidade": max(0.0, c["densidade"] - 2.5) * w["densidade"],
         "abertura": c["abertura"] * w["abertura"],
-        "salto": c["salto"] * w["salto"],
+        "salto": c[SALTO[0]] * w["salto"],
         "acidentes": c["acidentes"] * w["acidentes"],
         "armadura": c["armadura"] * w["armadura"],
         "linhas": c["linhas"] * w["linhas"],
@@ -193,7 +197,7 @@ class Peca:
 
 def carregar_medidas(hashes=None):
     out = {}
-    for linha in open(DIST / "medidas.jsonl", encoding="utf-8"):
+    for linha in open(MEDIDAS[0], encoding="utf-8"):
         m = json.loads(linha)
         if m.get("ok") and (hashes is None or m["hash"] in hashes):
             out[m["hash"]] = m
@@ -245,6 +249,7 @@ def validar(esc):
     pct = esc.j["versao"].get("percentil_carga", 0.9)
     lim = esc.j.get("limites", {})
     ab, pol = lim.get("abertura", True), lim.get("polifonia", True)
+    SALTO[0] = esc.j.get("salto", "salto")
     cv = curva(ex, esc.pesos, pct)
     dart = {}
     for linha in open(DIST / "niveis.jsonl", encoding="utf-8"):
@@ -284,8 +289,14 @@ def buscar(esc, rodadas, semente, trocar=False, reg=0.0, limite=None):
     ps = [pecas[r["hash"]] for r in teste]
     as_ = [float(r["alvo"]) for r in teste]
     base = dict(esc.pesos)
+    amostra = next(iter(medidas.values()))["janelas"][0]["componentes"]
+    saltos = [k for k in ("salto", "salto_p90", "salto_p75", "salto_p50")
+              if k in amostra]
+    if len(saltos) < 2:
+        saltos = []
 
-    def avaliar(w, pct, ab, pol):
+    def avaliar(w, pct, ab, pol, sk="salto"):
+        SALTO[0] = sk
         cv = curva(ex, w, pct)
         m, _ = metricas(pt, at, w, cv, usar_ab=ab, usar_pol=pol)
         pen = reg * sum(abs(math.log(max(f, 0.05))) for f in w_f(w))
@@ -294,6 +305,7 @@ def buscar(esc, rodadas, semente, trocar=False, reg=0.0, limite=None):
     def w_f(w):
         return [w[k] / base[k] for k in COMP]
 
+    SALTO[0] = "salto"
     cv0 = curva(ex, base, 0.9)
     antes_t, _ = metricas(pt, at, base, cv0)
     antes_s, _ = metricas(ps, as_, base, cv0)
@@ -301,16 +313,19 @@ def buscar(esc, rodadas, semente, trocar=False, reg=0.0, limite=None):
 
     melhor = (None, None)
     # estado: fatores multiplicativos por componente + opções
-    atual = {"f": {k: 1.0 for k in COMP}, "pct": 0.9, "ab": True, "pol": True}
+    atual = {"f": {k: 1.0 for k in COMP}, "pct": 0.9, "ab": True, "pol": True,
+             "sk": "salto"}
     def pesos_de(e):
         return {k: base[k] * e["f"][k] for k in COMP}
-    perda, _ = avaliar(pesos_de(atual), atual["pct"], atual["ab"], atual["pol"])
+    perda, _ = avaliar(pesos_de(atual), atual["pct"], atual["ab"], atual["pol"], atual["sk"])
     melhor = (perda, json.loads(json.dumps(atual)))
     for i in range(rodadas):
         cand = json.loads(json.dumps(melhor[1]))
         for _ in range(rnd.choice([1, 1, 2, 3])):
-            k = rnd.choice(COMP + ["pct", "ab", "pol"])
-            if k == "pct":
+            k = rnd.choice(COMP + ["pct", "ab", "pol"] + (["sk"] if saltos else []))
+            if k == "sk":
+                cand["sk"] = rnd.choice(saltos)
+            elif k == "pct":
                 cand["pct"] = rnd.choice([0.5, 0.75, 0.9])
             elif k == "ab":
                 cand["ab"] = not cand["ab"]
@@ -322,19 +337,21 @@ def buscar(esc, rodadas, semente, trocar=False, reg=0.0, limite=None):
                     else rnd.choice([0.25, 0.5, 1.0]))
         if limite and any(not (1 / limite <= f <= limite) for f in cand["f"].values()):
             continue
-        p, _ = avaliar(pesos_de(cand), cand["pct"], cand["ab"], cand["pol"])
+        p, _ = avaliar(pesos_de(cand), cand["pct"], cand["ab"], cand["pol"], cand["sk"])
         if p < melhor[0]:
             melhor = (p, cand)
     est = melhor[1]
     w = pesos_de(est)
+    SALTO[0] = est["sk"]
     cv = curva(ex, w, est["pct"])
     mt, _ = metricas(pt, at, w, cv, usar_ab=est["ab"], usar_pol=est["pol"])
     ms, obt = metricas(ps, as_, w, cv, usar_ab=est["ab"], usar_pol=est["pol"])
     print(f"DEPOIS treino {mt}\nDEPOIS teste  {ms}")
     print("fatores:", {k: round(v, 3) for k, v in est["f"].items()})
-    print("percentil da curva:", est["pct"], "| limite de abertura:", est["ab"],
+    print("salto:", est["sk"], "| percentil da curva:", est["pct"], "| limite de abertura:", est["ab"],
           "| limite de polifonia:", est["pol"])
     saida = {"pesos": {k: round(v, 4) for k, v in w.items()},
+             "salto": est["sk"],
              "percentil_carga": est["pct"], "limite_abertura": est["ab"],
              "limite_polifonia": est["pol"]}
     (DIST / "nivelar" / "pesos-calibrados.json").write_text(
@@ -351,6 +368,7 @@ def main():
     ap.add_argument("--escada", default=str(DIST / "nivelar" / "escada.json"),
                     help="a busca parte dos pesos do zywny: gere esta escada com "
                          "`gerar_escada --pesos zywny`; a validação usa a calibrada")
+    ap.add_argument("--medidas", default=str(DIST / "medidas.jsonl"))
     ap.add_argument("--trocar", action="store_true",
                     help="treina na metade de teste e mede na de treino")
     ap.add_argument("--reg", type=float, default=0.0,
@@ -358,6 +376,7 @@ def main():
     ap.add_argument("--limite", type=float, default=None,
                     help="cada fator fica entre 1/L e L")
     a = ap.parse_args()
+    MEDIDAS[0] = Path(a.medidas)
     esc = Escada(json.load(open(a.escada, encoding="utf-8")))
     if a.validar:
         sys.exit(0 if validar(esc) else 1)

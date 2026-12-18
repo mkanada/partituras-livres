@@ -62,12 +62,25 @@ curva não separa nada acima de 20 pontos. Peças difíceis de leitura lenta vã
 baixo demais: Beethoven op. 109 (alvo 90) dá 46 e op. 111 (alvo 95) dá 62; a
 dificuldade ali é musical (voz, pedal, polirritmia), que o medidor não vê.
 
+## O salto em percentil (feito)
+
+O medidor (passo 07) agora grava, por janela, `salto_p90`, `salto_p75` e
+`salto_p50` (percentis das taxas de salto entre instantes seguidos), além do
+máximo `salto`. Re-medi as 5.470 obras (3.665 s; `dist/medidas-v1.jsonl` guarda
+as antigas) e os exercícios da escada ganharam os mesmos percentis. A busca
+passou a poder escolher a estatística e escolheu `salto_p75` (em `pesos.json`,
+chave `salto`). **Não melhorou:** metade separada 0,730, 18,1 níveis de erro e
+48,2% na fase certa ou a 10 níveis (antes 0,730, 17,9 e 47,0%); trocando as
+metades, 0,70 e 44% (antes 0,70 e 45%). Sozinho, o máximo correlaciona mais com
+o alvo (0,65) do que o p75 (0,57). Conclusão: o salto em máximo não era o
+gargalo. Ficam o p75 (não depende de um único ornamento) e o resultado igual.
+Níveis agora: mediana 46, 9% no 91 a 100, confiança baixa em 47%; exercícios
+dentro de ±5/±10: 69,1%.
+
 ## O que falta para chegar no critério
 
 1. O autor conferir os alvos da referência (os meus são estimativa) e marcar a
    página de conferência.
-2. Trocar o `salto` por uma estatística robusta (percentil, não máximo) no
-   medidor do passo 07: re-medir leva cerca de 65 min. É a maior fonte de
-   ruído da carga.
+2. (Feito, sem ganho: ver "O salto em percentil".)
 3. A escada do zywny trazer recurso medível acima do nível 60 (ver passo 08);
    sem isso a carga é chata do 60 ao 100 e a regra só separa pelos recursos.
