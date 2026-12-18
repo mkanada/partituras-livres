@@ -223,6 +223,7 @@ void main() {
       expect(r.nivel, 33);
       expect(r.pisos['recursos'], 33);
       expect(r.motivo, 'tercinas');
+      expect(r.codigos, ['triplet']);
       expect(r.observacoes, isEmpty);
     });
 
@@ -295,6 +296,7 @@ void main() {
       expect(r.constantes, 19);
       expect(r.nivel, 19);
       expect(r.motivo, startsWith('armadura de 5 alterações'));
+      expect(r.codigos.first, 'key:5');
     });
 
     test('figura rara (menos de 5% das notas) não sobe o nível', () {
@@ -380,6 +382,7 @@ void main() {
       );
       expect(r.nivel, kNivelMaximo);
       expect(r.motivo, startsWith('abertura de 17 semitons'));
+      expect(r.codigos.first, 'span:17');
       expect(r.motivo, isNot(contains('sem recurso novo')));
     });
 
@@ -400,6 +403,7 @@ void main() {
         final r = nivelarPeca(peca(compassos: 8, janelas: [janela(1, 0.1)]), e);
         expect(r.nivel, 1);
         expect(r.motivo, 'sem recurso novo');
+        expect(r.codigos, ['none']);
         expect(r.fase, 1);
       },
     );
@@ -410,6 +414,7 @@ void main() {
       final r = nivelarPeca(peca(compassos: 8, janelas: [j]), e);
       expect(r.motivo, startsWith('carga: '));
       expect(r.motivo, contains('mãos independentes'));
+      expect(r.codigos, contains('load:independence'));
     });
   });
 

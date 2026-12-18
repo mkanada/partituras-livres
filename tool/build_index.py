@@ -1,16 +1,23 @@
 #!/usr/bin/env python3
-"""Passo 04: gera o índice SQLite do catálogo (D5) e o manifest.json (D3, D4).
+"""Passos 04 e 10: gera o índice SQLite do catálogo (D5) e o manifest.json (D3, D4).
 
-Uso:
-    python3 tool/build_index.py --src ~/dados/pdmx --out dist/
+Uso (passo 10, só piano e com nível):
+    python3 tool/build_index.py --src ~/dados/pdmx --out dist/ \
+        --lista dist/piano.csv --niveis dist/niveis.jsonl \
+        --escada dist/nivelar/escada.json
 
 --src       pasta com PDMX.csv (passo 02)
 --out       pasta com entries.csv e as fatias (passo 03). Recebe:
             index.sqlite, index.sqlite.gz e manifest.json
 --base-url  URL base dos arquivos (pode repetir; padrão: release dados-v1)
+--lista     CSV com a coluna hash: só essas obras (as de piano do passo 06)
+--niveis    JSONL do passo 08 (`nivelar`): level e level_why de cada obra.
+            Obra sem nível (não medida) fica com level NULL.
+--escada    escada.json do passo 08: as versões da regra vão para `meta`
 
 Regras:
 - Só obras com subset:no_license_conflict == True (D1).
+- Com --lista, só as obras dela (as outras não contam em nada).
 - Obra sem MXL nem MIDI (36 no filtro) fica de fora e é contada à parte.
   Obra com só um dos tipos entra, com os campos do outro tipo em NULL.
 - "NA" vira NULL, exceto composer, que vira '' (desconhecido, ver o esquema).
@@ -41,9 +48,14 @@ from pathlib import Path
 
 KINDS = ("mxl", "mid")
 NA = "NA"
-DATASET_VERSION = "pdmx-v9-nlc-1"
+DATASET_VERSION = "pdmx-v9-piano-1"
 PDMX_VERSION = "v9"
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
+# O critério com que o nível foi aceito (D16), gravado em `meta`.
+CRITERIO_NIVEL = (
+    "D16: na referência separada, >= 2/3 a até 20 níveis do alvo e <= 5% "
+    "rotuladas mais fáceis por mais de 20 níveis"
+)
 MIN_APP_VERSION = 1
 BASE_URL_PADRAO = (
     "https://github.com/mkanada/partituras-livres/releases/download/dados-v1/"
@@ -65,16 +77,18 @@ CREATE TABLE works (
   composer    TEXT,
   artist      TEXT,
   genres      TEXT,
-  n_tracks    INTEGER,
   rating      REAL,
   n_ratings   INTEGER,
   n_views     INTEGER,
   is_dedup    INTEGER,
   license     TEXT,
+  level       INTEGER,  -- 1 a 100 (D12, D16); NULL = não avaliada
+  level_why   TEXT,     -- códigos do motivo, separados por vírgula ('triplet,load:leaps')
   mxl_shard   INTEGER, mxl_off INTEGER, mxl_len INTEGER, mxl_crc INTEGER,
   mid_shard   INTEGER, mid_off INTEGER, mid_len INTEGER, mid_crc INTEGER
 );
 CREATE INDEX idx_works_composer ON works(composer, song);
+CREATE INDEX idx_works_level ON works(level, song);
 
 CREATE TABLE composers (name TEXT PRIMARY KEY, n INTEGER) WITHOUT ROWID;
 
@@ -89,13 +103,13 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
 
 INSERIR_OBRA = """
 INSERT INTO works (
-  hash, song, title, composer, artist, genres, n_tracks, rating, n_ratings,
-  n_views, is_dedup, license,
+  hash, song, title, composer, artist, genres, rating, n_ratings,
+  n_views, is_dedup, license, level, level_why,
   mxl_shard, mxl_off, mxl_len, mxl_crc,
   mid_shard, mid_off, mid_len, mid_crc
 ) VALUES (
-  :hash, :song, :title, :composer, :artist, :genres, :n_tracks, :rating,
-  :n_ratings, :n_views, :is_dedup, :license,
+  :hash, :song, :title, :composer, :artist, :genres, :rating,
+  :n_ratings, :n_views, :is_dedup, :license, :level, :level_why,
   :mxl_shard, :mxl_off, :mxl_len, :mxl_crc,
   :mid_shard, :mid_off, :mid_len, :mid_crc
 )
@@ -164,7 +178,51 @@ def ler_entries(caminho: Path, n_fatias: dict[str, int]) -> dict[str, dict[str, 
     return arquivos
 
 
-def _obra(h: str, linha: dict, arquivos: dict[str, Fatia]) -> dict:
+@dataclass(frozen=True)
+class Nivel:
+    """O nível de uma obra (passo 08): 1 a 100 e os códigos do motivo."""
+
+    level: int
+    why: str
+
+
+def ler_lista(caminho: Path) -> set[str]:
+    """Os hashes da coluna `hash` de um CSV (ex.: dist/piano.csv)."""
+    with open(caminho, newline="", encoding="utf-8") as f:
+        leitor = csv.DictReader(f)
+        if "hash" not in (leitor.fieldnames or []):
+            raise ValueError(f"{caminho} não tem a coluna hash")
+        return {linha["hash"] for linha in leitor if linha["hash"]}
+
+
+def ler_niveis(caminho: Path) -> tuple[dict[str, Nivel], set[str]]:
+    """Lê o JSONL do `nivelar`: {hash: Nivel} das obras com nível, e as versões
+    da regra que aparecem (deve ser uma só)."""
+    niveis: dict[str, Nivel] = {}
+    versoes: set[str] = set()
+    with open(caminho, encoding="utf-8") as f:
+        for n, texto in enumerate(f, 1):
+            if not texto.strip():
+                continue
+            r = json.loads(texto)
+            if not r.get("ok"):
+                continue
+            nivel = r["nivel"]
+            if not isinstance(nivel, int) or not 1 <= nivel <= 100:
+                raise ValueError(f"{caminho}:{n}: nível fora de 1 a 100: {nivel!r}")
+            if r["hash"] in niveis:
+                raise ValueError(f"{caminho}:{n}: hash repetido: {r['hash']}")
+            niveis[r["hash"]] = Nivel(nivel, ",".join(r.get("codigos", [])))
+            if "versao" in r:
+                versoes.add(r["versao"])
+    if len(versoes) > 1:
+        raise ValueError(f"{caminho}: níveis de regras diferentes: {sorted(versoes)}")
+    return niveis, versoes
+
+
+def _obra(
+    h: str, linha: dict, arquivos: dict[str, Fatia], nivel: Nivel | None = None
+) -> dict:
     obra = {
         "hash": h,
         "song": _texto(linha["song_name"]) or _texto(linha["title"]) or h[:PREFIXO_HASH],
@@ -172,12 +230,13 @@ def _obra(h: str, linha: dict, arquivos: dict[str, Fatia]) -> dict:
         "composer": _texto(linha["composer_name"]) or "",
         "artist": _texto(linha["artist_name"]),
         "genres": _texto(linha["genres"]),
-        "n_tracks": _inteiro(linha["n_tracks"]),
         "rating": _real(linha["rating"]),
         "n_ratings": _inteiro(linha["n_ratings"]),
         "n_views": _inteiro(linha["n_views"]),
         "is_dedup": 1 if linha["subset:deduplicated"] == "True" else 0,
         "license": _texto(linha["license"]),
+        "level": None if nivel is None else nivel.level,
+        "level_why": None if nivel is None else (nivel.why or None),
     }
     for kind in KINDS:
         f = arquivos.get(kind)
@@ -189,9 +248,13 @@ def _obra(h: str, linha: dict, arquivos: dict[str, Fatia]) -> dict:
 
 
 def ler_obras(
-    csv_path: Path, arquivos: dict[str, dict[str, Fatia]]
+    csv_path: Path,
+    arquivos: dict[str, dict[str, Fatia]],
+    lista: set[str] | None = None,
+    niveis: dict[str, Nivel] | None = None,
 ) -> tuple[list[dict], dict[str, int]]:
-    """Lê o PDMX.csv (filtro D1) e devolve as obras que têm arquivo."""
+    """Lê o PDMX.csv (filtro D1; com [lista], só as obras dela) e devolve as obras
+    que têm arquivo, com o nível de [niveis] quando houver."""
     obras: list[dict] = []
     vistos: set[str] = set()
     contagem = {"filtro": 0, "sem_arquivo": 0}
@@ -200,8 +263,10 @@ def ler_obras(
         for linha in csv.DictReader(f):
             if linha["subset:no_license_conflict"] != "True":
                 continue
-            contagem["filtro"] += 1
             h = Path(linha["path"]).stem
+            if lista is not None and h not in lista:
+                continue
+            contagem["filtro"] += 1
             if h in vistos:
                 raise ValueError(f"hash repetido no CSV: {h}")
             vistos.add(h)
@@ -209,18 +274,48 @@ def ler_obras(
             if not por_tipo:
                 contagem["sem_arquivo"] += 1
                 continue
-            obras.append(_obra(h, linha, por_tipo))
+            obras.append(_obra(h, linha, por_tipo, (niveis or {}).get(h)))
+    if lista is not None and lista - vistos:
+        faltam = sorted(lista - vistos)
+        raise ValueError(
+            f"{len(faltam)} obras da lista fora do filtro D1, ex.: {faltam[0]}"
+        )
     fora = set(arquivos) - vistos
     if fora:
         raise ValueError(
-            f"{len(fora)} hashes de entries.csv fora do filtro D1, "
-            f"ex.: {sorted(fora)[0]}. Rode o passo 03 de novo com este PDMX.csv."
+            f"{len(fora)} hashes de entries.csv fora do filtro D1"
+            f"{' e da lista' if lista is not None else ''}, "
+            f"ex.: {sorted(fora)[0]}. Rode o passo 03 de novo com o mesmo "
+            "PDMX.csv (e a mesma --lista)."
         )
     return obras, contagem
 
 
 def contar_compositores(obras: list[dict]) -> dict[str, int]:
     return dict(Counter(o["composer"] for o in obras if o["composer"]))
+
+
+def meta_do_nivel(escada: dict | None, versoes: set[str]) -> dict[str, str]:
+    """As versões do nível (regra, escada do zywny, pesos) e o critério (D16)."""
+    meta = {"level_criterion": CRITERIO_NIVEL}
+    if versoes:
+        meta["level_version"] = next(iter(versoes))
+    if escada is not None:
+        v = escada["versao"]
+        meta["level_rule"] = str(v["regra"])
+        meta["level_ladder"] = str(v["escada"])
+        meta["level_params"] = json.dumps(
+            {
+                "pesos": escada["pesos"],
+                "salto": escada.get("salto", "salto"),
+                "percentil_carga": v.get("percentil_carga"),
+                "limites": escada.get("limites"),
+            },
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+    return meta
 
 
 def meta_do_indice(obras: list[dict], composers: dict[str, int], hoje: str) -> dict[str, str]:
@@ -232,6 +327,7 @@ def meta_do_indice(obras: list[dict], composers: dict[str, int], hoje: str) -> d
         "works": str(len(obras)),
         "works_mxl": str(sum(1 for o in obras if o["mxl_shard"] is not None)),
         "works_mid": str(sum(1 for o in obras if o["mid_shard"] is not None)),
+        "works_level": str(sum(1 for o in obras if o["level"] is not None)),
         "composers": str(len(composers)),
         "credit": CREDITO,
     }
@@ -318,6 +414,15 @@ def main(argv: list[str] | None = None) -> int:
         help="URL base dos arquivos, terminada em /; pode repetir (espelhos). "
         "Padrão: a release dados-v1 do GitHub.",
     )
+    ap.add_argument(
+        "--lista", type=Path, help="CSV com a coluna hash: só essas obras (passo 10)"
+    )
+    ap.add_argument(
+        "--niveis", type=Path, help="JSONL do nivelar (passo 08): o nível de cada obra"
+    )
+    ap.add_argument(
+        "--escada", type=Path, help="escada.json do passo 08: versões em meta"
+    )
     args = ap.parse_args(argv)
 
     base_urls = args.base_urls or [BASE_URL_PADRAO]
@@ -328,9 +433,11 @@ def main(argv: list[str] | None = None) -> int:
     csv_path = args.src.expanduser() / "PDMX.csv"
     out = args.out.expanduser()
     entries = out / "entries.csv"
-    for caminho in (csv_path, entries):
-        if not caminho.is_file():
+    for caminho in (csv_path, entries, args.lista, args.niveis, args.escada):
+        if caminho is not None and not caminho.is_file():
             ap.error(f"arquivo não encontrado: {caminho}")
+    if args.escada is not None and args.niveis is None:
+        ap.error("--escada só vale com --niveis")
 
     banco = out / "index.sqlite"
     gz = out / "index.sqlite.gz"
@@ -340,16 +447,33 @@ def main(argv: list[str] | None = None) -> int:
 
     fatias = {kind: listar_fatias(out, kind) for kind in KINDS}
     arquivos = ler_entries(entries, {kind: len(fatias[kind]) for kind in KINDS})
-    obras, contagem = ler_obras(csv_path, arquivos)
+    lista = None if args.lista is None else ler_lista(args.lista)
+    niveis, versoes = (None, set()) if args.niveis is None else ler_niveis(args.niveis)
+    escada = (
+        None
+        if args.escada is None
+        else json.loads(args.escada.read_text(encoding="utf-8"))
+    )
+    obras, contagem = ler_obras(csv_path, arquivos, lista, niveis)
     composers = contar_compositores(obras)
-    print(f"Obras no filtro (no_license_conflict): {contagem['filtro']}")
+    print(
+        f"Obras no filtro (no_license_conflict"
+        f"{' e na lista' if lista is not None else ''}): {contagem['filtro']}"
+    )
     print(f"  sem MXL nem MIDI, ficam de fora: {contagem['sem_arquivo']}")
     print(f"  no índice: {len(obras)} (compositores distintos: {len(composers)})")
+    if niveis is not None:
+        com = [o["level"] for o in obras if o["level"] is not None]
+        print(f"  com nível: {len(com)}; sem nível (NULL): {len(obras) - len(com)}")
+        for ini in range(1, 101, 10):
+            n = sum(1 for x in com if ini <= x < ini + 10)
+            print(f"    {ini:3d}-{ini + 9:3d}: {n:5d} {'#' * round(60 * n / max(1, len(com)))}")
 
     print(f"Gravando {banco.name} ...")
-    gravar_banco(
-        banco, obras, composers, meta_do_indice(obras, composers, date.today().isoformat())
-    )
+    meta = meta_do_indice(obras, composers, date.today().isoformat())
+    if niveis is not None:
+        meta |= meta_do_nivel(escada, versoes)
+    gravar_banco(banco, obras, composers, meta)
     print(f"  {banco.name}: {_mb(banco.stat().st_size)}")
 
     comprimir(banco, gz)

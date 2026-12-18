@@ -57,7 +57,7 @@ Cada passo é um arquivo. Siga em ordem; cada um tem critérios de "pronto".
 
 - **Nome:** talvez "Partituras de Piano Livres" (D6). Decidir antes do passo 12; o
   `applicationId` não muda depois de publicado.
-- **D14** (direitos) é proposta, a confirmar.
+- (D14 decidida em 2026-12-18: nada sai por direitos.)
 
 **Comece cedo, em paralelo:** recrutar os 12 testadores do teste fechado da
 Google Play (D7, passo 18). São 14 dias seguidos de espera depois que o
@@ -65,8 +65,10 @@ teste começa.
 
 ## Volumes (D1 + D2)
 
-Todos os instrumentos, medidos nos passos 03 e 04. Só com piano (passo 10), o
-censo prevê 18.025 obras, 181 MB de MXL e 75 MB de MIDI.
+Todos os instrumentos, medidos nos passos 03 e 04 (tabela abaixo). **Só com
+piano (passo 10, o que vai para o app):** 5.623 obras (D11, D15 e o detector de
+escrita de piano; o censo previa 18.025 antes de tirar os hinos), 1 fatia de MXL
+(68,0 MiB) e 1 de MIDI (33,5 MiB), índice de 2,3 MiB (1,3 MiB em gzip).
 
 | Item | Estimativa | Medido |
 |---|---|---|

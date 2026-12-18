@@ -2,10 +2,13 @@
 """Passo 03: reempacota MXL e MIDI do PDMX em fatias ZIP sem compressão.
 
 Uso:
-    python3 tool/build_shards.py --src ~/dados/pdmx --out dist/ --shard-mb 200
+    python3 tool/build_shards.py --src ~/dados/pdmx --out dist/ --shard-mb 200 \
+        [--lista dist/piano.csv]
 
 --src  pasta com PDMX.csv, mxl.tar.gz e mid.tar.gz (passo 02)
 --out  pasta de saída (fora do git, ver .gitignore)
+--lista  CSV com a coluna `hash`: só essas obras (passo 10, as de piano do
+         passo 06). Toda obra da lista tem de estar no filtro D1.
 
 Saída:
     mxl-000.zip, mxl-001.zip, ...  fatias de MusicXML; dentro, <hash>.mxl
@@ -73,8 +76,20 @@ def _sem_ponto(caminho: str) -> str:
     return caminho[2:] if caminho.startswith("./") else caminho
 
 
-def ler_selecao(csv_path: Path) -> Selecao:
-    """Lê o PDMX.csv e devolve as obras permitidas (D1) e seus caminhos."""
+def ler_lista(caminho: Path) -> set[str]:
+    """Os hashes da coluna `hash` de um CSV (ex.: dist/piano.csv)."""
+    with open(caminho, newline="", encoding="utf-8") as f:
+        leitor = csv.DictReader(f)
+        if "hash" not in (leitor.fieldnames or []):
+            raise ValueError(f"{caminho} não tem a coluna hash")
+        return {linha["hash"] for linha in leitor if linha["hash"]}
+
+
+def ler_selecao(csv_path: Path, lista: set[str] | None = None) -> Selecao:
+    """Lê o PDMX.csv e devolve as obras permitidas (D1) e seus caminhos.
+
+    Com [lista], só as obras dela; uma obra da lista fora do filtro D1 é erro.
+    """
     sel = Selecao()
     hashes: set[str] = set()
     csv.field_size_limit(2**31 - 1)
@@ -86,6 +101,9 @@ def ler_selecao(csv_path: Path) -> Selecao:
             h = Path(linha["path"]).stem
             if not h:
                 raise ValueError(f"caminho sem hash no CSV: {linha['path']!r}")
+            if lista is not None and h not in lista:
+                sel.obras -= 1
+                continue
             if h in hashes:
                 raise ValueError(f"hash repetido no CSV: {h}")
             hashes.add(h)
@@ -95,6 +113,11 @@ def ler_selecao(csv_path: Path) -> Selecao:
                     sel.sem_caminho[kind] += 1
                     continue
                 sel.caminhos[kind][_sem_ponto(caminho)] = h
+    if lista is not None and lista - hashes:
+        fora = sorted(lista - hashes)
+        raise ValueError(
+            f"{len(fora)} obras da lista fora do filtro D1, ex.: {fora[0]}"
+        )
     return sel
 
 
@@ -253,6 +276,11 @@ def main(argv: list[str] | None = None) -> int:
         default=200.0,
         help="tamanho-alvo de cada fatia, em MiB (padrão: 200)",
     )
+    ap.add_argument(
+        "--lista",
+        type=Path,
+        help="CSV com a coluna hash: só essas obras (passo 10: dist/piano.csv)",
+    )
     args = ap.parse_args(argv)
     if args.shard_mb <= 0:
         ap.error("--shard-mb deve ser positivo")
@@ -270,8 +298,16 @@ def main(argv: list[str] | None = None) -> int:
     if apagados:
         print(f"Removidas {apagados} saídas de uma execução anterior.")
 
-    sel = ler_selecao(csv_path)
-    print(f"Obras no filtro (no_license_conflict): {sel.obras}")
+    lista = None
+    if args.lista is not None:
+        if not args.lista.is_file():
+            ap.error(f"arquivo não encontrado: {args.lista}")
+        lista = ler_lista(args.lista)
+    sel = ler_selecao(csv_path, lista)
+    print(
+        f"Obras no filtro (no_license_conflict"
+        f"{' e na lista ' + args.lista.name if lista is not None else ''}): {sel.obras}"
+    )
     for kind in KINDS:
         print(f"  sem arquivo {kind} (NA): {sel.sem_caminho[kind]}")
 

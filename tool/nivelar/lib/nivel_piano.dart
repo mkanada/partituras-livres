@@ -93,6 +93,22 @@ const Map<String, String> kRotulosCarga = {
   'partes': 'vozes nas duas pautas',
 };
 
+/// Os códigos dos componentes da carga no `level_why` do índice (sem idioma).
+const Map<String, String> kCodigosCarga = {
+  'notas_s': 'speed',
+  'polifonia': 'polyphony',
+  'densidade': 'density',
+  'abertura': 'span',
+  'salto': 'leaps',
+  'acidentes': 'accidentals',
+  'armadura': 'key',
+  'linhas': 'ledger',
+  'ritmos': 'rhythms',
+  'independencia': 'independence',
+  'vozes': 'voices',
+  'partes': 'parts',
+};
+
 /// Os pesos do `SightDifficulty.score` (zywny, `sightWeights`), por componente
 /// das medidas. Ficam no `escada.json`; estes são só o padrão de teste.
 const Map<String, double> kPesosPadrao = {
@@ -366,6 +382,7 @@ class Nivelamento {
   Nivelamento({
     required this.nivel,
     required this.motivo,
+    this.codigos = const [],
     required this.confianca,
     required this.pisos,
     required this.trechos,
@@ -375,6 +392,11 @@ class Nivelamento {
 
   final int nivel;
   final String motivo;
+
+  /// O motivo em códigos, sem idioma (o app traduz, D8): o nome do recurso
+  /// (`triplet`), `key:N`, `meter:6/8`, `figure:<tiques>`, `span:N`, `chord:N`,
+  /// `load:<componente>` ou `none`. Na mesma ordem do [motivo].
+  final List<String> codigos;
 
   /// `alta` ou `baixa`.
   final String confianca;
@@ -396,6 +418,7 @@ class Nivelamento {
     'nivel': nivel,
     'fase': fase,
     'motivo': motivo,
+    'codigos': codigos,
     'confianca': confianca,
     'pisos': pisos,
     'trechos': trechos,
@@ -485,8 +508,12 @@ Nivelamento nivelarPeca(Peca peca, Escada escada) {
   }
   final janela = peca.janelas[w];
   final partes = <String>[];
+  final codigos = <String>[];
   if (pisoConstantes >= nivel && pisoConstantes > 1) {
-    partes.addAll(_rotulosDasConstantes(peca, escada));
+    for (final (rotulo, codigo) in _constantesDoMotivo(peca, escada)) {
+      partes.add(rotulo);
+      codigos.add(codigo);
+    }
   }
   if (recursosJ[w] >= nivel && recursosJ[w] > 1) {
     final doNivel = [
@@ -495,24 +522,35 @@ Nivelamento nivelarPeca(Peca peca, Escada escada) {
             e.value.any((m) => m >= janela.de && m <= janela.ate))
           e.key,
     ]..sort();
-    partes.addAll([for (final r in doNivel.take(3)) kRotulosRecursos[r] ?? r]);
+    for (final r in doNivel.take(3)) {
+      partes.add(kRotulosRecursos[r] ?? r);
+      codigos.add(r);
+    }
   }
   if (limitesJ[w] >= nivel && limitesJ[w] > 1) {
-    partes.add(_rotuloDoLimite(janela, escada));
+    final (rotulo, codigo) = _limiteDoMotivo(janela, escada);
+    partes.add(rotulo);
+    codigos.add(codigo);
   }
+  final dominante = _chaveDominante(
+    janela,
+    escada,
+    escrito: peca.andamentoEscrito,
+  );
   if (cargaJ[w] >= nivel && cargaJ[w] > 1) {
-    partes.add(
-      'carga: ${_componenteDominante(janela, escada, escrito: peca.andamentoEscrito)}',
-    );
+    partes.add('carga: ${kRotulosCarga[dominante] ?? dominante}');
+    codigos.add('load:${kCodigosCarga[dominante] ?? dominante}');
   }
   // Nível acima de 1 sem nenhum dos pisos da janela ganhar: é o componente
   // de carga que mais pesa, para o motivo nunca ficar vazio.
   if (partes.isEmpty) {
-    partes.add(
-      nivel == 1
-          ? 'sem recurso novo'
-          : 'carga: ${_componenteDominante(janela, escada, escrito: peca.andamentoEscrito)}',
-    );
+    if (nivel == 1) {
+      partes.add('sem recurso novo');
+      codigos.add('none');
+    } else {
+      partes.add('carga: ${kRotulosCarga[dominante] ?? dominante}');
+      codigos.add('load:${kCodigosCarga[dominante] ?? dominante}');
+    }
   }
   final motivo = partes.take(3).join('; ');
 
@@ -525,6 +563,7 @@ Nivelamento nivelarPeca(Peca peca, Escada escada) {
   return Nivelamento(
     nivel: nivel,
     motivo: motivo,
+    codigos: codigos.take(3).toList(),
     confianca: confianca,
     pisos: {
       'recursos': pisoRecursos,
@@ -565,25 +604,28 @@ double pontosDosComponentes(
 }
 
 /// O limite da mão que puxa a janela para cima: a abertura ou a polifonia que
-/// a escada só libera mais tarde.
-String _rotuloDoLimite(Janela j, Escada e) {
+/// a escada só libera mais tarde. Rótulo e código.
+(String, String) _limiteDoMotivo(Janela j, Escada e) {
   final abertura = e.limiteAbertura ? e.pisoLimite(e.abertura, j.abertura) : 1;
   final polifonia = e.limitePolifonia ? e.pisoLimite(e.polifonia, j.polifonia) : 1;
   return abertura >= polifonia
-      ? 'abertura de ${j.abertura} semitons'
-      : '${j.polifonia} notas numa mão ao mesmo tempo';
+      ? ('abertura de ${j.abertura} semitons', 'span:${j.abertura}')
+      : ('${j.polifonia} notas numa mão ao mesmo tempo', 'chord:${j.polifonia}');
 }
 
-/// Os rótulos das constantes da peça que chegam ao nível dela.
-List<String> _rotulosDasConstantes(Peca peca, Escada escada) {
-  final saida = <String>[];
+/// As constantes da peça que chegam ao nível dela: rótulo e código.
+List<(String, String)> _constantesDoMotivo(Peca peca, Escada escada) {
+  final saida = <(String, String)>[];
   for (final a in peca.armaduras) {
     if (escada.pisoArmadura(a) > 1) {
-      saida.add('armadura de $a ${a == 1 ? 'alteração' : 'alterações'}');
+      saida.add((
+        'armadura de $a ${a == 1 ? 'alteração' : 'alterações'}',
+        'key:$a',
+      ));
     }
   }
   for (final f in peca.formulas) {
-    if (escada.pisoFormula(f) > 1) saida.add('compasso $f');
+    if (escada.pisoFormula(f) > 1) saida.add(('compasso $f', 'meter:$f'));
   }
   final figuras = [
     for (final e in peca.figuras.entries)
@@ -592,7 +634,7 @@ List<String> _rotulosDasConstantes(Peca peca, Escada escada) {
         e.key,
   ]..sort();
   for (final t in figuras.take(2)) {
-    saida.add(_nomeDaFigura(t));
+    saida.add((_nomeDaFigura(t), 'figure:$t'));
   }
   return saida;
 }
@@ -611,8 +653,8 @@ String _nomeDaFigura(int tiques) => switch (tiques) {
 };
 
 /// O componente que mais pesa na pontuação da janela (o termo do
-/// `SightDifficulty.score` de maior valor).
-String _componenteDominante(
+/// `SightDifficulty.score` de maior valor): a chave das medidas (`notas_s`…).
+String _chaveDominante(
   Janela j,
   Escada e, {
   bool escrito = true,
@@ -626,7 +668,7 @@ String _componenteDominante(
   for (final k in termos.keys) {
     if (termos[k]! > termos[melhor]!) melhor = k;
   }
-  return kRotulosCarga[melhor] ?? melhor;
+  return melhor;
 }
 
 /// Cada termo da soma do `SightDifficulty.score`, com os mesmos cortes dele:

@@ -248,3 +248,41 @@ def test_arquivo_de_origem_ausente_da_erro(tmp_path):
 def test_shard_mb_deve_ser_positivo(pdmx, tmp_path):
     with pytest.raises(SystemExit):
         bs.main(["--src", str(pdmx), "--out", str(tmp_path), "--shard-mb", "0"])
+
+
+def _escrever_lista(path: Path, hashes: list[str]) -> Path:
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["hash", "title"])
+        for h in hashes:
+            w.writerow([h, "x"])
+    return path
+
+
+def test_lista_restringe_as_obras(pdmx, tmp_path):
+    lista = _escrever_lista(tmp_path / "piano.csv", ["QmA"])
+    out = tmp_path / "dist"
+    rc = bs.main(["--src", str(pdmx), "--out", str(out), "--lista", str(lista)])
+    assert rc == 0
+    entradas = _ler_entries(out)
+    assert {e["hash"] for e in entradas} == {"QmA"}
+    assert sorted(e["kind"] for e in entradas) == ["mid", "mxl"]
+
+
+def test_lista_conta_so_as_obras_dela(pdmx, tmp_path):
+    sel = bs.ler_selecao(pdmx / "PDMX.csv", {"QmA", "QmD"})
+    assert sel.obras == 2
+    assert set(sel.caminhos["mxl"].values()) == {"QmA"}
+    assert sel.sem_caminho == {"mxl": 1, "mid": 1}
+
+
+def test_obra_da_lista_fora_do_filtro_e_erro(pdmx, tmp_path):
+    with pytest.raises(ValueError, match="fora do filtro D1"):
+        bs.ler_selecao(pdmx / "PDMX.csv", {"QmA", "QmC"})
+
+
+def test_lista_sem_coluna_hash_e_erro(tmp_path):
+    p = tmp_path / "l.csv"
+    p.write_text("id\nQmA\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="coluna hash"):
+        bs.ler_lista(p)

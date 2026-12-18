@@ -178,5 +178,6 @@ cd tool/nivelar && dart test                            # regras e peças mínim
 
 O zywny-aprendizado é preciso ao lado (`../../../zywny-aprendizado`), como no
 passo 07. Cada linha de `dist/niveis.jsonl` tem `hash`, `ok`, `nivel`, `fase`,
-`motivo`, `confianca`, `pisos` (`recursos`, `carga`, `constantes`), `trechos`
+`motivo`, `codigos` (o motivo sem idioma, para o `level_why` do índice; passo
+10), `confianca`, `pisos` (`recursos`, `carga`, `constantes`), `trechos`
 (`[de, ate, nivel]` por janela), `observacoes` e `versao`.

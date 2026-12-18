@@ -159,11 +159,24 @@ carga. O piloto mostrou que a nota única põe hinos simples no nível 99
 
 ---
 
-## D14 — Revisão de direitos (2026-12-17, proposta)
+## D14 — Revisão de direitos (2026-12-18: nada sai)
 
-**Proposta:** tirar obras de autores recentes, mesmo que marcadas como domínio
-público por quem as enviou. D1 só garante que os metadados não se contradizem: no
-censo há títulos de Maroon 5 e Lewis Capaldi, um risco num app público na Play.
+**Proposta (2026-12-17):** tirar obras de autores recentes, mesmo que marcadas
+como domínio público por quem as enviou. D1 só garante que os metadados não se
+contradizem: no censo há títulos de Maroon 5 e Lewis Capaldi, um risco num app
+público na Play.
+
+**Decisão (2026-12-18):** **não tirar nada.** As 5.623 obras de piano entram,
+confiando no rótulo do PDMX (D1: domínio público ou CC0 declarado por quem
+enviou). O autor sabe do risco de remoção na Play.
+
+**O que se mediu antes da decisão:** a triagem por nomes (`tool/direitos.py`,
+`dist/direitos.csv`) das 5.623 deu: domínio público 1.052 (19%), tradicional
+142 (3%), "original" (quem enviou diz que compôs) 1.230 (22%), desconhecida 1.902
+(34%), protegida 1.297 (23%: trilhas de jogo, filme e TV, pop, rock). É triagem
+por nomes, com erros nos dois sentidos. Se vier um pedido de remoção, ela
+mostra onde está o risco: tirar uma obra é refazer só as fatias e o índice
+(passo 10) com a lista sem ela.
 
 ---
 

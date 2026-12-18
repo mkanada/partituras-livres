@@ -199,7 +199,9 @@ def test_campos_numericos_dedup_e_na(entrada):
     _rodar(src, out)
     con = _banco(out)
     a = con.execute("SELECT * FROM works WHERE hash = ?", (_h("A"),)).fetchone()
-    assert (a["n_tracks"], a["rating"], a["n_ratings"], a["n_views"]) == (2, 4.5, 3, 97)
+    assert (a["rating"], a["n_ratings"], a["n_views"]) == (4.5, 3, 97)
+    assert "n_tracks" not in a.keys()  # passo 10: sempre 1 no piano, saiu
+    assert a["level"] is None and a["level_why"] is None  # sem --niveis
     assert a["is_dedup"] == 1 and a["license"] == "publicdomain"
     assert a["genres"] == "classical"
     assert a["artist"] == "Antonín Dvořák"
@@ -232,7 +234,7 @@ def test_meta_tem_versao_contagens_e_credito(entrada):
     src, out = entrada
     _rodar(src, out, "--base-url", "http://localhost:8080/")
     meta = dict(_banco(out).execute("SELECT key, value FROM meta").fetchall())
-    assert meta["dataset_version"] == "pdmx-v9-nlc-1"
+    assert meta["dataset_version"] == "pdmx-v9-piano-1"
     assert meta["works"] == "3"
     assert meta["works_mxl"] == "2"
     assert meta["works_mid"] == "3"
@@ -249,7 +251,7 @@ def test_gz_e_manifest_batem_com_o_banco(entrada):
     assert banco.startswith(b"SQLite format 3\x00")
 
     manifesto = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
-    assert manifesto["dataset_version"] == "pdmx-v9-nlc-1"
+    assert manifesto["dataset_version"] == "pdmx-v9-piano-1"
     assert manifesto["index"] == {
         "url": "index.sqlite.gz",
         "sha256": hashlib.sha256(gz.read_bytes()).hexdigest(),
@@ -312,17 +314,153 @@ def test_ausencia_de_entries_pede_o_passo_03(tmp_path):
         _rodar(src, tmp_path / "vazio")
 
 
-# Testes sobre o índice real (passo 04), pulados se dist/ não existir.
+def _escrever_niveis(path: Path, linhas: list[dict]) -> Path:
+    path.write_text(
+        "".join(json.dumps(l, ensure_ascii=False) + "\n" for l in linhas),
+        encoding="utf-8",
+    )
+    return path
+
+
+def _escrever_lista(path: Path, hashes: list[str]) -> Path:
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["hash", "title"])
+        for h in hashes:
+            w.writerow([h, "x"])
+    return path
+
+
+ESCADA = {
+    "versao": {"escada": "7b79c68", "regra": 1, "percentil_carga": 0.9},
+    "pesos": {"notas_s": 0.5},
+    "salto": "salto_p75",
+    "limites": {"abertura": False, "polifonia": False},
+}
+
+
+def test_lista_restringe_as_obras_e_a_contagem(entrada, tmp_path):
+    src, out = entrada
+    _escrever_entries(
+        out / "entries.csv",
+        [(_h("A"), "mxl", "mxl-000.zip", 100, 3000, 123),
+         (_h("C"), "mid", "mid-000.zip", 9600, 70, 1213)],
+    )
+    lista = _escrever_lista(tmp_path / "piano.csv", [_h("A"), _h("C")])
+    assert _rodar(src, out, "--lista", str(lista)) == 0
+    con = _banco(out)
+    assert {r[0] for r in con.execute("SELECT hash FROM works")} == {_h("A"), _h("C")}
+
+
+def test_entries_fora_da_lista_falha(entrada, tmp_path):
+    src, out = entrada  # entries tem A, B e C
+    lista = _escrever_lista(tmp_path / "piano.csv", [_h("A"), _h("C")])
+    with pytest.raises(ValueError, match="fora do filtro D1 e da lista"):
+        _rodar(src, out, "--lista", str(lista))
+
+
+def test_obra_da_lista_fora_do_filtro_falha(entrada, tmp_path):
+    src, out = entrada
+    lista = _escrever_lista(tmp_path / "piano.csv", [_h("A"), _h("E")])
+    with pytest.raises(ValueError, match="lista fora do filtro D1"):
+        _rodar(src, out, "--lista", str(lista))
+
+
+def test_niveis_vao_para_level_e_level_why(entrada, tmp_path):
+    src, out = entrada
+    niveis = _escrever_niveis(
+        tmp_path / "niveis.jsonl",
+        [
+            {"hash": _h("A"), "ok": True, "nivel": 46,
+             "codigos": ["triplet", "load:leaps"], "versao": "escada x · regra 1"},
+            {"hash": _h("B"), "ok": True, "nivel": 1, "codigos": [],
+             "versao": "escada x · regra 1"},
+            {"hash": _h("C"), "ok": False},
+        ],
+    )
+    escada = tmp_path / "escada.json"
+    escada.write_text(json.dumps(ESCADA), encoding="utf-8")
+    _rodar(src, out, "--niveis", str(niveis), "--escada", str(escada))
+    con = _banco(out)
+    nivel = {r["hash"]: (r["level"], r["level_why"])
+             for r in con.execute("SELECT hash, level, level_why FROM works")}
+    assert nivel[_h("A")] == (46, "triplet,load:leaps")
+    assert nivel[_h("B")] == (1, None)
+    assert nivel[_h("C")] == (None, None)  # não medida: NULL
+    meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
+    assert meta["works_level"] == "2"
+    assert meta["level_version"] == "escada x · regra 1"
+    assert meta["level_rule"] == "1" and meta["level_ladder"] == "7b79c68"
+    assert json.loads(meta["level_params"])["salto"] == "salto_p75"
+    assert meta["level_criterion"].startswith("D16")
+    planos = " ".join(r[3] for r in con.execute(
+        "EXPLAIN QUERY PLAN SELECT song FROM works WHERE level BETWEEN 40 AND 50 "
+        "ORDER BY level, song"))
+    assert "idx_works_level" in planos
+
+
+def test_niveis_de_regras_diferentes_falham(entrada, tmp_path):
+    src, out = entrada
+    niveis = _escrever_niveis(
+        tmp_path / "niveis.jsonl",
+        [{"hash": _h("A"), "ok": True, "nivel": 4, "versao": "regra 1"},
+         {"hash": _h("B"), "ok": True, "nivel": 5, "versao": "regra 2"}],
+    )
+    with pytest.raises(ValueError, match="regras diferentes"):
+        _rodar(src, out, "--niveis", str(niveis))
+
+
+def test_nivel_fora_de_1_a_100_falha(entrada, tmp_path):
+    src, out = entrada
+    niveis = _escrever_niveis(
+        tmp_path / "niveis.jsonl", [{"hash": _h("A"), "ok": True, "nivel": 101}]
+    )
+    with pytest.raises(ValueError, match="fora de 1 a 100"):
+        _rodar(src, out, "--niveis", str(niveis))
+
+
+def test_escada_sem_niveis_e_recusada(entrada, tmp_path):
+    src, out = entrada
+    escada = tmp_path / "escada.json"
+    escada.write_text(json.dumps(ESCADA), encoding="utf-8")
+    with pytest.raises(SystemExit):
+        _rodar(src, out, "--escada", str(escada))
+
+
+# Testes sobre o índice real (passo 10), pulados se dist/ não existir.
 REAL = Path(__file__).resolve().parent.parent / "dist" / "index.sqlite"
+PIANO = REAL.parent / "piano.csv"
 real = pytest.mark.skipif(not REAL.exists(), reason="dist/index.sqlite não gerado")
 
 
 @real
-def test_indice_real_tem_222820_obras():
+def test_indice_real_tem_so_as_obras_de_piano():
     con = sqlite3.connect(REAL)
-    assert con.execute("SELECT count(*) FROM works").fetchone()[0] == 222820
+    with open(PIANO, newline="", encoding="utf-8") as f:
+        piano = {r["hash"] for r in csv.DictReader(f)}
+    hashes = {h for (h,) in con.execute("SELECT hash FROM works")}
+    assert hashes == piano
     assert con.execute("SELECT count(*) FROM works WHERE mxl_shard IS NULL").fetchone()[0] == 0
-    assert con.execute("SELECT count(*) FROM works WHERE mid_shard IS NULL").fetchone()[0] == 0
+
+
+@real
+def test_indice_real_niveis_e_meta():
+    con = sqlite3.connect(REAL)
+    meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
+    assert meta["dataset_version"] == "pdmx-v9-piano-1"
+    assert meta["schema_version"] == "2"
+    assert meta["level_criterion"].startswith("D16")
+    fora = con.execute(
+        "SELECT count(*) FROM works WHERE level IS NOT NULL AND level NOT BETWEEN 1 AND 100"
+    ).fetchone()[0]
+    assert fora == 0
+    com = con.execute("SELECT count(*) FROM works WHERE level IS NOT NULL").fetchone()[0]
+    assert str(com) == meta["works_level"]
+    assert com > 0.95 * int(meta["works"])
+    sem_motivo = con.execute(
+        "SELECT count(*) FROM works WHERE level IS NOT NULL AND level_why IS NULL"
+    ).fetchone()[0]
+    assert sem_motivo == 0
 
 
 @real
@@ -335,20 +473,10 @@ def test_indice_real_compositores_batem_com_as_obras():
 
 
 @real
-def test_indice_real_busca_dvorak_acha_obras_do_compositor():
+def test_indice_real_busca_chopin_acha_obras_do_compositor():
     con = sqlite3.connect(REAL)
     achados = con.execute(
         "SELECT w.composer FROM works_fts JOIN works w ON w.id = works_fts.rowid "
-        "WHERE works_fts MATCH 'dvorak'"
+        "WHERE works_fts MATCH 'chopin'"
     ).fetchall()
-    assert len(achados) > 0
-    assert any("Dvorak" in c for (c,) in achados)
-
-
-@real
-def test_indice_real_busca_cirilico_acha_obras():
-    con = sqlite3.connect(REAL)
-    n = con.execute(
-        "SELECT count(*) FROM works_fts WHERE works_fts MATCH 'редберд'"
-    ).fetchone()[0]
-    assert n == 2  # artista "Редберд" em duas obras
+    assert len(achados) > 20
