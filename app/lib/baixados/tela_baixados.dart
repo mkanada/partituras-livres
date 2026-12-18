@@ -8,13 +8,16 @@ import 'package:share_plus/share_plus.dart';
 import '../diag/diag_log.dart';
 import '../download/destino_publico.dart';
 import '../download/queue.dart';
+import '../l10n/gerado/app_localizations.dart';
 
-/// Tela "Baixados" (passo 15): os arquivos da fila, com "Abrir com…",
-/// "Compartilhar" (um ou vários) e "Apagar".
+/// Tela "Baixados" (passos 15 e 16): os arquivos da fila, com "Abrir com…",
+/// "Compartilhar" (um ou vários) e "Apagar". Na aba inferior ([embutida]), sem
+/// a barra do topo da tela própria.
 class TelaBaixados extends StatefulWidget {
-  const TelaBaixados({super.key, required this.fila});
+  const TelaBaixados({super.key, required this.fila, this.embutida = false});
 
   final FilaDownload fila;
+  final bool embutida;
 
   @override
   State<TelaBaixados> createState() => _TelaBaixadosState();
@@ -62,6 +65,7 @@ class _TelaBaixadosState extends State<TelaBaixados> {
   }
 
   Future<void> _abrirCom(ItemDownload item) async {
+    final l = AppLocalizations.of(context);
     final resultado = await OpenFilex.open(
       item.caminho,
       type: mimeDoTipo(item.tipo),
@@ -69,11 +73,10 @@ class _TelaBaixadosState extends State<TelaBaixados> {
     if (!mounted) return;
     final msg = switch (resultado.type) {
       ResultType.done => null,
-      ResultType.noAppToOpen => 'Nenhum app instalado abre este arquivo. Instale o MuseScore ou outro editor.',
-      ResultType.fileNotFound =>
-        'O arquivo não está mais no app. Baixe de novo.',
-      ResultType.permissionDenied => 'O Android não deixou abrir o arquivo.',
-      ResultType.error => 'Não foi possível abrir: ${resultado.message}',
+      ResultType.noAppToOpen => l.abrirNenhumApp,
+      ResultType.fileNotFound => l.abrirSumiu,
+      ResultType.permissionDenied => l.abrirNegado,
+      ResultType.error => l.abrirErro(resultado.message),
     };
     if (msg != null) _avisar(msg);
   }
@@ -95,27 +98,25 @@ class _TelaBaixadosState extends State<TelaBaixados> {
       );
     } catch (e, pilha) {
       DiagLog.erro('compartilhar', e, pilha);
-      _avisar('Não foi possível compartilhar: $e');
+      if (mounted) _avisar(AppLocalizations.of(context).compartilharErro('$e'));
     }
   }
 
   Future<void> _apagar(ItemDownload item) async {
+    final l = AppLocalizations.of(context);
     final confirma = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Apagar arquivo?'),
-        content: Text(
-          'O arquivo sai do app e da pasta Download. '
-          'Dá para baixar de novo depois.\n\n${p.basename(item.caminho)}',
-        ),
+        title: Text(l.baixadosApagarTitulo),
+        content: Text(l.baixadosApagarCorpo(p.basename(item.caminho))),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
+            child: Text(l.cancelar),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Apagar'),
+            child: Text(l.baixadosApagar),
           ),
         ],
       ),
@@ -125,7 +126,7 @@ class _TelaBaixadosState extends State<TelaBaixados> {
       await widget.fila.remover(item.id);
     } catch (e, pilha) {
       DiagLog.erro('apagar download', e, pilha);
-      _avisar('Não foi possível apagar: $e');
+      if (mounted) _avisar(l.apagarErro('$e'));
     }
   }
 
@@ -139,55 +140,91 @@ class _TelaBaixadosState extends State<TelaBaixados> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  static String _rotulo(ItemDownload i) => switch (i.situacao) {
-    Situacao.aguardando => 'Na fila',
-    Situacao.baixando => 'Baixando...',
-    Situacao.ok =>
-      i.destino == null ? 'Salvo no app' : 'Salvo em Download/Partituras PDMX',
-    Situacao.erro => 'Erro: ${i.erro ?? 'desconhecido'}',
-  };
+  static String _rotulo(AppLocalizations l, ItemDownload i) =>
+      switch (i.situacao) {
+        Situacao.aguardando => l.situacaoNaFila,
+        Situacao.baixando => l.situacaoBaixando,
+        Situacao.ok =>
+          i.destino == null ? l.situacaoSalvoApp : l.situacaoSalvoDownload,
+        Situacao.erro => l.situacaoErro(i.erro ?? l.erroDesconhecido),
+      };
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final marcados = _salvos.where((i) => _marcados.contains(i.id)).toList();
+    final acoes = Row(
+      children: [
+        Expanded(
+          child: Text(
+            _marcados.isEmpty ? '' : l.selecionadas(_marcados.length),
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        if (_marcados.isNotEmpty)
+          IconButton(
+            tooltip: l.baixadosCompartilharSel,
+            icon: const Icon(Icons.share),
+            onPressed: () => _compartilhar(marcados),
+          ),
+        if (_temErro)
+          IconButton(
+            tooltip: l.baixadosTentarNovo,
+            icon: const Icon(Icons.refresh),
+            onPressed: _tentarDeNovo,
+          ),
+      ],
+    );
+    final lista = _itens.isEmpty
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(l.baixadosVazio, textAlign: TextAlign.center),
+            ),
+          )
+        : ListView.builder(
+            itemCount: _itens.length,
+            itemBuilder: (_, n) => _linha(l, _itens[n]),
+          );
+    if (widget.embutida) {
+      return SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+              child: acoes,
+            ),
+            Expanded(child: lista),
+          ],
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          _marcados.isEmpty ? 'Baixados' : '${_marcados.length} selecionado(s)',
+          _marcados.isEmpty ? l.navDownloads : l.selecionadas(_marcados.length),
         ),
         actions: [
           if (_marcados.isNotEmpty)
             IconButton(
-              tooltip: 'Compartilhar selecionados',
+              tooltip: l.baixadosCompartilharSel,
               icon: const Icon(Icons.share),
               onPressed: () => _compartilhar(marcados),
             ),
           if (_temErro)
             IconButton(
-              tooltip: 'Tentar de novo os que deram erro',
+              tooltip: l.baixadosTentarNovo,
               icon: const Icon(Icons.refresh),
               onPressed: _tentarDeNovo,
             ),
         ],
       ),
-      body: _itens.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Nada baixado ainda. Abra uma obra e toque em "Baixar".',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            )
-          : ListView.builder(
-              itemCount: _itens.length,
-              itemBuilder: (_, n) => _linha(_itens[n]),
-            ),
+      body: lista,
     );
   }
 
-  Widget _linha(ItemDownload item) {
+  Widget _linha(AppLocalizations l, ItemDownload item) {
     final salvo = item.situacao == Situacao.ok;
     return ListTile(
       leading: salvo
@@ -208,26 +245,26 @@ class _TelaBaixadosState extends State<TelaBaixados> {
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
-        '${item.tipo == 'mxl' ? 'MXL' : 'MIDI'} • ${_rotulo(item)}',
+        '${item.tipo == 'mxl' ? l.formatoMxl : l.formatoMidi} • ${_rotulo(l, item)}',
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 12),
       ),
       onTap: salvo ? () => _alternar(item) : null,
       trailing: salvo
           ? PopupMenuButton<String>(
-              tooltip: 'Ações',
+              tooltip: l.baixadosAcoes,
               onSelected: (acao) => switch (acao) {
                 'abrir' => _abrirCom(item),
                 'compartilhar' => _compartilhar([item]),
                 _ => _apagar(item),
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'abrir', child: Text('Abrir com…')),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'abrir', child: Text(l.baixadosAbrirCom)),
                 PopupMenuItem(
                   value: 'compartilhar',
-                  child: Text('Compartilhar'),
+                  child: Text(l.baixadosCompartilhar),
                 ),
-                PopupMenuItem(value: 'apagar', child: Text('Apagar')),
+                PopupMenuItem(value: 'apagar', child: Text(l.baixadosApagar)),
               ],
             )
           : null,

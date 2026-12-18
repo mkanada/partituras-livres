@@ -167,14 +167,16 @@ class Catalog {
     bool sortByCount = false,
     int? minLevel,
     int? maxLevel,
+    bool onlyDedup = false,
   }) async {
     final List<Composer> base;
-    if (minLevel == null && maxLevel == null) {
+    if (minLevel == null && maxLevel == null && !onlyDedup) {
       base = await _compositoresDaTabela();
     } else {
       final contagem = <String, int>{};
       for (final e in await _carregarTodas()) {
         if (!_nivelOk(e.w, minLevel, maxLevel)) continue;
+        if (onlyDedup && !e.w.isDedup) continue;
         contagem.update(e.w.composer, (n) => n + 1, ifAbsent: () => 1);
       }
       base = [for (final c in contagem.entries) Composer(c.key, c.value)];
@@ -202,6 +204,7 @@ class Catalog {
     Ordem order = Ordem.nome,
     int? minLevel,
     int? maxLevel,
+    bool onlyDedup = false,
     int limit = 300,
     int offset = 0,
   }) async {
@@ -209,6 +212,7 @@ class Catalog {
     final achados = (await _doCompositor(composer)).where(
       (e) =>
           _nivelOk(e.w, minLevel, maxLevel) &&
+          (!onlyDedup || e.w.isDedup) &&
           (termos.isEmpty || e.casaTitulo(termos)),
     );
     return _pagina(achados, order, null, limit, offset);
@@ -219,12 +223,14 @@ class Catalog {
     String filter = '',
     int? minLevel,
     int? maxLevel,
+    bool onlyDedup = false,
   }) async {
     final termos = _termos(filter);
     return (await _doCompositor(composer))
         .where(
           (e) =>
               _nivelOk(e.w, minLevel, maxLevel) &&
+              (!onlyDedup || e.w.isDedup) &&
               (termos.isEmpty || e.casaTitulo(termos)),
         )
         .length;
@@ -278,14 +284,21 @@ class Catalog {
     int min,
     int max, {
     Ordem order = Ordem.nivel,
+    bool onlyDedup = false,
     int limit = 300,
     int offset = 0,
   }) async {
     final achados = (await _carregarTodas()).where(
-      (e) => _nivelOk(e.w, min, max),
+      (e) => _nivelOk(e.w, min, max) && (!onlyDedup || e.w.isDedup),
     );
     return _pagina(achados, order, null, limit, offset);
   }
+
+  /// Quantas obras têm nível entre [min] e [max] (inclusive).
+  Future<int> countByLevel(int min, int max, {bool onlyDedup = false}) async =>
+      (await _carregarTodas())
+          .where((e) => _nivelOk(e.w, min, max) && (!onlyDedup || e.w.isDedup))
+          .length;
 
   // ------------------------------------------------------------------
   // Internos

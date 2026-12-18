@@ -1,0 +1,601 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Portuguese (`pt`).
+class AppLocalizationsPt extends AppLocalizations {
+  AppLocalizationsPt([String locale = 'pt']) : super(locale);
+
+  @override
+  String get appTitle => 'Partituras Livres';
+
+  @override
+  String get navComposers => 'Compositores';
+
+  @override
+  String get navLevels => 'Níveis';
+
+  @override
+  String get navSearch => 'Buscar';
+
+  @override
+  String get navDownloads => 'Baixados';
+
+  @override
+  String get inicioTitulo => 'Preparando o catálogo';
+
+  @override
+  String get inicioExplica =>
+      'O catálogo lista as partituras de piano e os níveis. Ele é baixado uma vez, cerca de 40 MB, e só é atualizado quando sai versão nova. Recomendamos o Wi-Fi.';
+
+  @override
+  String get inicioPreparando => 'Verificando o catálogo...';
+
+  @override
+  String inicioBaixando(Object recebido, Object total) {
+    return 'Baixando o catálogo: $recebido de $total';
+  }
+
+  @override
+  String inicioAtualizando(Object recebido, Object total) {
+    return 'Atualizando o catálogo: $recebido de $total';
+  }
+
+  @override
+  String inicioErro(Object detalhe) {
+    return 'Não foi possível abrir o catálogo: $detalhe';
+  }
+
+  @override
+  String get tentarDeNovo => 'Tentar de novo';
+
+  @override
+  String cabecalhoResumo(int obras, int compositores) {
+    return '$obras obras • $compositores compositores';
+  }
+
+  @override
+  String get catalogoAtualizado => 'Catálogo atualizado.';
+
+  @override
+  String get compFiltrar => 'Filtrar compositor...';
+
+  @override
+  String get compOrdenarNome => 'Ordenar A–Z';
+
+  @override
+  String get compOrdenarContagem => 'Ordenar por nº de obras';
+
+  @override
+  String get compDesconhecido => 'Desconhecido';
+
+  @override
+  String obrasCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count obras',
+      one: '1 obra',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get niveisExplica =>
+      'O nível vai de 1 a 100. É uma estimativa automática de quão difícil é ler a obra à primeira vista: níveis próximos têm dificuldade parecida, e o 1 é o mais fácil.';
+
+  @override
+  String fase(int n) {
+    return 'Fase $n';
+  }
+
+  @override
+  String faixaNiveis(int min, int max) {
+    return 'Níveis $min a $max';
+  }
+
+  @override
+  String get buscaDica => 'Música, título, compositor ou artista';
+
+  @override
+  String get buscaInicio =>
+      'Digite para buscar por música, título, compositor ou artista.';
+
+  @override
+  String buscaVazia(Object termo) {
+    return 'Nenhum resultado para \"$termo\".';
+  }
+
+  @override
+  String buscaResultados(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count resultados',
+      one: '1 resultado',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get buscar => 'Buscar';
+
+  @override
+  String get filtrosTitulo => 'Filtros';
+
+  @override
+  String get filtrosNivel => 'Nível';
+
+  @override
+  String filtrosFaixa(int min, int max) {
+    return 'De $min a $max';
+  }
+
+  @override
+  String get filtrosSemDuplicatas => 'Sem duplicatas';
+
+  @override
+  String get filtrosSemDuplicatasDica => 'Mostra uma cópia de cada obra';
+
+  @override
+  String get filtrosOrdem => 'Ordenar por';
+
+  @override
+  String get ordemPadrao => 'Padrão';
+
+  @override
+  String get ordemNome => 'Nome';
+
+  @override
+  String get ordemNivel => 'Nível';
+
+  @override
+  String get ordemPopularidade => 'Popularidade';
+
+  @override
+  String get ordemNota => 'Nota';
+
+  @override
+  String get filtrosLimpar => 'Limpar';
+
+  @override
+  String get filtrosPronto => 'Pronto';
+
+  @override
+  String get filtrosAtivos => 'Filtros ativos';
+
+  @override
+  String get obrasFiltrar => 'Filtrar obra pelo título...';
+
+  @override
+  String get carregarMais => 'Carregar mais';
+
+  @override
+  String nivelLinha(int nivel) {
+    return 'Nível $nivel';
+  }
+
+  @override
+  String get semNivel => 'Sem nível';
+
+  @override
+  String get baixadaMarca => 'baixada';
+
+  @override
+  String get baixarRapido => 'Baixar';
+
+  @override
+  String get jaNaFila => 'Esta obra já está nos downloads.';
+
+  @override
+  String baixandoObra(Object titulo) {
+    return 'Baixando $titulo...';
+  }
+
+  @override
+  String baixarErro(Object erro) {
+    return 'Não foi possível baixar: $erro';
+  }
+
+  @override
+  String baixarObrasN(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count obras foram para os downloads',
+      one: '1 obra foi para os downloads',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get baixarNadaNovo =>
+      'Nada novo: essas obras já estavam nos downloads.';
+
+  @override
+  String selecionadas(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selecionadas',
+      one: '1 selecionada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cancelarSelecao => 'Cancelar seleção';
+
+  @override
+  String baixarN(int count) {
+    return 'Baixar $count';
+  }
+
+  @override
+  String get selecionarDica => 'Toque longo numa obra para selecionar várias.';
+
+  @override
+  String get formatoMxl => 'MXL';
+
+  @override
+  String get formatoMidi => 'MIDI';
+
+  @override
+  String get formatoAmbos => 'Os dois';
+
+  @override
+  String get formatoEscolha => 'Formato';
+
+  @override
+  String get detCompositor => 'Compositor';
+
+  @override
+  String get detTitulo => 'Título';
+
+  @override
+  String get detArtista => 'Artista';
+
+  @override
+  String get detGenero => 'Gênero';
+
+  @override
+  String get detVisualizacoes => 'Visualizações (PDMX)';
+
+  @override
+  String get detNota => 'Nota';
+
+  @override
+  String get detLicenca => 'Licença';
+
+  @override
+  String get detFormatos => 'Formatos';
+
+  @override
+  String get detNivel => 'Nível';
+
+  @override
+  String detNivelValor(int nivel, int fase) {
+    return '$nivel de 100 (fase $fase)';
+  }
+
+  @override
+  String get detPorque => 'Por que tem este nível';
+
+  @override
+  String get detSemMotivo => 'Sem detalhes.';
+
+  @override
+  String get detJaBaixada => 'Já baixada';
+
+  @override
+  String get detBaixarMxl => 'Baixar MXL';
+
+  @override
+  String get detBaixarMidi => 'Baixar MIDI';
+
+  @override
+  String get detSemArquivo => 'Sem arquivo neste formato.';
+
+  @override
+  String get licPublicDomain => 'Domínio público';
+
+  @override
+  String get motivoRecursoLinhasSuplementares => 'linhas suplementares';
+
+  @override
+  String get motivoRecursoAcidentes => 'acidentes';
+
+  @override
+  String get motivoRecursoTomMenor => 'tom menor';
+
+  @override
+  String get motivoRecursoLigaduras => 'ligaduras de valor';
+
+  @override
+  String get motivoRecursoTercinas => 'tercinas';
+
+  @override
+  String get motivoRecursoNotasDuplas => 'notas duplas';
+
+  @override
+  String get motivoRecursoOitavas => 'oitavas';
+
+  @override
+  String get motivoRecursoAcordes4 => 'acordes de quatro notas';
+
+  @override
+  String get motivoRecursoDuasVozes => 'duas vozes numa pauta';
+
+  @override
+  String get motivoRecursoContraponto => 'contraponto';
+
+  @override
+  String get motivoRecursoArticulacao => 'articulação';
+
+  @override
+  String get motivoRecursoDinamica => 'dinâmica';
+
+  @override
+  String get motivoRecursoPedal => 'pedal';
+
+  @override
+  String get motivoRecursoOrnamentos => 'ornamentos';
+
+  @override
+  String get motivoRecursoApojaturas => 'apojaturas';
+
+  @override
+  String get motivoRecursoMudancaClave => 'mudança de clave';
+
+  @override
+  String get motivoRecursoOitavaNaPauta => 'oitava na pauta';
+
+  @override
+  String get motivoRecursoFusas => 'fusas';
+
+  @override
+  String get motivoRecursoDoisContraTres => 'dois contra três';
+
+  @override
+  String get motivoRecursoTresContraQuatro => 'três contra quatro';
+
+  @override
+  String get motivoRecursoQuialteras => 'quiálteras';
+
+  @override
+  String get motivoRecursoMaosCruzadas => 'mãos cruzadas';
+
+  @override
+  String get motivoRecursoSaltosRapidos => 'saltos rápidos';
+
+  @override
+  String get motivoRecursoCompassoComposto => 'compasso composto';
+
+  @override
+  String get motivoRecursoAcordesCromaticos => 'acordes cromáticos';
+
+  @override
+  String get motivoRecursoModulacao => 'modulação';
+
+  @override
+  String get motivoRecursoNotasRepetidas => 'notas repetidas';
+
+  @override
+  String get motivoRecursoTremolo => 'trêmolo';
+
+  @override
+  String get motivoRecursoArpejoLargo => 'arpejo largo';
+
+  @override
+  String get motivoRecursoCadencia => 'cadência livre';
+
+  @override
+  String motivoCarga(Object item) {
+    return 'carga: $item';
+  }
+
+  @override
+  String get motivoCargaVelocidade => 'notas por segundo';
+
+  @override
+  String get motivoCargaPolifonia => 'notas ao mesmo tempo';
+
+  @override
+  String get motivoCargaDensidade => 'notas juntas';
+
+  @override
+  String get motivoCargaAbertura => 'abertura da mão';
+
+  @override
+  String get motivoCargaSaltos => 'saltos';
+
+  @override
+  String get motivoCargaAcidentes => 'acidentes por compasso';
+
+  @override
+  String get motivoCargaArmadura => 'armadura';
+
+  @override
+  String get motivoCargaLinhas => 'linhas suplementares';
+
+  @override
+  String get motivoCargaRitmos => 'figuras diferentes';
+
+  @override
+  String get motivoCargaIndependencia => 'mãos independentes';
+
+  @override
+  String get motivoCargaVozes => 'vozes numa pauta';
+
+  @override
+  String get motivoCargaPartes => 'vozes nas duas pautas';
+
+  @override
+  String motivoAbertura(int n) {
+    return 'abertura de $n semitons';
+  }
+
+  @override
+  String motivoAcordes(int n) {
+    return '$n notas numa mão ao mesmo tempo';
+  }
+
+  @override
+  String motivoCompasso(Object f) {
+    return 'compasso $f';
+  }
+
+  @override
+  String motivoArmadura(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'armadura de $n alterações',
+      one: 'armadura de 1 alteração',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get motivoFiguraRara => 'figuras raras';
+
+  @override
+  String get motivoSemRecursoNovo => 'sem recurso novo';
+
+  @override
+  String get sobreTitulo => 'Sobre';
+
+  @override
+  String get sobreNivelTitulo => 'Sobre o nível';
+
+  @override
+  String get sobreDados =>
+      'Partituras e dados: acervo PDMX, CC BY 4.0. Ao redistribuir, dê crédito ao dataset e ao artigo:';
+
+  @override
+  String get sobreCitacao =>
+      'Long et al., PDMX: A Large-Scale Public Domain MusicXML Dataset for Symbolic Music Processing, arXiv:2409.10831. Zenodo, DOI 10.5281/zenodo.15571083.';
+
+  @override
+  String get sobreOrigem =>
+      'Origem: partituras do MuseScore, só com licenças livres.';
+
+  @override
+  String sobreVersaoDados(Object versao) {
+    return 'Versão dos dados: $versao';
+  }
+
+  @override
+  String sobreVersaoApp(Object versao) {
+    return 'Versão do app: $versao';
+  }
+
+  @override
+  String get sobreCodigo =>
+      'Código-fonte (MIT): github.com/mkanada/partituras-livres';
+
+  @override
+  String get sobreRelatorio => 'Enviar relatório de diagnóstico';
+
+  @override
+  String get relTitulo => 'Enviar relatório';
+
+  @override
+  String get relCorpo =>
+      'O relatório traz os tempos de abertura, erros recentes e o estado da tela. Você escolhe para quem enviar.';
+
+  @override
+  String get relOQue => 'O que você estava fazendo? (opcional)';
+
+  @override
+  String get cancelar => 'Cancelar';
+
+  @override
+  String get enviar => 'Enviar';
+
+  @override
+  String relErro(Object erro) {
+    return 'Não foi possível montar o relatório: $erro';
+  }
+
+  @override
+  String get baixadosVazio =>
+      'Nada baixado ainda. Abra uma obra e toque em \"Baixar\".';
+
+  @override
+  String get baixadosCompartilharSel => 'Compartilhar selecionados';
+
+  @override
+  String get baixadosTentarNovo => 'Tentar de novo os que deram erro';
+
+  @override
+  String get baixadosAbrirCom => 'Abrir com…';
+
+  @override
+  String get baixadosCompartilhar => 'Compartilhar';
+
+  @override
+  String get baixadosApagar => 'Apagar';
+
+  @override
+  String get baixadosAcoes => 'Ações';
+
+  @override
+  String get baixadosApagarTitulo => 'Apagar arquivo?';
+
+  @override
+  String baixadosApagarCorpo(Object nome) {
+    return 'O arquivo sai do app e da pasta Download. Dá para baixar de novo depois.\n\n$nome';
+  }
+
+  @override
+  String get situacaoNaFila => 'Na fila';
+
+  @override
+  String get situacaoBaixando => 'Baixando...';
+
+  @override
+  String get situacaoSalvoApp => 'Salvo no app';
+
+  @override
+  String get situacaoSalvoDownload => 'Salvo em Download/Partituras PDMX';
+
+  @override
+  String situacaoErro(Object erro) {
+    return 'Erro: $erro';
+  }
+
+  @override
+  String get erroDesconhecido => 'desconhecido';
+
+  @override
+  String get abrirNenhumApp =>
+      'Nenhum app instalado abre este arquivo. Instale o MuseScore ou outro editor.';
+
+  @override
+  String get abrirSumiu => 'O arquivo não está mais no app. Baixe de novo.';
+
+  @override
+  String get abrirNegado => 'O Android não deixou abrir o arquivo.';
+
+  @override
+  String abrirErro(Object erro) {
+    return 'Não foi possível abrir: $erro';
+  }
+
+  @override
+  String compartilharErro(Object erro) {
+    return 'Não foi possível compartilhar: $erro';
+  }
+
+  @override
+  String apagarErro(Object erro) {
+    return 'Não foi possível apagar: $erro';
+  }
+
+  @override
+  String get semObras => 'Nenhuma obra aqui.';
+}

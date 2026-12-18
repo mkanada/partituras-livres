@@ -1,0 +1,276 @@
+{
+  "@@locale": "pt",
+  "appTitle": "Partituras Livres",
+  "navComposers": "Compositores",
+  "navLevels": "Níveis",
+  "navSearch": "Buscar",
+  "navDownloads": "Baixados",
+  "inicioTitulo": "Preparando o catálogo",
+  "inicioExplica": "O catálogo lista as partituras de piano e os níveis. Ele é baixado uma vez, cerca de 40 MB, e só é atualizado quando sai versão nova. Recomendamos o Wi-Fi.",
+  "inicioPreparando": "Verificando o catálogo...",
+  "inicioBaixando": "Baixando o catálogo: {recebido} de {total}",
+  "inicioAtualizando": "Atualizando o catálogo: {recebido} de {total}",
+  "inicioErro": "Não foi possível abrir o catálogo: {detalhe}",
+  "tentarDeNovo": "Tentar de novo",
+  "cabecalhoResumo": "{obras} obras • {compositores} compositores",
+  "@cabecalhoResumo": {
+    "placeholders": {
+      "obras": {
+        "type": "int"
+      },
+      "compositores": {
+        "type": "int"
+      }
+    }
+  },
+  "catalogoAtualizado": "Catálogo atualizado.",
+  "compFiltrar": "Filtrar compositor...",
+  "compOrdenarNome": "Ordenar A–Z",
+  "compOrdenarContagem": "Ordenar por nº de obras",
+  "compDesconhecido": "Desconhecido",
+  "obrasCount": "{count, plural, =1{1 obra} other{{count} obras}}",
+  "@obrasCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "niveisExplica": "O nível vai de 1 a 100. É uma estimativa automática de quão difícil é ler a obra à primeira vista: níveis próximos têm dificuldade parecida, e o 1 é o mais fácil.",
+  "fase": "Fase {n}",
+  "@fase": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "faixaNiveis": "Níveis {min} a {max}",
+  "@faixaNiveis": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "buscaDica": "Música, título, compositor ou artista",
+  "buscaInicio": "Digite para buscar por música, título, compositor ou artista.",
+  "buscaVazia": "Nenhum resultado para \"{termo}\".",
+  "buscaResultados": "{count, plural, =1{1 resultado} other{{count} resultados}}",
+  "@buscaResultados": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "buscar": "Buscar",
+  "filtrosTitulo": "Filtros",
+  "filtrosNivel": "Nível",
+  "filtrosFaixa": "De {min} a {max}",
+  "@filtrosFaixa": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "filtrosSemDuplicatas": "Sem duplicatas",
+  "filtrosSemDuplicatasDica": "Mostra uma cópia de cada obra",
+  "filtrosOrdem": "Ordenar por",
+  "ordemPadrao": "Padrão",
+  "ordemNome": "Nome",
+  "ordemNivel": "Nível",
+  "ordemPopularidade": "Popularidade",
+  "ordemNota": "Nota",
+  "filtrosLimpar": "Limpar",
+  "filtrosPronto": "Pronto",
+  "filtrosAtivos": "Filtros ativos",
+  "obrasFiltrar": "Filtrar obra pelo título...",
+  "carregarMais": "Carregar mais",
+  "nivelLinha": "Nível {nivel}",
+  "@nivelLinha": {
+    "placeholders": {
+      "nivel": {
+        "type": "int"
+      }
+    }
+  },
+  "semNivel": "Sem nível",
+  "baixadaMarca": "baixada",
+  "baixarRapido": "Baixar",
+  "jaNaFila": "Esta obra já está nos downloads.",
+  "baixandoObra": "Baixando {titulo}...",
+  "baixarErro": "Não foi possível baixar: {erro}",
+  "baixarObrasN": "{count, plural, =1{1 obra foi para os downloads} other{{count} obras foram para os downloads}}",
+  "@baixarObrasN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "baixarNadaNovo": "Nada novo: essas obras já estavam nos downloads.",
+  "selecionadas": "{count, plural, =1{1 selecionada} other{{count} selecionadas}}",
+  "@selecionadas": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cancelarSelecao": "Cancelar seleção",
+  "baixarN": "Baixar {count}",
+  "@baixarN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selecionarDica": "Toque longo numa obra para selecionar várias.",
+  "formatoMxl": "MXL",
+  "formatoMidi": "MIDI",
+  "formatoAmbos": "Os dois",
+  "formatoEscolha": "Formato",
+  "detCompositor": "Compositor",
+  "detTitulo": "Título",
+  "detArtista": "Artista",
+  "detGenero": "Gênero",
+  "detVisualizacoes": "Visualizações (PDMX)",
+  "detNota": "Nota",
+  "detLicenca": "Licença",
+  "detFormatos": "Formatos",
+  "detNivel": "Nível",
+  "detNivelValor": "{nivel} de 100 (fase {fase})",
+  "@detNivelValor": {
+    "placeholders": {
+      "nivel": {
+        "type": "int"
+      },
+      "fase": {
+        "type": "int"
+      }
+    }
+  },
+  "detPorque": "Por que tem este nível",
+  "detSemMotivo": "Sem detalhes.",
+  "detJaBaixada": "Já baixada",
+  "detBaixarMxl": "Baixar MXL",
+  "detBaixarMidi": "Baixar MIDI",
+  "detSemArquivo": "Sem arquivo neste formato.",
+  "licPublicDomain": "Domínio público",
+  "motivoRecursoLinhasSuplementares": "linhas suplementares",
+  "motivoRecursoAcidentes": "acidentes",
+  "motivoRecursoTomMenor": "tom menor",
+  "motivoRecursoLigaduras": "ligaduras de valor",
+  "motivoRecursoTercinas": "tercinas",
+  "motivoRecursoNotasDuplas": "notas duplas",
+  "motivoRecursoOitavas": "oitavas",
+  "motivoRecursoAcordes4": "acordes de quatro notas",
+  "motivoRecursoDuasVozes": "duas vozes numa pauta",
+  "motivoRecursoContraponto": "contraponto",
+  "motivoRecursoArticulacao": "articulação",
+  "motivoRecursoDinamica": "dinâmica",
+  "motivoRecursoPedal": "pedal",
+  "motivoRecursoOrnamentos": "ornamentos",
+  "motivoRecursoApojaturas": "apojaturas",
+  "motivoRecursoMudancaClave": "mudança de clave",
+  "motivoRecursoOitavaNaPauta": "oitava na pauta",
+  "motivoRecursoFusas": "fusas",
+  "motivoRecursoDoisContraTres": "dois contra três",
+  "motivoRecursoTresContraQuatro": "três contra quatro",
+  "motivoRecursoQuialteras": "quiálteras",
+  "motivoRecursoMaosCruzadas": "mãos cruzadas",
+  "motivoRecursoSaltosRapidos": "saltos rápidos",
+  "motivoRecursoCompassoComposto": "compasso composto",
+  "motivoRecursoAcordesCromaticos": "acordes cromáticos",
+  "motivoRecursoModulacao": "modulação",
+  "motivoRecursoNotasRepetidas": "notas repetidas",
+  "motivoRecursoTremolo": "trêmolo",
+  "motivoRecursoArpejoLargo": "arpejo largo",
+  "motivoRecursoCadencia": "cadência livre",
+  "motivoCarga": "carga: {item}",
+  "motivoCargaVelocidade": "notas por segundo",
+  "motivoCargaPolifonia": "notas ao mesmo tempo",
+  "motivoCargaDensidade": "notas juntas",
+  "motivoCargaAbertura": "abertura da mão",
+  "motivoCargaSaltos": "saltos",
+  "motivoCargaAcidentes": "acidentes por compasso",
+  "motivoCargaArmadura": "armadura",
+  "motivoCargaLinhas": "linhas suplementares",
+  "motivoCargaRitmos": "figuras diferentes",
+  "motivoCargaIndependencia": "mãos independentes",
+  "motivoCargaVozes": "vozes numa pauta",
+  "motivoCargaPartes": "vozes nas duas pautas",
+  "motivoAbertura": "abertura de {n} semitons",
+  "@motivoAbertura": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "motivoAcordes": "{n} notas numa mão ao mesmo tempo",
+  "@motivoAcordes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "motivoCompasso": "compasso {f}",
+  "motivoArmadura": "{n, plural, =1{armadura de 1 alteração} other{armadura de {n} alterações}}",
+  "@motivoArmadura": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "motivoFiguraRara": "figuras raras",
+  "motivoSemRecursoNovo": "sem recurso novo",
+  "sobreTitulo": "Sobre",
+  "sobreNivelTitulo": "Sobre o nível",
+  "sobreDados": "Partituras e dados: acervo PDMX, CC BY 4.0. Ao redistribuir, dê crédito ao dataset e ao artigo:",
+  "sobreCitacao": "Long et al., PDMX: A Large-Scale Public Domain MusicXML Dataset for Symbolic Music Processing, arXiv:2409.10831. Zenodo, DOI 10.5281/zenodo.15571083.",
+  "sobreOrigem": "Origem: partituras do MuseScore, só com licenças livres.",
+  "sobreVersaoDados": "Versão dos dados: {versao}",
+  "sobreVersaoApp": "Versão do app: {versao}",
+  "sobreCodigo": "Código-fonte (MIT): github.com/mkanada/partituras-livres",
+  "sobreRelatorio": "Enviar relatório de diagnóstico",
+  "relTitulo": "Enviar relatório",
+  "relCorpo": "O relatório traz os tempos de abertura, erros recentes e o estado da tela. Você escolhe para quem enviar.",
+  "relOQue": "O que você estava fazendo? (opcional)",
+  "cancelar": "Cancelar",
+  "enviar": "Enviar",
+  "relErro": "Não foi possível montar o relatório: {erro}",
+  "baixadosVazio": "Nada baixado ainda. Abra uma obra e toque em \"Baixar\".",
+  "baixadosCompartilharSel": "Compartilhar selecionados",
+  "baixadosTentarNovo": "Tentar de novo os que deram erro",
+  "baixadosAbrirCom": "Abrir com…",
+  "baixadosCompartilhar": "Compartilhar",
+  "baixadosApagar": "Apagar",
+  "baixadosAcoes": "Ações",
+  "baixadosApagarTitulo": "Apagar arquivo?",
+  "baixadosApagarCorpo": "O arquivo sai do app e da pasta Download. Dá para baixar de novo depois.\n\n{nome}",
+  "situacaoNaFila": "Na fila",
+  "situacaoBaixando": "Baixando...",
+  "situacaoSalvoApp": "Salvo no app",
+  "situacaoSalvoDownload": "Salvo em Download/Partituras PDMX",
+  "situacaoErro": "Erro: {erro}",
+  "erroDesconhecido": "desconhecido",
+  "abrirNenhumApp": "Nenhum app instalado abre este arquivo. Instale o MuseScore ou outro editor.",
+  "abrirSumiu": "O arquivo não está mais no app. Baixe de novo.",
+  "abrirNegado": "O Android não deixou abrir o arquivo.",
+  "abrirErro": "Não foi possível abrir: {erro}",
+  "compartilharErro": "Não foi possível compartilhar: {erro}",
+  "apagarErro": "Não foi possível apagar: {erro}",
+  "semObras": "Nenhuma obra aqui."
+}

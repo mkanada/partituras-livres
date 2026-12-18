@@ -17,28 +17,31 @@ Barra inferior com 4 abas:
 
 ## Tarefas
 
-- [ ] Separar `main.dart` em `lib/ui/` (uma tela por arquivo).
-- [ ] Linha de obra: título, compositor, **nível**, nota,
+- [x] Separar `main.dart` em `lib/ui/` (uma tela por arquivo). A aba Baixados segue em `lib/baixados/tela_baixados.dart` (passo 15), agora embutida na barra inferior.
+- [x] Linha de obra: título, compositor, **nível**, nota,
   selo de licença; botão de download rápido.
-- [ ] Seleção múltipla (toque longo) → barra de ação "Baixar N" com
+- [x] Seleção múltipla (toque longo) → barra de ação "Baixar N" com
   escolha **MXL**, **MIDI** ou ambos (lembrar a última escolha).
-- [ ] Tela de detalhe da obra: nível (o número exato, D16) e o porquê
+- [x] Tela de detalhe da obra: nível (o número exato, D16) e o porquê
   ("tercinas, saltos"), metadados, licença, botões MXL/MIDI.
-- [ ] Filtros: faixa de nível, "sem duplicatas" (`is_dedup`), ordenação por popularidade.
-- [ ] Primeira abertura: tela explicando o download do catálogo e
-  sugerindo Wi-Fi.
-- [ ] Explicação curta do nível: estimativa automática, de 1 a 100.
-- [ ] Tela **Sobre**: crédito CC-BY 4.0 do PDMX + citação do artigo,
+- [x] Filtros: faixa de nível, "sem duplicatas" (`is_dedup`, ligado por padrão), ordenação por popularidade.
+- [x] Primeira abertura: tela explicando o download do catálogo e
+  sugerindo Wi-Fi (aparece enquanto o catálogo é baixado ou aberto).
+- [x] Explicação curta do nível: estimativa automática, de 1 a 100.
+- [x] Tela **Sobre**: crédito CC-BY 4.0 do PDMX + citação do artigo,
   origem MuseScore, versão do dataset, link do código.
-- [ ] Remover da interface: escolha de pasta da biblioteca, PDF, estado
+- [x] Remover da interface: escolha de pasta da biblioteca, PDF, estado
   "Lendo CSV".
-- [ ] Tema claro/escuro seguindo o sistema.
-- [ ] Textos em `lib/l10n/app_pt.arb` e `app_en.arb` (D8); idioma segue o
+- [x] Tema claro/escuro seguindo o sistema.
+- [x] Textos em `lib/l10n/app_pt.arb` e `app_en.arb` (D8); idioma segue o
   celular, com inglês como padrão para outros idiomas. Nenhum texto fixo
-  nos widgets.
+  nos widgets. (As mensagens de erro do catálogo e do banco, em
+  `lib/catalog` e `lib/download`, ainda saem em português cru.)
 
 ## Pronto quando
 
-- Fluxo completo no celular: abrir → buscar "Chopin nocturne" → selecionar
-  3 → baixar MXL+MIDI → abrir um no MuseScore.
-- Sem overflow de layout em tela de 360 dp de largura.
+- [ ] Fluxo completo no celular: abrir → buscar "Chopin nocturne" → selecionar
+  3 → baixar MXL+MIDI → abrir um no MuseScore. *Pendente: só testado no
+  emulador/teste de widget, não no celular real nem com o catálogo de 5.623 obras.*
+- [x] Sem overflow de layout em tela de 360 dp de largura (testes de widget em
+  `app/test/interface_360_test.dart`: linha, ficha, casca com abas e busca).

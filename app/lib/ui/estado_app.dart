@@ -1,0 +1,247 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../catalog/abrir_catalogo.dart';
+import '../catalog/catalog.dart';
+import '../diag/diag_log.dart';
+import '../download/abrir_fila.dart';
+import '../download/queue.dart';
+
+/// Etapa de abertura do catálogo, para a tela inicial.
+enum FaseCatalogo { preparando, baixando, atualizando, pronto, erro }
+
+/// O que baixar de cada obra (passo 16: a escolha fica lembrada).
+enum FormatoDownload {
+  mxl('mxl'),
+  mid('mid'),
+  ambos('ambos');
+
+  const FormatoDownload(this.chave);
+
+  /// Valor guardado nas preferências.
+  final String chave;
+
+  static FormatoDownload deChave(String? chave) => switch (chave) {
+    'mxl' => mxl,
+    'mid' => mid,
+    _ => ambos,
+  };
+
+  bool get temMxl => this != mid;
+  bool get temMid => this != mxl;
+}
+
+/// Filtros das listas (passo 16): faixa de nível, sem duplicatas e ordem.
+/// `ordem == null` usa a ordem padrão de cada lista.
+class FiltroObras {
+  const FiltroObras({
+    this.nivelMin = 1,
+    this.nivelMax = 100,
+    this.semDuplicatas = true,
+    this.ordem,
+  });
+
+  final int nivelMin;
+  final int nivelMax;
+  final bool semDuplicatas;
+  final Ordem? ordem;
+
+  /// Faixa inteira (1 a 100): não filtra nível, e obras sem nível aparecem.
+  bool get faixaCompleta => nivelMin <= 1 && nivelMax >= 100;
+
+  int? get minNivel => faixaCompleta ? null : nivelMin;
+  int? get maxNivel => faixaCompleta ? null : nivelMax;
+
+  /// Algum filtro diferente do padrão.
+  bool get ativo => !faixaCompleta || !semDuplicatas || ordem != null;
+
+  FiltroObras copiarCom({
+    int? nivelMin,
+    int? nivelMax,
+    bool? semDuplicatas,
+    Ordem? ordem,
+    bool semOrdem = false,
+  }) => FiltroObras(
+    nivelMin: nivelMin ?? this.nivelMin,
+    nivelMax: nivelMax ?? this.nivelMax,
+    semDuplicatas: semDuplicatas ?? this.semDuplicatas,
+    ordem: semOrdem ? null : (ordem ?? this.ordem),
+  );
+}
+
+/// Estado do app inteiro: catálogo, filtros, downloads e formato escolhido.
+/// As telas leem daqui e não guardam o catálogo por conta própria.
+class EstadoApp extends ChangeNotifier {
+  Catalog? catalogo;
+  FaseCatalogo fase = FaseCatalogo.preparando;
+
+  /// Detalhe técnico do erro (texto do exceção).
+  String? erro;
+  int recebido = 0;
+  int total = 0;
+  String? versaoDados;
+  int obras = 0;
+  int compositores = 0;
+
+  FiltroObras filtro = const FiltroObras();
+  FormatoDownload formato = FormatoDownload.ambos;
+
+  /// IDs das obras que já têm arquivo na fila (para marcar nas listas).
+  final Set<int> baixadas = {};
+
+  Future<FilaDownload>? _fila;
+  bool _abrindo = false;
+
+  /// Abre o catálogo (baixa na primeira vez) e busca versão nova em segundo
+  /// plano. Chamar de novo depois de um erro tenta de novo.
+  Future<void> iniciar() async {
+    if (_abrindo) return;
+    _abrindo = true;
+    fase = FaseCatalogo.preparando;
+    erro = null;
+    recebido = 0;
+    total = 0;
+    notifyListeners();
+    unawaited(_lerFormatoSalvo());
+    try {
+      final cat = await DiagLog.medir(
+        'abrir catálogo (até a tela ficar pronta)',
+        () => abrirCatalogo(
+          onStatus: (_) {},
+          onProgresso: (r, t) => _progresso(FaseCatalogo.baixando, r, t),
+        ),
+      );
+      await _definirCatalogo(cat);
+      unawaited(_atualizarDepois());
+    } catch (e, pilha) {
+      DiagLog.erro('catálogo', e, pilha);
+      fase = FaseCatalogo.erro;
+      erro = e.toString();
+      notifyListeners();
+    } finally {
+      _abrindo = false;
+    }
+  }
+
+  Future<void> _definirCatalogo(Catalog cat) async {
+    final meta = await cat.meta();
+    final antigo = catalogo;
+    catalogo = cat;
+    versaoDados = meta['dataset_version'];
+    obras = int.tryParse(meta['works'] ?? '') ?? 0;
+    compositores = int.tryParse(meta['composers'] ?? '') ?? 0;
+    fase = FaseCatalogo.pronto;
+    notifyListeners();
+    await antigo?.close();
+  }
+
+  /// Versão nova dos dados: baixa em segundo plano e troca o catálogo. Sem rede
+  /// ou sem versão nova, não faz nada.
+  Future<void> _atualizarDepois() async {
+    try {
+      final nova = await atualizarEmSegundoPlano(
+        onProgresso: (r, t) => _progresso(FaseCatalogo.atualizando, r, t),
+      );
+      if (nova == null) return;
+      await _definirCatalogo(nova);
+    } catch (e, pilha) {
+      DiagLog.erro('atualizar catálogo', e, pilha);
+    }
+  }
+
+  void _progresso(FaseCatalogo f, int r, int t) {
+    fase = f;
+    recebido = r;
+    total = t;
+    notifyListeners();
+  }
+
+  void definirFiltro(FiltroObras novo) {
+    filtro = novo;
+    notifyListeners();
+  }
+
+  void definirFormato(FormatoDownload novo) {
+    formato = novo;
+    notifyListeners();
+    unawaited(_gravarFormato(novo));
+  }
+
+  Future<FilaDownload> fila() => _fila ??= abrirFilaDownload();
+
+  /// Relê, da fila, quais obras (das listas na tela) já foram baixadas.
+  Future<void> atualizarBaixadas(Iterable<int> ids) async {
+    try {
+      final nova = await (await fila()).obrasBaixadas(ids);
+      baixadas.addAll(nova);
+      notifyListeners();
+    } catch (e, pilha) {
+      DiagLog.erro('marcar baixadas', e, pilha);
+    }
+  }
+
+  /// Põe as obras na fila no [formato] (ou no escolhido) e começa a baixar.
+  /// Devolve quantos arquivos entraram agora; 0 = já estavam na fila.
+  Future<int> baixar(List<Work> obras, {FormatoDownload? formato}) async {
+    final f = await fila();
+    final manifest = await manifestParaDownload();
+    final fmt = formato ?? this.formato;
+    final novos = await f.adicionar(
+      obras,
+      manifest: manifest,
+      mxl: fmt.temMxl,
+      mid: fmt.temMid,
+    );
+    if (novos > 0) {
+      unawaited(
+        f.iniciar().then((_) => atualizarBaixadas(obras.map((o) => o.id))),
+      );
+    }
+    return novos;
+  }
+
+  Future<void> _lerFormatoSalvo() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final salvo = FormatoDownload.deChave(prefs.getString(_chaveFormato));
+      if (salvo != formato) {
+        formato = salvo;
+        notifyListeners();
+      }
+    } catch (e, pilha) {
+      DiagLog.erro('preferências', e, pilha);
+    }
+  }
+
+  Future<void> _gravarFormato(FormatoDownload f) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_chaveFormato, f.chave);
+    } catch (e, pilha) {
+      DiagLog.erro('preferências', e, pilha);
+    }
+  }
+
+  static const _chaveFormato = 'formato_download';
+
+  /// Estado da tela para o relatório (`estado.json`).
+  Map<String, Object?> paraDiagnostico() => {
+    'catalogo_pronto': catalogo != null,
+    'fase': fase.name,
+    'erro': erro,
+    'versao_dos_dados': versaoDados,
+    'obras': obras,
+    'compositores': compositores,
+    'filtro_ativo': filtro.ativo,
+    'formato': formato.chave,
+  };
+
+  @override
+  void dispose() {
+    catalogo?.close();
+    _fila?.then((f) => f.fechar());
+    super.dispose();
+  }
+}
