@@ -272,5 +272,21 @@
   "abrirErro": "Não foi possível abrir: {erro}",
   "compartilharErro": "Não foi possível compartilhar: {erro}",
   "apagarErro": "Não foi possível apagar: {erro}",
-  "semObras": "Nenhuma obra aqui."
+  "semObras": "Nenhuma obra aqui.",
+  "verPartitura": "Ver partitura",
+  "verPlay": "Tocar",
+  "verPausa": "Pausar",
+  "verVoltarInicio": "Voltar ao início",
+  "verVelocidade": "Velocidade",
+  "verCarregando": "Preparando a partitura…",
+  "verErro": "Não foi possível mostrar esta partitura.",
+  "verTentar": "Tentar de novo",
+  "verSemSom": "Sem som neste aparelho: a partitura anda, mas não toca.",
+  "verSemMusica": "Esta partitura não tem dados de música para tocar; dá só para ler.",
+  "verNaoBaixada": "Baixe antes o arquivo MXL para ver a partitura.",
+  "baixadosVerPartitura": "Ver partitura",
+  "sobreCreditos": "Créditos",
+  "sobreVerovio": "Gravação da notação: Verovio 6.4.1, LGPL-3.0, pelo fork verovio_flutter_bridge.",
+  "sobreZywny": "Desenho da partitura e som: zywny-comum, BSD 2 cláusulas (mkanada).",
+  "sobreSoundFont": "Som: SoundFont TimGM6mb, GPL-2.0 (Tim Brechbill e David Bolton)."
 }

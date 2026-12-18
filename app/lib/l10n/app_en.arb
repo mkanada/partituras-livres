@@ -272,5 +272,21 @@
   "abrirErro": "Could not open: {erro}",
   "compartilharErro": "Could not share: {erro}",
   "apagarErro": "Could not delete: {erro}",
-  "semObras": "No works here."
+  "semObras": "No works here.",
+  "verPartitura": "View score",
+  "verPlay": "Play",
+  "verPausa": "Pause",
+  "verVoltarInicio": "Back to the start",
+  "verVelocidade": "Speed",
+  "verCarregando": "Preparing the score…",
+  "verErro": "This score could not be shown.",
+  "verTentar": "Try again",
+  "verSemSom": "No sound on this device: the score moves, but there is no audio.",
+  "verSemMusica": "This score has no playable music data, so it can only be read.",
+  "verNaoBaixada": "Download the MXL file first to view the score.",
+  "baixadosVerPartitura": "View score",
+  "sobreCreditos": "Credits",
+  "sobreVerovio": "Engraving: Verovio 6.4.1, LGPL-3.0, through the verovio_flutter_bridge fork.",
+  "sobreZywny": "Rendering and sound: zywny-comum, BSD 2-Clause (mkanada).",
+  "sobreSoundFont": "Sound: SoundFont TimGM6mb, GPL-2.0 (Tim Brechbill and David Bolton)."
 }

@@ -238,9 +238,22 @@ de professor do zywny-aluno, nem usa login ou nuvem deles. O nível continua
 vindo da referência do zywny-aprendizado só como critério (D12), sem dependência
 de código.
 
-**Em aberto (resolver no passo 16b):** como o `zywny-comum` chega a quem clonar
-este repositório público (D9), a licença dele frente ao MIT, e a licença do
-Verovio (LGPL) e da SoundFont.
+**Resolvido no passo 16b (2026-12-18):**
+
+- **Como chega a quem clonar:** por caminho (`../zywny-comum`,
+  `../verovio_flutter_bridge`), como o `zywny-musicas`. O `zywny-comum` **não** foi
+  tornado público; o build exige os repositórios lado a lado (README e
+  `tool/preparar_visualizador.sh`). Tornar público e usar dependência por git
+  continua possível e fica para quando o app for publicado (passo 18).
+- **Licenças, citadas na tela Sobre:** Verovio 6.4.1 em LGPL-3.0 (a `.so` é
+  carregada dinamicamente); `zywny-comum` em BSD 2 cláusulas (compatível com o
+  MIT); SoundFont TimGM6mb em **GPL-2.0**, que está em `app/assets/soundfonts/`.
+  **Em aberto:** uma SoundFont GPL-2 dentro de um app MIT distribuído na Play
+  precisa de uma conferência jurídica antes do passo 18 (ou de trocar por uma
+  SoundFont de licença mais leve).
+- **Puxado por carona:** o `zywny_auth` (dependência do `zywny-comum`) traz os
+  plugins do Firebase para o APK, sem configuração. O app não os usa; antes da
+  Play, conferir que nada inicializa esses plugins (ou separar o pacote).
 
 ---
 

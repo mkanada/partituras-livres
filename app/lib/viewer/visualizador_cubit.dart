@@ -1,0 +1,288 @@
+// Ver e ouvir uma partitura (passo 16b): lê o MXL baixado, pede a gravura ao
+// `zywny-comum` (Verovio), monta o player (`ScorePlayer`) e o som
+// (`ScoreAudioScheduler` sobre o `SoundEngine` do app). Nenhum renderizador,
+// painter ou motor de áudio próprio: só a ligação entre essas peças.
+
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/widgets.dart';
+import 'package:path/path.dart' as p;
+import 'package:score_bridge/score_bridge.dart';
+import 'package:zywny_audio/audio_playback_clock.dart';
+import 'package:zywny_audio/engine_opener.dart';
+import 'package:zywny_audio/performance_track.dart';
+import 'package:zywny_audio/score_audio_scheduler.dart';
+import 'package:zywny_audio/sound_engine.dart';
+import 'package:zywny_bloc/zywny_bloc.dart';
+import 'package:zywny_clock/zywny_clock.dart';
+import 'package:zywny_comum/render/layout_options.dart';
+import 'package:zywny_comum/render/score_renderer.dart';
+
+import '../diag/diag_log.dart';
+import 'visualizador_estado.dart';
+
+/// Abre o motor de som. Injetável para os testes (que não têm áudio).
+typedef AbrirSom = Future<SoundEngine?> Function();
+
+/// De quanto em quanto tempo a tela confere se a música acabou. O player para
+/// sozinho no fim, sem avisar, então é preciso perguntar.
+const _intervaloFim = Duration(milliseconds: 200);
+
+class VisualizadorCubit extends Cubit<VisualizadorEstado> {
+  /// [larguraPagina] e [alturaPagina] estão em pixels do aparelho: o Verovio
+  /// grava a página nessa medida (ver `PageSize`), então a notação ocupa a
+  /// largura da tela.
+  VisualizadorCubit({
+    required this.caminho,
+    required int larguraPagina,
+    required int alturaPagina,
+    ScoreRenderer? renderer,
+    AbrirSom? abrirSom,
+    AppClock? relogio,
+  }) : larguraPagina = larguraPagina
+           .clamp(kVerovioMinPageWidth, kVerovioMaxPageWidth)
+           .toInt(),
+       alturaPagina = alturaPagina
+           .clamp(kVerovioMinPageHeight, kVerovioMaxPageHeight)
+           .toInt(),
+       _renderer = renderer ?? createScoreRenderer(),
+       _abrirSom = abrirSom ?? openAppSoundEngine,
+       _relogio = relogio ?? SystemClock(),
+       super(const VisualizadorEstado()) {
+    // Tirar o app da frente (ligação, outro app) pausa a música.
+    _ciclo = AppLifecycleListener(onHide: pausar, onPause: pausar);
+  }
+
+  /// O MXL baixado (cópia do app, ver a fila de downloads).
+  final String caminho;
+  final int larguraPagina;
+  final int alturaPagina;
+
+  final ScoreRenderer _renderer;
+  final AbrirSom _abrirSom;
+  final AppClock _relogio;
+
+  /// O estado que a `ScoreView` da tela mostra e destaca. Criados aqui para a
+  /// tela ter o que ligar antes de a gravura chegar.
+  final ScoreCubit scoreCubit = ScoreCubit();
+  final ScoreViewCubit viewCubit = ScoreViewCubit();
+
+  VsbDocument? _documento;
+  PerformanceTrack? _track;
+  ScorePlayer? _player;
+  ScoreAudioScheduler? _scheduler;
+  SoundEngine? _motor;
+  Future<SoundEngine?>? _abrindoSom;
+  bool _somFalhou = false;
+  Timer? _vigia;
+  AppLifecycleListener? _ciclo;
+  bool _fechado = false;
+
+  /// A gravura na tela; `null` até [abrir] terminar.
+  VsbDocument? get documento => _documento;
+
+  /// Opções do Verovio para o celular: o que difere do padrão do zywny-comum
+  /// (a notação em [kPhoneUnit]), sem o tamanho da página, que vai à parte.
+  Map<String, Object> get _opcoes =>
+      layoutOptionsToSend(initialLayoutValues(phone: true));
+
+  /// Grava a partitura e fica pronta para tocar. Pode ser chamado de novo
+  /// depois de um erro.
+  Future<void> abrir() async {
+    _pararVigia();
+    _player?.close();
+    _player = null;
+    _scheduler?.close();
+    _scheduler = null;
+    _track = null;
+    _documento = null;
+    emit(
+      state.copyWith(
+        situacao: SituacaoVisualizador.carregando,
+        tocando: false,
+        temMusica: false,
+      ),
+    );
+    try {
+      final bytes = Uint8List.fromList(await File(caminho).readAsBytes());
+      final gravada = await _renderer.render(
+        ScoreRenderRequest(
+          source: bytes,
+          fileName: p.basename(caminho),
+          pageWidth: larguraPagina,
+          pageHeight: alturaPagina,
+          options: _opcoes,
+        ),
+      );
+      if (_fechado) return;
+      final doc = gravada.document;
+      _documento = doc;
+      scoreCubit.attachDocument(doc);
+      final temTimemap = doc.timemap?.isNotEmpty ?? false;
+      if (temTimemap) {
+        _track = PerformanceTrack.fromDocument(doc);
+        _player = ScorePlayer(
+          document: doc,
+          controller: scoreCubit,
+          view: viewCubit,
+          // Ligadura é uma tecla só: a cadeia acende junta.
+          mergeTies: true,
+        );
+      }
+      emit(
+        state.copyWith(
+          situacao: SituacaoVisualizador.pronta,
+          temMusica: temTimemap,
+        ),
+      );
+    } catch (e, pilha) {
+      DiagLog.erro('ver partitura', e, pilha);
+      if (_fechado) return;
+      emit(state.copyWith(situacao: SituacaoVisualizador.erro));
+    }
+  }
+
+  /// Play/pausa.
+  Future<void> alternarTocar() async {
+    if (state.tocando) {
+      _pausar();
+    } else {
+      await tocar();
+    }
+  }
+
+  /// Toca a partir de onde a partitura está (ou do começo, se acabou).
+  Future<void> tocar() async {
+    final player = _player;
+    if (player == null || !state.temMusica || _fechado) return;
+    if (state.tocando) return;
+    final motor = await _garantirSom();
+    if (_fechado || player.isPlaying) return;
+    if (motor != null && _scheduler == null && _track != null) {
+      final scheduler = ScoreAudioScheduler(
+        engine: motor,
+        track: _track!,
+        clock: _relogio,
+      );
+      _scheduler = scheduler;
+      // Com som, o relógio é o do áudio: a partitura anda onde a nota soa.
+      player.clock = AudioPlaybackClock(scheduler);
+    }
+    if (player.position >= player.duration) {
+      player.seek(Duration.zero);
+      _scheduler?.seek(0);
+    }
+    final ms = player.position.inMicroseconds / 1000;
+    final scheduler = _scheduler;
+    if (scheduler != null) {
+      scheduler.play(ms, speed: state.velocidade);
+    } else {
+      player.speed = state.velocidade;
+    }
+    player.play();
+    _iniciarVigia();
+    emit(state.copyWith(tocando: true));
+  }
+
+  /// Para e solta as notas acesas. Também chamado quando o app vai para o
+  /// segundo plano.
+  void pausar() => _pausar();
+
+  void _pausar() {
+    final player = _player;
+    if (player == null) return;
+    _pararVigia();
+    player.pause();
+    _scheduler?.pause();
+    scoreCubit.releaseAll();
+    if (!state.tocando) return;
+    emit(state.copyWith(tocando: false));
+  }
+
+  /// Volta ao começo e para.
+  void voltarAoInicio() {
+    final player = _player;
+    if (player == null) return;
+    _pausar();
+    player.seek(Duration.zero);
+    _scheduler?.seek(0);
+  }
+
+  void mudarVelocidade(double velocidade) {
+    if (!kVelocidades.contains(velocidade)) return;
+    emit(state.copyWith(velocidade: velocidade));
+    _scheduler?.setSpeed(velocidade);
+    if (_player != null) _player!.speed = velocidade;
+  }
+
+  /// Abre o motor de som na primeira vez que se toca. Se não abrir, a
+  /// partitura segue sem áudio ([VisualizadorEstado.semSom]).
+  Future<SoundEngine?> _garantirSom() {
+    final aberto = _motor;
+    if (aberto != null) return Future.value(aberto);
+    if (_somFalhou) return Future.value(null);
+    return _abrindoSom ??= _abrirSomSeguro();
+  }
+
+  Future<SoundEngine?> _abrirSomSeguro() async {
+    try {
+      final motor = await _abrirSom();
+      if (_fechado) {
+        await motor?.dispose();
+        return null;
+      }
+      if (motor == null) {
+        _marcarSemSom();
+        return null;
+      }
+      _motor = motor;
+      return motor;
+    } catch (e, pilha) {
+      DiagLog.erro('motor de som', e, pilha);
+      _marcarSemSom();
+      return null;
+    } finally {
+      _abrindoSom = null;
+    }
+  }
+
+  void _marcarSemSom() {
+    _somFalhou = true;
+    if (!_fechado) emit(state.copyWith(semSom: true));
+  }
+
+  void _iniciarVigia() {
+    _vigia ??= Timer.periodic(_intervaloFim, (_) => _checarFim());
+  }
+
+  void _pararVigia() {
+    _vigia?.cancel();
+    _vigia = null;
+  }
+
+  /// O player para sozinho no fim da música: a tela acompanha.
+  void _checarFim() {
+    final player = _player;
+    if (player == null || _fechado) return;
+    if (!player.isPlaying && state.tocando) _pausar();
+  }
+
+  @override
+  Future<void> close() async {
+    _fechado = true;
+    _pararVigia();
+    _ciclo?.dispose();
+    _ciclo = null;
+    _player?.close();
+    _player = null;
+    await _scheduler?.close();
+    _scheduler = null;
+    await scoreCubit.close();
+    await viewCubit.close();
+    await _motor?.dispose();
+    _motor = null;
+    return super.close();
+  }
+}

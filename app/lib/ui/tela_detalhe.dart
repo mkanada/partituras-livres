@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../catalog/catalog.dart';
+import '../download/queue.dart';
 import '../l10n/gerado/app_localizations.dart';
+import '../viewer/tela_partitura.dart';
 import 'estado_app.dart';
 import 'motivo_nivel.dart';
 
@@ -54,6 +56,14 @@ class TelaDetalhe extends StatelessWidget {
                     ],
                   ),
                 ),
+              FilledButton.tonalIcon(
+                icon: const Icon(Icons.visibility_outlined),
+                label: Text(l.verPartitura),
+                onPressed: obra.mxl == null
+                    ? null
+                    : () => _verPartitura(context),
+              ),
+              const SizedBox(height: 8),
               FilledButton.icon(
                 icon: const Icon(Icons.description_outlined),
                 label: Text(l.detBaixarMxl),
@@ -137,6 +147,28 @@ class TelaDetalhe extends StatelessWidget {
 
   static String _licenca(AppLocalizations l, String codigo) =>
       codigo == 'publicdomain' ? l.licPublicDomain : codigo;
+
+  /// Abre a partitura do MXL que já está salvo no app. Sem ele, avisa.
+  Future<void> _verPartitura(BuildContext context) async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final fila = await estado.fila();
+    final salvos = await fila.itens(situacao: Situacao.ok);
+    final mxl = salvos
+        .where((i) => i.obraId == obra.id && i.tipo == 'mxl')
+        .toList();
+    if (mxl.isEmpty) {
+      messenger.showSnackBar(SnackBar(content: Text(l.verNaoBaixada)));
+      return;
+    }
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            TelaPartitura(caminho: mxl.first.caminho, titulo: obra.song),
+      ),
+    );
+  }
 
   Future<void> _baixar(BuildContext context, FormatoDownload formato) async {
     final l = AppLocalizations.of(context);

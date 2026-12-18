@@ -598,4 +598,57 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get semObras => 'Nenhuma obra aqui.';
+
+  @override
+  String get verPartitura => 'Ver partitura';
+
+  @override
+  String get verPlay => 'Tocar';
+
+  @override
+  String get verPausa => 'Pausar';
+
+  @override
+  String get verVoltarInicio => 'Voltar ao início';
+
+  @override
+  String get verVelocidade => 'Velocidade';
+
+  @override
+  String get verCarregando => 'Preparando a partitura…';
+
+  @override
+  String get verErro => 'Não foi possível mostrar esta partitura.';
+
+  @override
+  String get verTentar => 'Tentar de novo';
+
+  @override
+  String get verSemSom =>
+      'Sem som neste aparelho: a partitura anda, mas não toca.';
+
+  @override
+  String get verSemMusica =>
+      'Esta partitura não tem dados de música para tocar; dá só para ler.';
+
+  @override
+  String get verNaoBaixada => 'Baixe antes o arquivo MXL para ver a partitura.';
+
+  @override
+  String get baixadosVerPartitura => 'Ver partitura';
+
+  @override
+  String get sobreCreditos => 'Créditos';
+
+  @override
+  String get sobreVerovio =>
+      'Gravação da notação: Verovio 6.4.1, LGPL-3.0, pelo fork verovio_flutter_bridge.';
+
+  @override
+  String get sobreZywny =>
+      'Desenho da partitura e som: zywny-comum, BSD 2 cláusulas (mkanada).';
+
+  @override
+  String get sobreSoundFont =>
+      'Som: SoundFont TimGM6mb, GPL-2.0 (Tim Brechbill e David Bolton).';
 }

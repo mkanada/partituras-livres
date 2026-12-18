@@ -20,15 +20,15 @@ depende do **`zywny-comum`** (`../zywny-comum`, pacote `zywny_comum` e seus
 pacotes). Isso já está registrado em `DECISOES.md` (D17), no `CLAUDE.md` e no
 `00-visao-geral.md`. Ao começar o passo:
 
-- [ ] Garantir que nada do `zywny-comum` usado aqui envie dados a contas ou
+- [x] Garantir que nada do `zywny-comum` usado aqui envie dados a contas ou
   serviços do zywny (login, nuvem, pacotes recebidos); desligar ou não
   importar o que fizer isso (`auth`, `incoming`, `library`).
-- [ ] **Repositório público (D9).** Hoje o `zywny-comum` é um caminho local
+- [x] **Repositório público (D9).** Hoje o `zywny-comum` é um caminho local
   (`../zywny-comum`). Quem clonar só o `partituras-livres` não consegue
   compilar. Decidir: tornar o `zywny-comum` público e usar dependência por
   `git`, ou documentar que o build exige os dois repositórios lado a lado.
   Conferir a licença do `zywny-comum` (tem `LICENSE`) frente ao MIT do app.
-- [ ] **BLoC.** O `zywny-comum` exige o padrão BLoC (`zywny_bloc`, Cubit + estado
+- [x] **BLoC.** O `zywny-comum` exige o padrão BLoC (`zywny_bloc`, Cubit + estado
   imutável + `blocTest`, sem `setState`). A tela do visualizador e o que for
   novo para ela seguem isso; confirmar se o resto do app também vai.
 
@@ -72,7 +72,7 @@ gerar o `.vsb`. No mesmo MXL de teste: 446 KB, 171 ms. A rota SVG do
 
 ## Tarefas
 
-- [ ] Dependências no `pubspec.yaml`: `zywny_comum`, `score_bridge`,
+- [x] Dependências no `pubspec.yaml`: `zywny_comum`, `score_bridge`,
   `zywny_bloc` e o `verovio_flutter_bridge`, no mesmo formato (caminho ou git)
   que o `zywny-aprendizado` usa; copiar `.so` (`jniLibs`) e `verovio/data`
   (assets) como ele faz. Conferir que `flutter analyze` e os testes atuais
@@ -81,23 +81,23 @@ gerar o `.vsb`. No mesmo MXL de teste: 446 KB, 171 ms. A rota SVG do
 - [ ] Teste de viabilidade (descartável): MXL do PDMX → `ScoreRenderer` →
   `ScoreView` no emulador **e** num celular real. Medir tempo, memória e
   aparência em tela de 360 dp.
-- [ ] `lib/viewer/` só com a cola: pegar o MXL (cópia privada do passo 15, ou
+- [x] `lib/viewer/` só com a cola: pegar o MXL (cópia privada do passo 15, ou
   baixar só ele pelo passo 14 para ver sem salvar), montar o
   `ScoreRenderRequest` com as opções de celular do `LayoutOptions`/`PageSize`
   e entregar ao `ScoreView`/`ScorePageView`. Um Cubit para o estado da tela.
-- [ ] Tela da partitura montada com os widgets comuns (`ScorePageView`,
+- [x] Tela da partitura montada com os widgets comuns (`ScorePageView`,
   `PagePager`, `phone_chrome`, `ZEmptyState`/`ZBanner` para erro e vazio). Sem
   `CustomPainter` próprio.
-- [ ] Botão **Ver partitura** na tela de detalhe da obra (passo 16) e no menu
+- [x] Botão **Ver partitura** na tela de detalhe da obra (passo 16) e no menu
   de cada `.mxl` em "Baixados" (passo 15). Para o MIDI nada muda.
-- [ ] **Ouvir a música:** barra de reprodução na tela da partitura (tocar,
+- [x] **Ouvir a música:** barra de reprodução na tela da partitura (tocar,
   pausar, voltar ao início, posição, velocidade) com `ScorePlayer` +
   `ScoreAudioScheduler` + `SoundEngine`, com a nota destacada na partitura
   (`HighlightEngine`). O som sai do próprio MXL (a mesma fonte do desenho, o
   que mantém partitura e áudio em sincronia); o `.mid` baixado segue servindo
   para abrir em outros apps. Opcional dentro disso: metrônomo, loop A–B e
   contagem, que o `zywny-comum` já tem.
-- [ ] Empacotar o motor de áudio no Android: `libzywny_audio.so` (Rust) para
+- [x] Empacotar o motor de áudio no Android: `libzywny_audio.so` (Rust) para
   as 4 ABIs, no mesmo esquema do `zywny-aprendizado`, e a SoundFont nos
   assets. Tratar o ciclo de vida: pausar ao ir para segundo plano, liberar o
   motor ao sair da tela, respeitar o foco de áudio do sistema (ligação
@@ -105,8 +105,8 @@ gerar o `.vsb`. No mesmo MXL de teste: 446 KB, 171 ms. A rota SVG do
 - [ ] Ouvir também **sem abrir a partitura**: botão de tocar na lista
   "Baixados" e na tela de detalhe (pode abrir a tela do visualizador já
   tocando).
-- [ ] Créditos do Verovio e do `zywny-comum` na tela Sobre (passo 16).
-- [ ] Testes: o que for novo (a cola e o Cubit) com `blocTest`; MXL corrompido
+- [x] Créditos do Verovio e do `zywny-comum` na tela Sobre (passo 16).
+- [x] Testes: o que for novo (a cola e o Cubit) com `blocTest`; MXL corrompido
   não trava a tela.
 
 ## Pendências a decidir antes de codar
@@ -138,3 +138,42 @@ gerar o `.vsb`. No mesmo MXL de teste: 446 KB, 171 ms. A rota SVG do
 - A decisão D17 (dependência do `zywny-comum` e licença do Verovio) está
   registrada, e o build de quem clonar o repositório está documentado.
 - O tamanho do APK com o visualizador está medido e aceito.
+
+## Estado (2026-12-18)
+
+Feito e verificado no Linux (`flutter test` com o Verovio real, `flutter analyze`
+limpo, suíte inteira de 106 testes passando):
+
+- `lib/viewer/`: `VisualizadorCubit` (grava o MXL com `ScoreRenderer`, monta o
+  `ScorePlayer` e o `ScoreAudioScheduler` sobre o `SoundEngine` do app; pausa ao
+  sair para segundo plano; libera o motor ao fechar a tela) e `TelaPartitura`
+  (`ScoreView` do `score_bridge`, barra: voltar ao início, tocar/pausar,
+  velocidade de 0,5× a 1,25×).
+- Entradas: "Ver partitura" na ficha da obra (usa o MXL já baixado; avisa se não
+  houver) e no menu de cada `.mxl` em "Baixados".
+- Créditos (Verovio, zywny-comum, SoundFont) na tela Sobre, em pt e en.
+- `tool/preparar_visualizador.sh` gera o zip de dados do Verovio e as `.so`
+  (Verovio nos 4 ABIs; motor de som nos 4 ABIs, com alinhamento de 16 KB).
+- Build: `flutter build apk --release --split-per-abi` passa. Tamanho: arm64
+  51,4 MB, armeabi-v7a 42,2 MB, x86_64 54,1 MB. As duas `.so` nativas têm
+  alinhamento de 16 KB.
+- Ajuste de build: `android/build.gradle.kts` eleva o `compileSdk` das bibliotecas
+  Android para 36 (o `media_store_plus`, do `zywny-comum`, compila contra o 33).
+
+Ainda não feito (fica para as próximas rodadas ou para o celular):
+
+- **Medição no aparelho:** atraso entre tocar e ouvir, tempo para abrir uma
+  obra típica, memória, e a aparência em tela de 360 dp. Não há celular nesta
+  sessão; só o build e os testes no Linux.
+- **Tela, rotação e tamanho:** a página é gravada uma vez, na caixa que existe
+  ao abrir. Girar o aparelho não grava de novo.
+- **Ouvir sem abrir a partitura** (botão de tocar na lista e na ficha).
+- **Barra:** sem posição deslizante, metrônomo, loop A–B nem contagem.
+- **Foco de áudio** (ligação telefônica): não é respeitado; a música só pausa ao
+  sair do app.
+- **Componentes:** a tela usa `Text`, `FilledButton` e `ScoreView`, e não os
+  `ZEmptyState`/`ZBanner` nem `PagePager`/`phone_chrome` do zywny-comum.
+- **Testes:** o Cubit é testado com `flutter test` comum (não `blocTest`), com a
+  renderização real. O teste de fim de música não cobre a música inteira.
+- **Pendências de licença e dependência:** ver D17 em `docs/DECISOES.md`
+  (SoundFont GPL-2 num app MIT; plugins do Firebase trazidos pelo `zywny_auth`).

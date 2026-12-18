@@ -1075,6 +1075,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No works here.'**
   String get semObras;
+
+  /// No description provided for @verPartitura.
+  ///
+  /// In en, this message translates to:
+  /// **'View score'**
+  String get verPartitura;
+
+  /// No description provided for @verPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get verPlay;
+
+  /// No description provided for @verPausa.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get verPausa;
+
+  /// No description provided for @verVoltarInicio.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the start'**
+  String get verVoltarInicio;
+
+  /// No description provided for @verVelocidade.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get verVelocidade;
+
+  /// No description provided for @verCarregando.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing the score…'**
+  String get verCarregando;
+
+  /// No description provided for @verErro.
+  ///
+  /// In en, this message translates to:
+  /// **'This score could not be shown.'**
+  String get verErro;
+
+  /// No description provided for @verTentar.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get verTentar;
+
+  /// No description provided for @verSemSom.
+  ///
+  /// In en, this message translates to:
+  /// **'No sound on this device: the score moves, but there is no audio.'**
+  String get verSemSom;
+
+  /// No description provided for @verSemMusica.
+  ///
+  /// In en, this message translates to:
+  /// **'This score has no playable music data, so it can only be read.'**
+  String get verSemMusica;
+
+  /// No description provided for @verNaoBaixada.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the MXL file first to view the score.'**
+  String get verNaoBaixada;
+
+  /// No description provided for @baixadosVerPartitura.
+  ///
+  /// In en, this message translates to:
+  /// **'View score'**
+  String get baixadosVerPartitura;
+
+  /// No description provided for @sobreCreditos.
+  ///
+  /// In en, this message translates to:
+  /// **'Credits'**
+  String get sobreCreditos;
+
+  /// No description provided for @sobreVerovio.
+  ///
+  /// In en, this message translates to:
+  /// **'Engraving: Verovio 6.4.1, LGPL-3.0, through the verovio_flutter_bridge fork.'**
+  String get sobreVerovio;
+
+  /// No description provided for @sobreZywny.
+  ///
+  /// In en, this message translates to:
+  /// **'Rendering and sound: zywny-comum, BSD 2-Clause (mkanada).'**
+  String get sobreZywny;
+
+  /// No description provided for @sobreSoundFont.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound: SoundFont TimGM6mb, GPL-2.0 (Tim Brechbill and David Bolton).'**
+  String get sobreSoundFont;
 }
 
 class _AppLocalizationsDelegate

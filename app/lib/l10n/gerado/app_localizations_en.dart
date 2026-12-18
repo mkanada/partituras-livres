@@ -599,4 +599,57 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get semObras => 'No works here.';
+
+  @override
+  String get verPartitura => 'View score';
+
+  @override
+  String get verPlay => 'Play';
+
+  @override
+  String get verPausa => 'Pause';
+
+  @override
+  String get verVoltarInicio => 'Back to the start';
+
+  @override
+  String get verVelocidade => 'Speed';
+
+  @override
+  String get verCarregando => 'Preparing the score…';
+
+  @override
+  String get verErro => 'This score could not be shown.';
+
+  @override
+  String get verTentar => 'Try again';
+
+  @override
+  String get verSemSom =>
+      'No sound on this device: the score moves, but there is no audio.';
+
+  @override
+  String get verSemMusica =>
+      'This score has no playable music data, so it can only be read.';
+
+  @override
+  String get verNaoBaixada => 'Download the MXL file first to view the score.';
+
+  @override
+  String get baixadosVerPartitura => 'View score';
+
+  @override
+  String get sobreCreditos => 'Credits';
+
+  @override
+  String get sobreVerovio =>
+      'Engraving: Verovio 6.4.1, LGPL-3.0, through the verovio_flutter_bridge fork.';
+
+  @override
+  String get sobreZywny =>
+      'Rendering and sound: zywny-comum, BSD 2-Clause (mkanada).';
+
+  @override
+  String get sobreSoundFont =>
+      'Sound: SoundFont TimGM6mb, GPL-2.0 (Tim Brechbill and David Bolton).';
 }

@@ -5,6 +5,10 @@ catalog.db
 extraidas/
 dist/
 
+# Visualizador (passo 16b): gerados por tool/preparar_visualizador.sh
+app/assets/verovio_data.zip
+app/android/app/src/main/jniLibs/
+
 # Chaves de assinatura e caminhos locais do Android
 *.jks
 *.keystore

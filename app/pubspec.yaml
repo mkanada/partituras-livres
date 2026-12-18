@@ -47,6 +47,20 @@ dependencies:
   archive: ^4.7.1
   package_info_plus: ^10.2.2
   shared_preferences: ^2.5.6
+  # Ver e ouvir (passo 16b, D17): renderização e som do zywny-comum. O build
+  # exige ../zywny-comum e ../verovio_flutter_bridge lado a lado (README).
+  zywny_comum:
+    path: ../../zywny-comum
+  score_bridge:
+    path: ../../zywny-comum/score_bridge
+  zywny_bloc:
+    path: ../../zywny-comum/packages/zywny_bloc
+  zywny_audio:
+    path: ../../zywny-comum/packages/zywny_audio
+  zywny_clock:
+    path: ../../zywny-comum/packages/zywny_clock
+  verovio:
+    path: ../../verovio_flutter_bridge/verovio/bindings/dart
 
 dev_dependencies:
   flutter_test:
@@ -67,6 +81,13 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # Visualizador (passo 16b). O verovio_data.zip é gerado (tool/preparar_visualizador.sh);
+  # o SoundFont vem do zywny-musicas e tem licença GPL-2 (ver Sobre).
+  assets:
+    - assets/verovio_data.zip
+    - assets/soundfonts/TimGM6mb.sf2
+    - assets/soundfonts/TimGM6mb.copyright
 
   # To add assets to your application, add an assets section, like this:
   # assets:

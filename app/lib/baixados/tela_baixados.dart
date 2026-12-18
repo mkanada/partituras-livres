@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../diag/diag_log.dart';
 import '../download/destino_publico.dart';
 import '../download/queue.dart';
+import '../viewer/tela_partitura.dart';
 import '../l10n/gerado/app_localizations.dart';
 
 /// Tela "Baixados" (passos 15 e 16): os arquivos da fila, com "Abrir com…",
@@ -79,6 +80,17 @@ class _TelaBaixadosState extends State<TelaBaixados> {
       ResultType.error => l.abrirErro(resultado.message),
     };
     if (msg != null) _avisar(msg);
+  }
+
+  void _verPartitura(ItemDownload item) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TelaPartitura(
+          caminho: item.caminho,
+          titulo: p.basenameWithoutExtension(item.caminho),
+        ),
+      ),
+    );
   }
 
   Future<void> _compartilhar(List<ItemDownload> itens) async {
@@ -255,10 +267,16 @@ class _TelaBaixadosState extends State<TelaBaixados> {
               tooltip: l.baixadosAcoes,
               onSelected: (acao) => switch (acao) {
                 'abrir' => _abrirCom(item),
+                'ver' => Future<void>(() => _verPartitura(item)),
                 'compartilhar' => _compartilhar([item]),
                 _ => _apagar(item),
               },
               itemBuilder: (_) => [
+                if (item.tipo == 'mxl')
+                  PopupMenuItem(
+                    value: 'ver',
+                    child: Text(l.baixadosVerPartitura),
+                  ),
                 PopupMenuItem(value: 'abrir', child: Text(l.baixadosAbrirCom)),
                 PopupMenuItem(
                   value: 'compartilhar',

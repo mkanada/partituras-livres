@@ -22,9 +22,29 @@ em MusicXML.
   Releases (D3 e D4).
 - Interface em português e inglês (D8). Só Android (D10).
 
+## Como montar (visualizador, D17)
+
+O app usa a renderização (Verovio) e o som do `zywny-comum`. Para compilar,
+clone os três repositórios **lado a lado**:
+
+```
+IdeaProjects/
+├── musescore_browser/        (este repositório)
+├── zywny-comum/              (renderização e som; privado por enquanto)
+└── verovio_flutter_bridge/   (fork do Verovio 6.4.1; LGPL-3.0)
+```
+
+Depois, uma vez por clone: `tool/preparar_visualizador.sh` gera o
+`app/assets/verovio_data.zip` e põe as `.so` do Verovio e do motor de som em
+`app/android/app/src/main/jniLibs/` (precisa de `cargo`, `cargo-ndk`, os alvos
+Android do rustup e o NDK). Para rodar os testes do visualizador no Linux,
+defina `VEROVIO_LIBRARY_PATH` com o `libverovio.so` do fork.
+
 ## Licença
 
 - Código: MIT, ver [`LICENSE`](LICENSE).
+- Visualizador: o Verovio é LGPL-3.0 e o SoundFont TimGM6mb é GPL-2.0; o
+  `zywny-comum` é BSD 2 cláusulas. Créditos completos na tela Sobre do app.
 - Dados: o acervo PDMX é CC-BY 4.0. Crédito: Long et al., *PDMX: A
   Large-Scale Public Domain MusicXML Dataset for Symbolic Music Processing*,
   arXiv:2409.10831; Zenodo, [DOI 10.5281/zenodo.15571083](https://doi.org/10.5281/zenodo.15571083).
