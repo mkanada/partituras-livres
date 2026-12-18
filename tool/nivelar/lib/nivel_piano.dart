@@ -233,6 +233,8 @@ class Escada {
     required this.polifonia,
     required this.carga,
     required this.pesos,
+    this.limiteAbertura = true,
+    this.limitePolifonia = true,
   }) : assert(carga.length == kNivelMaximo);
 
   /// `escada <git>`, `regra <n>`, `amostra <n>`: o que vai em cada resultado.
@@ -258,8 +260,13 @@ class Escada {
   /// A pontuação típica de cada nível (índice 0 = nível 1), crescente.
   final List<double> carga;
 
-  /// Os pesos da pontuação (para o `motivo`).
+  /// Os pesos da pontuação (a carga da janela e o `motivo`).
   final Map<String, double> pesos;
+
+  /// Se a abertura e a polifonia da janela entram como piso (passo 09: a
+  /// abertura medida conta notas seguradas, então a calibração pode desligar).
+  final bool limiteAbertura;
+  final bool limitePolifonia;
 
   /// O nível da janela pela carga: o menor nível cuja pontuação típica chega a
   /// [pontos]. Acima da escada inteira, é o último nível.
@@ -299,7 +306,23 @@ class Escada {
 
   int pisoArmadura(int fifths) => armaduras[fifths] ?? kNivelMaximo;
 
-  int pisoFormula(String formula) => formulas[formula] ?? kNivelMaximo;
+  /// O nível de uma fórmula de compasso. A que a escada não usa herda da
+  /// família: 2/2 e 1/4 como 2/4; 3/8 e 3/2 como 3/4; 4/8, 4/2 e 8/4 como 4/4; 6/4
+  /// e 9/8 como 6/8 (compostos); 12/16 como 12/8. As irregulares (5, 7, 10 e 11
+  /// pulsos) valem a fórmula mais difícil da escada, a 12/8.
+  int pisoFormula(String formula) {
+    final direto = formulas[formula];
+    if (direto != null) return direto;
+    final base = switch (int.tryParse(formula.split('/').first)) {
+      1 || 2 => '2/4',
+      3 => '3/4',
+      4 || 8 => '4/4',
+      6 || 9 => '6/8',
+      12 || 5 || 7 || 10 || 11 => '12/8',
+      _ => null,
+    };
+    return base == null ? kNivelMaximo : formulas[base] ?? kNivelMaximo;
+  }
 
   factory Escada.deJson(Map<String, Object?> j) {
     Map<int, int> inteiros(Object? m) => {
@@ -325,6 +348,8 @@ class Escada {
         for (final e in (j['pesos'] as Map).entries)
           e.key as String: (e.value as num).toDouble(),
       },
+      limiteAbertura: ((j['limites'] as Map?)?['abertura'] as bool?) ?? true,
+      limitePolifonia: ((j['limites'] as Map?)?['polifonia'] as bool?) ?? true,
     );
   }
 }
@@ -417,10 +442,16 @@ Nivelamento nivelarPeca(Peca peca, Escada escada) {
       if (!e.value.any((m) => m >= j.de && m <= j.ate)) continue;
       rec = max(rec, escada.pisoRecurso(e.key));
     }
-    final carga = escada.pisoCarga(j.pontos);
+    final carga = escada.pisoCarga(
+      _pontosDaJanela(j, escada.pesos, peca.andamentoEscrito),
+    );
     final limites = max(
-      escada.pisoLimite(escada.abertura, j.abertura),
-      escada.pisoLimite(escada.polifonia, j.polifonia),
+      escada.limiteAbertura
+          ? escada.pisoLimite(escada.abertura, j.abertura)
+          : 1,
+      escada.limitePolifonia
+          ? escada.pisoLimite(escada.polifonia, j.polifonia)
+          : 1,
     );
     final nv = [rec, carga, limites].reduce(max);
     recursosJ.add(rec);
@@ -463,7 +494,9 @@ Nivelamento nivelarPeca(Peca peca, Escada escada) {
     partes.add(_rotuloDoLimite(janela, escada));
   }
   if (cargaJ[w] >= nivel && cargaJ[w] > 1) {
-    partes.add('carga: ${_componenteDominante(janela, escada.pesos)}');
+    partes.add(
+      'carga: ${_componenteDominante(janela, escada.pesos, escrito: peca.andamentoEscrito)}',
+    );
   }
   // Nível acima de 1 sem nenhum dos pisos da janela ganhar: é o componente
   // de carga que mais pesa, para o motivo nunca ficar vazio.
@@ -471,7 +504,7 @@ Nivelamento nivelarPeca(Peca peca, Escada escada) {
     partes.add(
       nivel == 1
           ? 'sem recurso novo'
-          : 'carga: ${_componenteDominante(janela, escada.pesos)}',
+          : 'carga: ${_componenteDominante(janela, escada.pesos, escrito: peca.andamentoEscrito)}',
     );
   }
   final motivo = partes.take(3).join('; ');
@@ -497,11 +530,33 @@ Nivelamento nivelarPeca(Peca peca, Escada escada) {
   );
 }
 
+/// A pontuação da janela. Sem andamento escrito o medidor usa o padrão do
+/// Verovio (120), então a velocidade não vale: as notas por segundo e o salto
+/// saem da soma, e o nível sai do resto (o passo 07 pede esse tratamento à
+/// parte). A confiança dessas peças é sempre baixa.
+double _pontosDaJanela(Janela j, Map<String, double> pesos, bool escrito) =>
+    pontosDosComponentes(j.componentes, pesos, escrito: escrito);
+
+/// A pontuação a partir dos componentes e dos pesos da escada (os do zywny ou os
+/// calibrados no passo 09). Sem andamento escrito, sem velocidade nem salto.
+double pontosDosComponentes(
+  Map<String, num> componentes,
+  Map<String, double> pesos, {
+  bool escrito = true,
+}) {
+  final termos = _termosDaPontuacao(componentes, pesos);
+  if (!escrito) {
+    termos['notas_s'] = 0;
+    termos['salto'] = 0;
+  }
+  return termos.values.fold(0.0, (a, b) => a + b);
+}
+
 /// O limite da mão que puxa a janela para cima: a abertura ou a polifonia que
 /// a escada só libera mais tarde.
 String _rotuloDoLimite(Janela j, Escada e) {
-  final abertura = e.pisoLimite(e.abertura, j.abertura);
-  final polifonia = e.pisoLimite(e.polifonia, j.polifonia);
+  final abertura = e.limiteAbertura ? e.pisoLimite(e.abertura, j.abertura) : 1;
+  final polifonia = e.limitePolifonia ? e.pisoLimite(e.polifonia, j.polifonia) : 1;
   return abertura >= polifonia
       ? 'abertura de ${j.abertura} semitons'
       : '${j.polifonia} notas numa mão ao mesmo tempo';
@@ -545,8 +600,16 @@ String _nomeDaFigura(int tiques) => switch (tiques) {
 
 /// O componente que mais pesa na pontuação da janela (o termo do
 /// `SightDifficulty.score` de maior valor).
-String _componenteDominante(Janela j, Map<String, double> pesos) {
+String _componenteDominante(
+  Janela j,
+  Map<String, double> pesos, {
+  bool escrito = true,
+}) {
   final termos = _termosDaPontuacao(j.componentes, pesos);
+  if (!escrito) {
+    termos.remove('notas_s');
+    termos.remove('salto');
+  }
   var melhor = termos.keys.first;
   for (final k in termos.keys) {
     if (termos[k]! > termos[melhor]!) melhor = k;

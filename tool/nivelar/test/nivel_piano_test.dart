@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:nivelar_piano/nivel_piano.dart';
 import 'package:test/test.dart';
 
@@ -18,16 +20,25 @@ Escada escadaDeTeste() => Escada(
   polifonia: const {4: 1, 5: 61},
   // Carga linear: o nível n pede 0,2·n pontos (o nível 100 pede 20).
   carga: [for (var n = 1; n <= kNivelMaximo; n++) 0.2 * n],
-  pesos: kPesosPadrao,
+  pesos: kPesosTeste,
 );
 
-/// Uma janela de 8 compassos, com a pontuação que a carga pede (`pontos`).
+/// Pesos de teste: só a velocidade (notas_s) e a independência valem um ponto
+/// por unidade; os outros componentes não pesam (a pontuação fica previsível).
+final kPesosTeste = <String, double>{
+  for (final k in kPesosPadrao.keys) k: 0.0,
+  'notas_s': 1.0,
+  'independencia': 1.0,
+};
+
+/// Uma janela de 8 compassos, com a pontuação que a carga pede (`pontos`): até
+/// 2 pontos vêm da velocidade e o resto da independência das mãos.
 Janela janela(int de, double pontos, {int abertura = 12, int polifonia = 1}) =>
     Janela(
       de: de,
       ate: de + 7,
       componentes: {
-        'notas_s': 2.0,
+        'notas_s': min(2.0, pontos),
         'polifonia': polifonia,
         'densidade': 1.0,
         'abertura': abertura,
@@ -36,7 +47,7 @@ Janela janela(int de, double pontos, {int abertura = 12, int polifonia = 1}) =>
         'armadura': 0,
         'linhas': 0,
         'ritmos': 1,
-        'independencia': 0.0,
+        'independencia': max(0.0, pontos - 2.0),
         'vozes': 1,
         'partes': 2,
       },
@@ -111,6 +122,28 @@ void main() {
       expect(e.pisoFigura(18), 9); // semicolcheia pontuada: vizinhas 12, 24, 36
       expect(e.pisoFigura(6), e.pisoRecurso('thirtySecond'));
       expect(e.pisoFigura(1000), kNivelMaximo);
+    });
+
+    test('fórmula fora da escada herda da família; a irregular vale a mais difícil', () {
+      final e = Escada(
+        versao: const {},
+        recursos: const {},
+        figuras: const {},
+        armaduras: const {0: 1},
+        formulas: const {'4/4': 1, '3/4': 6, '2/4': 27, '6/8': 28, '12/8': 62},
+        abertura: const {12: 1},
+        polifonia: const {4: 1},
+        carga: [for (var n = 1; n <= kNivelMaximo; n++) 0.2 * n],
+        pesos: kPesosPadrao,
+      );
+      expect(e.pisoFormula('4/4'), 1);
+      expect(e.pisoFormula('2/2'), 27);
+      expect(e.pisoFormula('3/8'), 6);
+      expect(e.pisoFormula('6/4'), 28);
+      expect(e.pisoFormula('9/8'), 28);
+      expect(e.pisoFormula('5/4'), 62);
+      expect(e.pisoFormula('7/8'), 62);
+      expect(e.pisoFormula('13/8'), kNivelMaximo);
     });
 
     test('o JSON lê de volta com as mesmas chaves numéricas', () {
@@ -289,6 +322,22 @@ void main() {
       expect(r.confianca, 'baixa');
     });
 
+    test('sem andamento escrito, a velocidade não entra na carga', () {
+      final e = escadaDeTeste();
+      // 6,6 pontos: 2,0 vêm de notas_s. Sem a velocidade sobram 4,6 (nível 23).
+      final escrito = nivelarPeca(
+        peca(compassos: 8, janelas: [janela(1, 6.6)]),
+        e,
+      );
+      final padrao = nivelarPeca(
+        peca(compassos: 8, janelas: [janela(1, 6.6)], escrito: false),
+        e,
+      );
+      expect(escrito.pisos['carga'], 33);
+      expect(padrao.pisos['carga'], 23);
+      expect(padrao.motivo, isNot(contains('notas por segundo')));
+    });
+
     test('os dois pisos a mais de 30 de distância: a confiança é baixa', () {
       final e = escadaDeTeste();
       final r = nivelarPeca(
@@ -357,10 +406,10 @@ void main() {
 
     test('a carga pede o componente de maior peso no motivo', () {
       final e = escadaDeTeste();
-      final j = janela(1, 6.6); // notas_s = 2 → 2,0 pontos; abertura 12 → 1,8
+      final j = janela(1, 6.6); // notas_s = 2 → 2,0 pontos; independência 4,6
       final r = nivelarPeca(peca(compassos: 8, janelas: [j]), e);
       expect(r.motivo, startsWith('carga: '));
-      expect(r.motivo, contains('notas por segundo'));
+      expect(r.motivo, contains('mãos independentes'));
     });
   });
 

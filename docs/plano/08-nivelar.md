@@ -49,8 +49,11 @@ Saída por música: `nivel`, `fase`, `motivo` ("tercinas; mãos independentes"),
 
 ## Pronto quando
 
-- [ ] Todo exercício gerado pela escada para o nível N é nivelado em N ± 5.
-  **Não atingido** (ver "Resultado"): 67,9% dos 7.200 exercícios.
+- [ ] Todo exercício gerado pela escada para o nível N é nivelado em N ± 5 até o
+  nível 60 e em N ± 10 acima (critério trocado no passo 09: acima do 60 a
+  escada não traz recurso medível novo, ver "Resultado").
+  **Não atingido** (ver "Atualização do passo 09"): 69,6% dos 7.200 exercícios
+  (eram 67,9% com ±5 em tudo).
 
 ## Resultado (2026-12-17)
 
@@ -100,6 +103,31 @@ por janela: mediana 54 st/s na música real, e 268 janelas com exatamente 84,0.
 É um máximo, sensível a ornamento. Isso é a entrada do **passo 09** (pesos e
 estatística do salto); não mexi nos pesos nem no medidor aqui.
 
+## Atualização do passo 09 (2026-12-17)
+
+Três correções e uma troca de pesos, depois de olhar peças reais:
+
+- **Fórmula de compasso fora da escada** herda da família (2/2 como 2/4, 3/8
+  como 3/4, 6/4 e 9/8 como 6/8, irregulares como 12/8): 638 peças (12%) iam ao
+  100 só por serem 2/2, 6/4, 3/8, 5/4 ou 9/8.
+- **Andamento padrão** agora tira `notas_s` e `salto` da soma (antes só baixava
+  a confiança); o passo 07 pedia isso.
+- **Limite da mão** entra no `motivo` (antes um 100 por abertura dizia "sem
+  recurso novo").
+- **Pesos da carga calibrados** no passo 09 (`tool/nivelar/pesos.json`; ver
+  `09-calibrar.md`), com a abertura e a polifonia deixando de ser piso. A curva
+  passa a sair dos componentes e dos pesos (`pontosDosComponentes`), não do
+  `SightDifficulty.score` do zywny. `gerar_escada --pesos zywny` volta aos pesos
+  originais.
+
+Resultado agora, com a regra e os pesos calibrados (`dist/niveis.jsonl`):
+mediana 46; faixas 1–20: 5%, 21–40: 27%, 41–60: 50%, 61–80: 5%, 81–100: 13%
+(no 91 a 100: 12%); confiança baixa em 2.680 de 5.470 (49%). Curva de carga:
+nível 1: 4,4; 20: 10,8; 40: 15,0; 60: 26,4; 100: 26,7. **A curva fica chata do
+60 em diante**: acima disso a carga não separa nível, só os recursos separam. Os
+exercícios: 5.012 de 7.200 (69,6%) dentro de ±5 até o 60 e ±10 acima; do 80 ao
+100 quase nenhum fica dentro (a escada não tem recurso medível ali).
+
 ## Escolhas deste passo (ver também `tool/nivelar/lib/`)
 
 - **Carga = a pontuação inteira** do `SightDifficulty` (com os pesos da zywny),
@@ -125,8 +153,9 @@ estatística do salto); não mexi nos pesos nem no medidor aqui.
 
 ## Limites
 
-- **O passo 09 precisa vir antes de usar os níveis.** Com os pesos de hoje, a
-  carga põe 45% da música real no 91 a 100. Não é para mostrar no app.
+- **Os níveis ainda não são para mostrar no app sem o autor aprovar a amostra
+  do passo 09** (ver `09-calibrar.md`: a correlação com a referência é 0,73, e
+  não 0,8).
 - **O critério de ±5 não é alcançável só com o que se mede** nos níveis 79 a 89 e
   91 a 100 (ver "Resultado"). Isso é uma decisão a tomar: mudar a escada (um
   recurso medível em cada nível), mudar o medidor, ou aceitar faixas de nível

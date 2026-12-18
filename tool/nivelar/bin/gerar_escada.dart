@@ -2,7 +2,10 @@
 // (`lib/escada_zywny.dart`). Rode de novo quando a escada mudar.
 //
 //   cd tool/nivelar && dart run bin/gerar_escada.dart [--saida ../../dist/nivelar/escada.json]
-//       [--amostra 30] [--semente 0]
+//       [--amostra 30] [--semente 0] [--pesos pesos.json | --pesos zywny]
+//
+// `pesos.json` (passo 09) traz os pesos da carga calibrados com a referência;
+// `--pesos zywny` usa os pesos originais do zywny.
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,6 +17,7 @@ Future<void> main(List<String> args) async {
   var saida = '../../dist/nivelar/escada.json';
   var amostra = kAmostraPadrao;
   var semente = 0;
+  var pesos = 'pesos.json';
   for (var i = 0; i < args.length; i++) {
     final a = args[i];
     String valor() {
@@ -30,6 +34,8 @@ Future<void> main(List<String> args) async {
       case '--semente':
         semente =
             int.tryParse(valor()) ?? _falha('`--semente` pede um número.');
+      case '--pesos':
+        pesos = valor();
       default:
         _falha('Argumento desconhecido: $a.');
     }
@@ -40,10 +46,16 @@ Future<void> main(List<String> args) async {
   stdout.writeln(
     'Escada do zywny: $versao. Gerando a curva ($amostra por subnível)…',
   );
+  final calibracao = pesos == 'zywny'
+      ? null
+      : Map<String, Object?>.from(
+          jsonDecode(File(pesos).readAsStringSync()) as Map,
+        );
   final escada = construirEscada(
     escadaVersao: versao,
     amostra: amostra,
     semente: semente,
+    calibracao: calibracao,
   );
   File(saida)
     ..createSync(recursive: true)

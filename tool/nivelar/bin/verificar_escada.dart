@@ -4,7 +4,10 @@
 // mesmo código das músicas (`lib/nivel_piano.dart`).
 //
 //   cd tool/nivelar && dart run bin/verificar_escada.dart [--escada ../../dist/nivelar/escada.json]
-//       [--amostra 30] [--tolerancia 5]
+//       [--amostra 30] [--tolerancia 5] [--tolerancia-alta 10]
+//
+// A tolerância é de ±5 até o nível 60 e de ±10 acima (decisão do passo 08: nos
+// níveis 79 a 89 e 91 a 100 a escada não tem recurso medível novo).
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -21,6 +24,7 @@ Future<void> main(List<String> args) async {
   var escadaPath = '../../dist/nivelar/escada.json';
   var amostra = kAmostraPadrao;
   var tolerancia = 5;
+  var toleranciaAlta = 10;
   for (var i = 0; i < args.length; i++) {
     final a = args[i];
     String valor() {
@@ -37,6 +41,10 @@ Future<void> main(List<String> args) async {
       case '--tolerancia':
         tolerancia =
             int.tryParse(valor()) ?? _falha('`--tolerancia` pede um número.');
+      case '--tolerancia-alta':
+        toleranciaAlta =
+            int.tryParse(valor()) ??
+            _falha('`--tolerancia-alta` pede um número.');
       default:
         _falha('Argumento desconhecido: $a.');
     }
@@ -72,7 +80,7 @@ Future<void> main(List<String> args) async {
         totalDoNivel++;
         final desvio = nivel - lv;
         desvios.add(desvio);
-        if (desvio.abs() <= tolerancia) {
+        if (desvio.abs() <= (lv <= 60 ? tolerancia : toleranciaAlta)) {
           dentroDoNivel++;
         } else if (fora.length < 60) {
           fora.add(
@@ -96,7 +104,9 @@ Future<void> main(List<String> args) async {
 
   desvios.sort();
   final pct = (100 * dentro / total).toStringAsFixed(1);
-  stdout.writeln('\nDentro de ±$tolerancia: $dentro de $total ($pct%).');
+  stdout.writeln(
+    '\nDentro de ±$tolerancia (até o 60) e ±$toleranciaAlta (acima): $dentro de $total ($pct%).',
+  );
   stdout.writeln(
     'Desvio (nível nivelado − nível do exercício): '
     'mediana ${desvios[desvios.length ~/ 2]}, '

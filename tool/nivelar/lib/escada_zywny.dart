@@ -36,6 +36,7 @@ Map<String, Object?> construirEscada({
   required String escadaVersao,
   int amostra = kAmostraPadrao,
   int semente = 0,
+  Map<String, Object?>? calibracao,
 }) {
   final recursos = <String, int>{};
   final figuras = <int, int>{};
@@ -68,8 +69,22 @@ Map<String, Object?> construirEscada({
     polifonia.putIfAbsent(step.hand.maxTones, () => lv);
   }
 
-  final carga = _curvaDeCarga(amostra: amostra, semente: semente);
-  final pesos = sightWeights;
+  // Passo 09: sem calibração valem os pesos do zywny, o percentil padrão e os
+  // dois limites da mão ligados.
+  final pesos = <String, double>{
+    ..._pesosDoZywny(),
+    if (calibracao != null)
+      for (final e in (calibracao['pesos'] as Map).entries)
+        e.key as String: (e.value as num).toDouble(),
+  };
+  final percentil =
+      (calibracao?['percentil_carga'] as num?)?.toDouble() ?? kPercentilCarga;
+  final carga = _curvaDeCarga(
+    amostra: amostra,
+    semente: semente,
+    pesos: pesos,
+    percentil: percentil,
+  );
 
   return {
     'versao': {
@@ -77,6 +92,8 @@ Map<String, Object?> construirEscada({
       'regra': kRegraNivel,
       'amostra': amostra,
       'semente': semente,
+      'calibracao': calibracao != null,
+      'percentil_carga': percentil,
     },
     'recursos': recursos,
     'figuras': {for (final e in figuras.entries) '${e.key}': e.value},
@@ -85,19 +102,10 @@ Map<String, Object?> construirEscada({
     'abertura': {for (final e in abertura.entries) '${e.key}': e.value},
     'polifonia': {for (final e in polifonia.entries) '${e.key}': e.value},
     'carga': [for (final c in carga) double.parse(c.toStringAsFixed(3))],
-    'pesos': {
-      'notas_s': pesos.notesPerSecond,
-      'polifonia': pesos.maxPolyphony,
-      'densidade': pesos.density,
-      'abertura': pesos.maxSpan,
-      'salto': pesos.leapRate,
-      'acidentes': pesos.accidentalsPerBar,
-      'armadura': pesos.keyAccidentals,
-      'linhas': pesos.maxLedgerLines,
-      'ritmos': pesos.rhythmKinds,
-      'independencia': pesos.independence,
-      'vozes': pesos.voices,
-      'partes': pesos.parts,
+    'pesos': pesos,
+    'limites': {
+      'abertura': calibracao?['limite_abertura'] ?? true,
+      'polifonia': calibracao?['limite_polifonia'] ?? true,
     },
   };
 }
@@ -105,7 +113,12 @@ Map<String, Object?> construirEscada({
 /// A curva de carga: para cada nível, um percentil da pontuação dos exercícios
 /// gerados (todos os subníveis do nível), em ordem crescente (o máximo até
 /// aqui), para que a inversa seja uma função.
-List<double> _curvaDeCarga({required int amostra, required int semente}) {
+List<double> _curvaDeCarga({
+  required int amostra,
+  required int semente,
+  required Map<String, double> pesos,
+  required double percentil,
+}) {
   final curva = <double>[];
   var acumulado = 0.0;
   for (var lv = 1; lv <= kNivelMaximo; lv++) {
@@ -114,10 +127,15 @@ List<double> _curvaDeCarga({required int amostra, required int semente}) {
       final step = sightStep(lv, sub);
       for (var s = 0; s < amostra; s++) {
         final rng = Random(semente + lv * 1000 + sub * 100 + s);
-        pontos.add(sightDifficulty(generateSight(step, rng)).score);
+        pontos.add(
+          pontosDosComponentes(
+            pecaDeExercicio(generateSight(step, rng)).janelas.single.componentes,
+            pesos,
+          ),
+        );
       }
     }
-    acumulado = max(acumulado, _percentil(pontos, kPercentilCarga));
+    acumulado = max(acumulado, _percentil(pontos, percentil));
     curva.add(acumulado);
   }
   return curva;
@@ -192,4 +210,23 @@ Peca pecaDeExercicio(SightExercise ex) {
       ),
     ],
   );
+}
+
+/// Os pesos do `SightDifficulty.score` do zywny, por componente das medidas.
+Map<String, double> _pesosDoZywny() {
+  final p = sightWeights;
+  return {
+    'notas_s': p.notesPerSecond,
+    'polifonia': p.maxPolyphony,
+    'densidade': p.density,
+    'abertura': p.maxSpan,
+    'salto': p.leapRate,
+    'acidentes': p.accidentalsPerBar,
+    'armadura': p.keyAccidentals,
+    'linhas': p.maxLedgerLines,
+    'ritmos': p.rhythmKinds,
+    'independencia': p.independence,
+    'vozes': p.voices,
+    'partes': p.parts,
+  };
 }
