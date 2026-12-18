@@ -651,4 +651,15 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get sobreSoundFont =>
       'Som: SoundFont TimGM6mb, GPL-2.0 (Tim Brechbill e David Bolton).';
+
+  @override
+  String verPagina(Object atual, Object total) {
+    return 'Página $atual de $total';
+  }
+
+  @override
+  String get verPaginaAnterior => 'Página anterior';
+
+  @override
+  String get verProximaPagina => 'Próxima página';
 }

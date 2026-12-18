@@ -1,5 +1,7 @@
-// Tela "Ver partitura" (passo 16b): a gravura do MXL baixado, com a barra de
-// tocar. A cola está em `VisualizadorCubit`; aqui só a montagem.
+// Tela "Ver partitura" (passo 16b): a gravura do MXL baixado, com as setas de
+// página e a barra de tocar. A cola está em `VisualizadorCubit`; aqui só a
+// montagem. A caixa da partitura é a área da tela, medida no `build` (como no
+// zywny): girar o aparelho regrava a partitura na caixa nova.
 
 import 'package:flutter/material.dart';
 import 'package:score_bridge/score_bridge.dart';
@@ -18,25 +20,10 @@ class TelaPartitura extends StatelessWidget {
   /// Nome que aparece na barra do topo.
   final String titulo;
 
-  /// Altura da barra de tocar, somada à do topo, para estimar a caixa da
-  /// partitura quando a tela abre.
-  static const _alturaBarra = 72.0;
-
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final dpr = media.devicePixelRatio;
-    final altura =
-        media.size.height -
-        kToolbarHeight -
-        _alturaBarra -
-        media.padding.vertical;
     return BlocProvider<VisualizadorCubit>(
-      create: (_) => VisualizadorCubit(
-        caminho: caminho,
-        larguraPagina: (media.size.width * dpr).round(),
-        alturaPagina: (altura * dpr).round(),
-      )..abrir(),
+      create: (_) => VisualizadorCubit(caminho: caminho),
       child: Scaffold(
         appBar: AppBar(title: Text(titulo, overflow: TextOverflow.ellipsis)),
         body: const _Corpo(),
@@ -53,51 +40,137 @@ class _Corpo extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final cubit = context.read<VisualizadorCubit>();
-    return BlocBuilder<VisualizadorCubit, VisualizadorEstado>(
-      buildWhen: (a, b) => a.situacao != b.situacao,
-      builder: (context, estado) => switch (estado.situacao) {
-        SituacaoVisualizador.carregando => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const CircularProgressIndicator(),
-              const SizedBox(height: 16),
-              Text(l.verCarregando),
-            ],
-          ),
-        ),
-        SituacaoVisualizador.erro => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(l.verErro, textAlign: TextAlign.center),
-                const SizedBox(height: 16),
-                FilledButton(onPressed: cubit.abrir, child: Text(l.verTentar)),
-              ],
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // A caixa é a área da partitura, em pixels: é ela que define a página
+        // gravada. O cubit só anota a medida e regrava depois do respiro.
+        cubit.caixa(constraints.biggest * dpr);
+        return BlocBuilder<VisualizadorCubit, VisualizadorEstado>(
+          buildWhen: (a, b) => a.situacao != b.situacao || a.versao != b.versao,
+          builder: (context, estado) => switch (estado.situacao) {
+            SituacaoVisualizador.carregando => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 16),
+                  Text(l.verCarregando),
+                ],
+              ),
             ),
-          ),
-        ),
-        SituacaoVisualizador.pronta => _Partitura(documento: cubit.documento!),
+            SituacaoVisualizador.erro => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(l.verErro, textAlign: TextAlign.center),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: cubit.gravar,
+                      child: Text(l.verTentar),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SituacaoVisualizador.pronta => _Partitura(
+              // Uma gravação nova (outra caixa) refaz a vista na página certa.
+              key: ValueKey(estado.versao),
+              documento: cubit.documento!,
+              paginaInicial: estado.pagina,
+            ),
+          },
+        );
       },
     );
   }
 }
 
 class _Partitura extends StatelessWidget {
-  const _Partitura({required this.documento});
+  const _Partitura({
+    super.key,
+    required this.documento,
+    required this.paginaInicial,
+  });
 
   final VsbDocument documento;
+  final int paginaInicial;
 
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<VisualizadorCubit>();
-    return ScoreView(
-      document: documento,
-      controller: cubit.scoreCubit,
-      viewController: cubit.viewCubit,
-      backgroundColor: Colors.white,
+    return Stack(
+      children: [
+        ScoreView(
+          document: documento,
+          controller: cubit.scoreCubit,
+          viewController: cubit.viewCubit,
+          initialPage: paginaInicial,
+          backgroundColor: Colors.white,
+          onPageChanged: cubit.paginaMudou,
+        ),
+        // As setas de página só aparecem parado e com mais de uma página
+        // (como no zywny): tocando, a própria música vira as páginas.
+        BlocBuilder<VisualizadorCubit, VisualizadorEstado>(
+          buildWhen: (a, b) =>
+              a.pagina != b.pagina ||
+              a.paginas != b.paginas ||
+              a.tocando != b.tocando,
+          builder: (context, estado) {
+            if (estado.tocando || estado.paginas < 2) {
+              return const SizedBox.shrink();
+            }
+            return Stack(
+              children: [
+                Positioned(
+                  left: 0,
+                  bottom: 0,
+                  child: _SetaPagina(
+                    icone: Icons.chevron_left,
+                    dica: AppLocalizations.of(context).verPaginaAnterior,
+                    onPressed: estado.pagina > 0 ? cubit.paginaAnterior : null,
+                  ),
+                ),
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: _SetaPagina(
+                    icone: Icons.chevron_right,
+                    dica: AppLocalizations.of(context).verProximaPagina,
+                    onPressed: estado.pagina < estado.paginas - 1
+                        ? cubit.proximaPagina
+                        : null,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _SetaPagina extends StatelessWidget {
+  const _SetaPagina({
+    required this.icone,
+    required this.dica,
+    required this.onPressed,
+  });
+
+  final IconData icone;
+  final String dica;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.9),
+      shape: const CircleBorder(),
+      elevation: 2,
+      child: IconButton(tooltip: dica, icon: Icon(icone), onPressed: onPressed),
     );
   }
 }
@@ -105,8 +178,8 @@ class _Partitura extends StatelessWidget {
 /// Altura da linha de botões da barra de tocar.
 const _alturaBotoes = 64.0;
 
-/// Tocar, voltar ao início e velocidade. Desligada enquanto a partitura não
-/// está pronta ou quando ela não tem música para tocar.
+/// Tocar, voltar ao início e velocidade, e a página. Desligada enquanto a
+/// partitura não está pronta ou quando ela não tem música para tocar.
 class _BarraTocar extends StatelessWidget {
   const _BarraTocar();
 
@@ -123,6 +196,14 @@ class _BarraTocar extends StatelessWidget {
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (estado.paginas > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    l.verPagina('${estado.pagina + 1}', '${estado.paginas}'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               if (estado.semSom)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),

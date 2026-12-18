@@ -1171,6 +1171,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sound: SoundFont TimGM6mb, GPL-2.0 (Tim Brechbill and David Bolton).'**
   String get sobreSoundFont;
+
+  /// No description provided for @verPagina.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {atual} of {total}'**
+  String verPagina(Object atual, Object total);
+
+  /// No description provided for @verPaginaAnterior.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous page'**
+  String get verPaginaAnterior;
+
+  /// No description provided for @verProximaPagina.
+  ///
+  /// In en, this message translates to:
+  /// **'Next page'**
+  String get verProximaPagina;
 }
 
 class _AppLocalizationsDelegate

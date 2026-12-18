@@ -16,6 +16,9 @@ class VisualizadorEstado extends Equatable {
     this.tocando = false,
     this.velocidade = 1.0,
     this.semSom = false,
+    this.pagina = 0,
+    this.paginas = 0,
+    this.versao = 0,
   });
 
   final SituacaoVisualizador situacao;
@@ -32,20 +35,43 @@ class VisualizadorEstado extends Equatable {
   /// O motor de som não abriu neste aparelho: a partitura anda sem áudio.
   final bool semSom;
 
+  /// Página em que a partitura está (0-based) e quantas ela tem.
+  final int pagina;
+  final int paginas;
+
+  /// Sobe a cada gravação nova (abrir, girar o aparelho). A tela usa para
+  /// refazer a `ScoreView` com a página nova.
+  final int versao;
+
   VisualizadorEstado copyWith({
     SituacaoVisualizador? situacao,
     bool? temMusica,
     bool? tocando,
     double? velocidade,
     bool? semSom,
+    int? pagina,
+    int? paginas,
+    int? versao,
   }) => VisualizadorEstado(
     situacao: situacao ?? this.situacao,
     temMusica: temMusica ?? this.temMusica,
     tocando: tocando ?? this.tocando,
     velocidade: velocidade ?? this.velocidade,
     semSom: semSom ?? this.semSom,
+    pagina: pagina ?? this.pagina,
+    paginas: paginas ?? this.paginas,
+    versao: versao ?? this.versao,
   );
 
   @override
-  List<Object?> get props => [situacao, temMusica, tocando, velocidade, semSom];
+  List<Object?> get props => [
+    situacao,
+    temMusica,
+    tocando,
+    velocidade,
+    semSom,
+    pagina,
+    paginas,
+    versao,
+  ];
 }

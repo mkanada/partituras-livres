@@ -17,17 +17,37 @@ import 'package:zywny_clock/zywny_clock.dart';
 String _fixture(String nome) =>
     p.join(Directory.current.path, 'test', 'fixtures', nome);
 
+/// Caixa de um celular em pé, em pixels.
+const _caixaEmPe = Size(1080, 1920);
+
 VisualizadorCubit _criar(
   String caminho, {
   Future<SoundEngine?> Function()? abrirSom,
   AppClock? relogio,
 }) => VisualizadorCubit(
   caminho: caminho,
-  larguraPagina: 900,
-  alturaPagina: 1600,
   abrirSom: abrirSom,
   relogio: relogio,
+  // Sem respiro nos testes: a gravação sai logo após a caixa.
+  respiro: Duration.zero,
 );
+
+/// Espera o [cond] valer (até 60 s): a gravação roda no isolate do Verovio.
+Future<void> _ate(bool Function() cond) async {
+  final limite = DateTime.now().add(const Duration(seconds: 60));
+  while (!cond()) {
+    if (DateTime.now().isAfter(limite)) {
+      fail('a condição não valeu a tempo');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+}
+
+/// Dá a caixa à tela e espera a gravação ficar pronta (ou falhar).
+Future<void> _abrir(VisualizadorCubit cubit, Size caixa) async {
+  cubit.caixa(caixa);
+  await _ate(() => cubit.state.situacao != SituacaoVisualizador.carregando);
+}
 
 void main() {
   final libVerovio = Platform.environment['VEROVIO_LIBRARY_PATH'];
@@ -53,16 +73,17 @@ void main() {
 
       tearDownAll(() => suporte.deleteSync(recursive: true));
 
-      test('abre um MXL e deixa a partitura pronta, com música', () async {
+      test('com a caixa, grava e fica pronta, com música', () async {
         final cubit = _criar(_fixture('minueto_petzold.mxl'));
         addTearDown(cubit.close);
 
-        await cubit.abrir();
+        await _abrir(cubit, _caixaEmPe);
 
         expect(cubit.state.situacao, SituacaoVisualizador.pronta);
         expect(cubit.state.temMusica, isTrue);
         expect(cubit.documento, isNotNull);
         expect(cubit.documento!.pages, isNotEmpty);
+        expect(cubit.state.versao, 1);
         expect(cubit.state.tocando, isFalse);
       });
 
@@ -70,11 +91,52 @@ void main() {
         final cubit = _criar(_fixture('corrompido.mxl'));
         addTearDown(cubit.close);
 
-        await cubit.abrir();
+        await _abrir(cubit, _caixaEmPe);
 
         expect(cubit.state.situacao, SituacaoVisualizador.erro);
         expect(cubit.documento, isNull);
       });
+
+      test('girar o aparelho regrava a partitura na caixa nova', () async {
+        final cubit = _criar(_fixture('minueto_petzold.mxl'));
+        addTearDown(cubit.close);
+        await _abrir(cubit, _caixaEmPe);
+        final emPe = cubit.documento;
+
+        // Deitado: a caixa muda bem mais que 2%, então regrava.
+        cubit.caixa(_caixaEmPe.flipped);
+        await _ate(() => cubit.state.versao == 2);
+
+        expect(cubit.documento, isNot(same(emPe)));
+        expect(cubit.state.situacao, SituacaoVisualizador.pronta);
+      });
+
+      test('caixa que mudou menos de 2% não regrava', () async {
+        final cubit = _criar(_fixture('minueto_petzold.mxl'));
+        addTearDown(cubit.close);
+        await _abrir(cubit, _caixaEmPe);
+
+        cubit.caixa(const Size(1080, 1921));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+
+        expect(cubit.state.versao, 1);
+      });
+
+      test(
+        'paginação: caixa baixa separa a música em várias páginas',
+        () async {
+          final cubit = _criar(_fixture('minueto_petzold.mxl'));
+          addTearDown(cubit.close);
+          await _abrir(cubit, const Size(600, 380));
+
+          expect(cubit.state.paginas, greaterThan(1));
+          expect(cubit.state.pagina, 0);
+
+          // A ScoreView avisa a página que está na tela.
+          cubit.paginaMudou(1);
+          expect(cubit.state.pagina, 1);
+        },
+      );
 
       test('sem som no aparelho: a partitura toca mudo e pausa', () async {
         final cubit = _criar(
@@ -82,7 +144,7 @@ void main() {
           abrirSom: () async => null,
         );
         addTearDown(cubit.close);
-        await cubit.abrir();
+        await _abrir(cubit, _caixaEmPe);
 
         await cubit.alternarTocar();
         expect(cubit.state.tocando, isTrue);
@@ -100,7 +162,7 @@ void main() {
           relogio: relogio,
         );
         addTearDown(cubit.close);
-        await cubit.abrir();
+        await _abrir(cubit, _caixaEmPe);
 
         await cubit.tocar();
         expect(cubit.state.tocando, isTrue);
@@ -113,7 +175,7 @@ void main() {
       test('velocidade: só os valores da barra', () async {
         final cubit = _criar(_fixture('minueto_petzold.mxl'));
         addTearDown(cubit.close);
-        await cubit.abrir();
+        await _abrir(cubit, _caixaEmPe);
 
         cubit.mudarVelocidade(0.3);
         expect(cubit.state.velocidade, 1.0);

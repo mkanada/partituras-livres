@@ -165,8 +165,12 @@ Ainda não feito (fica para as próximas rodadas ou para o celular):
 - **Medição no aparelho:** atraso entre tocar e ouvir, tempo para abrir uma
   obra típica, memória, e a aparência em tela de 360 dp. Não há celular nesta
   sessão; só o build e os testes no Linux.
-- **Tela, rotação e tamanho:** a página é gravada uma vez, na caixa que existe
-  ao abrir. Girar o aparelho não grava de novo.
+- **Rotação e paginação (feito depois do teste no celular):** a caixa da tela
+  é medida no `build`; girar o aparelho regrava a partitura depois de 400 ms,
+  com a música na mesma posição (como o zywny, mas sem a trava em paisagem). A
+  página vira com setas `‹ ›` nas bordas (parado, com mais de uma página) e a
+  barra mostra "Página x de y". As setas são próprias: o `PagePager` do
+  zywny-comum usa o tema `zt`, que o app não tem.
 - **Ouvir sem abrir a partitura** (botão de tocar na lista e na ficha).
 - **Barra:** sem posição deslizante, metrônomo, loop A–B nem contagem.
 - **Foco de áudio** (ligação telefônica): não é respeitado; a música só pausa ao

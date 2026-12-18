@@ -2,6 +2,9 @@
 // `zywny-comum` (Verovio), monta o player (`ScorePlayer`) e o som
 // (`ScoreAudioScheduler` sobre o `SoundEngine` do app). Nenhum renderizador,
 // painter ou motor de áudio próprio: só a ligação entre essas peças.
+//
+// A gravura segue a caixa da tela (em pixels do aparelho): ao abrir e a cada
+// rotação, a partitura é gravada de novo, depois de um respiro, como no zywny.
 
 import 'dart:async';
 import 'dart:io';
@@ -30,24 +33,21 @@ typedef AbrirSom = Future<SoundEngine?> Function();
 /// sozinho no fim, sem avisar, então é preciso perguntar.
 const _intervaloFim = Duration(milliseconds: 200);
 
+/// O respiro entre a caixa mudar e a partitura ser gravada de novo (o giro do
+/// aparelho passa por caixas intermediárias).
+const kRespiroGravacao = Duration(milliseconds: 400);
+
+/// Mudança mínima da caixa para regravar (como no zywny: 2%).
+const _mudancaMinima = 0.02;
+
 class VisualizadorCubit extends Cubit<VisualizadorEstado> {
-  /// [larguraPagina] e [alturaPagina] estão em pixels do aparelho: o Verovio
-  /// grava a página nessa medida (ver `PageSize`), então a notação ocupa a
-  /// largura da tela.
   VisualizadorCubit({
     required this.caminho,
-    required int larguraPagina,
-    required int alturaPagina,
     ScoreRenderer? renderer,
     AbrirSom? abrirSom,
     AppClock? relogio,
-  }) : larguraPagina = larguraPagina
-           .clamp(kVerovioMinPageWidth, kVerovioMaxPageWidth)
-           .toInt(),
-       alturaPagina = alturaPagina
-           .clamp(kVerovioMinPageHeight, kVerovioMaxPageHeight)
-           .toInt(),
-       _renderer = renderer ?? createScoreRenderer(),
+    this.respiro = kRespiroGravacao,
+  }) : _renderer = renderer ?? createScoreRenderer(),
        _abrirSom = abrirSom ?? openAppSoundEngine,
        _relogio = relogio ?? SystemClock(),
        super(const VisualizadorEstado()) {
@@ -57,8 +57,7 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
 
   /// O MXL baixado (cópia do app, ver a fila de downloads).
   final String caminho;
-  final int larguraPagina;
-  final int alturaPagina;
+  final Duration respiro;
 
   final ScoreRenderer _renderer;
   final AbrirSom _abrirSom;
@@ -68,6 +67,14 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
   /// tela ter o que ligar antes de a gravura chegar.
   final ScoreCubit scoreCubit = ScoreCubit();
   final ScoreViewCubit viewCubit = ScoreViewCubit();
+
+  /// A caixa da partitura, em pixels do aparelho. Fica fora do estado: a tela
+  /// a informa do `build` e não precisa ser avisada.
+  Size? _caixa;
+  Timer? _respiroTimer;
+  bool _gravando = false;
+  bool _gravarDeNovo = false;
+  Uint8List? _bytes;
 
   VsbDocument? _documento;
   PerformanceTrack? _track;
@@ -80,7 +87,7 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
   AppLifecycleListener? _ciclo;
   bool _fechado = false;
 
-  /// A gravura na tela; `null` até [abrir] terminar.
+  /// A gravura na tela; `null` até a primeira gravação terminar.
   VsbDocument? get documento => _documento;
 
   /// Opções do Verovio para o celular: o que difere do padrão do zywny-comum
@@ -88,60 +95,123 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
   Map<String, Object> get _opcoes =>
       layoutOptionsToSend(initialLayoutValues(phone: true));
 
-  /// Grava a partitura e fica pronta para tocar. Pode ser chamado de novo
-  /// depois de um erro.
-  Future<void> abrir() async {
-    _pararVigia();
+  /// A tela informa a caixa (pixels do aparelho) a cada build. Se ela mudou
+  /// mais que [_mudancaMinima], a partitura é gravada de novo depois do
+  /// respiro. Não mexe no estado na hora: pode ser chamado do `build`.
+  void caixa(Size devicePx) {
+    if (_fechado) return;
+    final anterior = _caixa;
+    if (anterior != null && !_mudouMuito(anterior, devicePx)) return;
+    _caixa = devicePx;
+    _respiroTimer?.cancel();
+    _respiroTimer = Timer(respiro, () => unawaited(gravar()));
+  }
+
+  static bool _mudouMuito(Size a, Size b) =>
+      (a.width - b.width).abs() / a.width > _mudancaMinima ||
+      (a.height - b.height).abs() / a.height > _mudancaMinima;
+
+  /// Grava (ou regrava) a partitura na caixa atual. Com uma gravação em
+  /// curso, pede outra logo depois, em vez de rodar duas ao mesmo tempo.
+  Future<void> gravar() async {
+    if (_fechado || _caixa == null) return;
+    if (_gravando) {
+      _gravarDeNovo = true;
+      return;
+    }
+    _gravando = true;
+    final caixa = _caixa!;
+    final primeira = _documento == null;
+    final posicaoMs = (_player?.position.inMicroseconds ?? 0) / 1000;
+    final tocava = state.tocando;
+    _pausar();
+    if (primeira) {
+      emit(state.copyWith(situacao: SituacaoVisualizador.carregando));
+    }
+    try {
+      _bytes ??= Uint8List.fromList(await File(caminho).readAsBytes());
+      final gravada = await _renderer.render(
+        ScoreRenderRequest(
+          source: _bytes!,
+          fileName: p.basename(caminho),
+          // Página do tamanho da caixa: a notação ocupa a largura da tela.
+          pageWidth: caixa.width.round(),
+          pageHeight: caixa.height.round(),
+          options: _opcoes,
+        ),
+      );
+      if (_fechado) return;
+      _instalar(gravada.document, posicaoMs);
+      if (tocava) await tocar();
+    } catch (e, pilha) {
+      DiagLog.erro('ver partitura', e, pilha);
+      // Se já havia uma gravação na tela, ela continua; só uma primeira
+      // gravação que falha vira erro.
+      if (!_fechado && primeira) {
+        emit(state.copyWith(situacao: SituacaoVisualizador.erro));
+      }
+    } finally {
+      _gravando = false;
+      if (_gravarDeNovo && !_fechado) {
+        _gravarDeNovo = false;
+        unawaited(gravar());
+      }
+    }
+  }
+
+  /// Troca a gravação na tela: o player e o agendador da anterior saem, e o
+  /// novo volta à mesma posição da música.
+  void _instalar(VsbDocument doc, double posicaoMs) {
     _player?.close();
     _player = null;
     _scheduler?.close();
     _scheduler = null;
     _track = null;
-    _documento = null;
+    _documento = doc;
+    scoreCubit.clearAll();
+    scoreCubit.attachDocument(doc);
+    final temTimemap = doc.timemap?.isNotEmpty ?? false;
+    if (temTimemap) {
+      _track = PerformanceTrack.fromDocument(doc);
+      final player = ScorePlayer(
+        document: doc,
+        controller: scoreCubit,
+        view: viewCubit,
+        // Ligadura é uma tecla só: a cadeia acende junta.
+        mergeTies: true,
+      );
+      if (posicaoMs > 0) {
+        player.seek(Duration(microseconds: (posicaoMs * 1000).round()));
+      }
+      _player = player;
+    }
+    final paginas = doc.pages.length;
     emit(
       state.copyWith(
-        situacao: SituacaoVisualizador.carregando,
-        tocando: false,
-        temMusica: false,
+        situacao: SituacaoVisualizador.pronta,
+        temMusica: temTimemap,
+        paginas: paginas,
+        // A página não passa do fim da nova gravação.
+        pagina: state.pagina.clamp(0, paginas > 0 ? paginas - 1 : 0),
+        versao: state.versao + 1,
       ),
     );
-    try {
-      final bytes = Uint8List.fromList(await File(caminho).readAsBytes());
-      final gravada = await _renderer.render(
-        ScoreRenderRequest(
-          source: bytes,
-          fileName: p.basename(caminho),
-          pageWidth: larguraPagina,
-          pageHeight: alturaPagina,
-          options: _opcoes,
-        ),
-      );
-      if (_fechado) return;
-      final doc = gravada.document;
-      _documento = doc;
-      scoreCubit.attachDocument(doc);
-      final temTimemap = doc.timemap?.isNotEmpty ?? false;
-      if (temTimemap) {
-        _track = PerformanceTrack.fromDocument(doc);
-        _player = ScorePlayer(
-          document: doc,
-          controller: scoreCubit,
-          view: viewCubit,
-          // Ligadura é uma tecla só: a cadeia acende junta.
-          mergeTies: true,
-        );
-      }
-      emit(
-        state.copyWith(
-          situacao: SituacaoVisualizador.pronta,
-          temMusica: temTimemap,
-        ),
-      );
-    } catch (e, pilha) {
-      DiagLog.erro('ver partitura', e, pilha);
-      if (_fechado) return;
-      emit(state.copyWith(situacao: SituacaoVisualizador.erro));
-    }
+  }
+
+  /// A `ScoreView` avisa a página que está na tela.
+  void paginaMudou(int pagina) {
+    if (pagina == state.pagina || _fechado) return;
+    emit(state.copyWith(pagina: pagina));
+  }
+
+  void paginaAnterior() {
+    if (state.pagina <= 0) return;
+    viewCubit.previousPage();
+  }
+
+  void proximaPagina() {
+    if (state.pagina >= state.paginas - 1) return;
+    viewCubit.nextPage();
   }
 
   /// Play/pausa.
@@ -272,6 +342,7 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
   @override
   Future<void> close() async {
     _fechado = true;
+    _respiroTimer?.cancel();
     _pararVigia();
     _ciclo?.dispose();
     _ciclo = null;
