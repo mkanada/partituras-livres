@@ -25,6 +25,7 @@ class _AbaBuscarState extends State<AbaBuscar> {
       _termo,
       order: f.ordem ?? Ordem.relevancia,
       onlyDedup: f.semDuplicatas,
+      minRating: f.minEstrelas,
       minLevel: f.minNivel,
       maxLevel: f.maxNivel,
       offset: offset,
@@ -36,6 +37,7 @@ class _AbaBuscarState extends State<AbaBuscar> {
     return widget.estado.catalogo!.countSearch(
       _termo,
       onlyDedup: f.semDuplicatas,
+      minRating: f.minEstrelas,
       minLevel: f.minNivel,
       maxLevel: f.maxNivel,
     );

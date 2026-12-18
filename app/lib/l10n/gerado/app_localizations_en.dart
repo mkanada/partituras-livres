@@ -138,6 +138,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filtrosSemDuplicatas => 'Hide duplicates';
 
   @override
+  String get filtrosEstrelas => 'Minimum rating';
+
+  @override
+  String get filtrosEstrelasQualquer => 'Any rating';
+
+  @override
+  String filtrosEstrelasMin(String nota) {
+    return '$nota stars or more';
+  }
+
+  @override
+  String get filtrosEstrelasDica =>
+      'Works without a rating are hidden when there is a minimum';
+
+  @override
   String get filtrosSemDuplicatasDica => 'Shows one copy of each piece';
 
   @override

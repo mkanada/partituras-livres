@@ -20,6 +20,7 @@ class AbaNiveis extends StatefulWidget {
 class _AbaNiveisState extends State<AbaNiveis> {
   List<int> _contagens = const [];
   bool? _dedupCarregado;
+  double? _estrelasCarregadas;
   Catalog? _catalogoCarregado;
 
   @override
@@ -37,6 +38,7 @@ class _AbaNiveisState extends State<AbaNiveis> {
 
   void _aoMudarEstado() {
     if (_dedupCarregado != widget.estado.filtro.semDuplicatas ||
+        _estrelasCarregadas != widget.estado.filtro.minEstrelas ||
         !identical(_catalogoCarregado, widget.estado.catalogo)) {
       _contar();
     }
@@ -46,15 +48,24 @@ class _AbaNiveisState extends State<AbaNiveis> {
     final cat = widget.estado.catalogo;
     if (cat == null) return;
     final dedup = widget.estado.filtro.semDuplicatas;
+    final estrelas = widget.estado.filtro.minEstrelas;
     final lista = <int>[];
     for (var fase = 1; fase <= 5; fase++) {
       final f = faixaDaFase(fase);
-      lista.add(await cat.countByLevel(f.min, f.max, onlyDedup: dedup));
+      lista.add(
+        await cat.countByLevel(
+          f.min,
+          f.max,
+          onlyDedup: dedup,
+          minRating: estrelas,
+        ),
+      );
     }
     if (!mounted) return;
     setState(() {
       _contagens = lista;
       _dedupCarregado = dedup;
+      _estrelasCarregadas = estrelas;
       _catalogoCarregado = cat;
     });
   }

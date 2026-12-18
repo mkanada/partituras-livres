@@ -82,6 +82,17 @@
     }
   },
   "filtrosSemDuplicatas": "Sem duplicatas",
+  "filtrosEstrelas": "Nota mínima",
+  "filtrosEstrelasQualquer": "Qualquer nota",
+  "filtrosEstrelasMin": "{nota} estrelas ou mais",
+  "@filtrosEstrelasMin": {
+    "placeholders": {
+      "nota": {
+        "type": "String"
+      }
+    }
+  },
+  "filtrosEstrelasDica": "Obras sem nota somem quando há um mínimo",
   "filtrosSemDuplicatasDica": "Mostra uma cópia de cada obra",
   "filtrosOrdem": "Ordenar por",
   "ordemPadrao": "Padrão",

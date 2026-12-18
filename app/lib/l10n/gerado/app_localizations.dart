@@ -284,6 +284,30 @@ abstract class AppLocalizations {
   /// **'Hide duplicates'**
   String get filtrosSemDuplicatas;
 
+  /// No description provided for @filtrosEstrelas.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum rating'**
+  String get filtrosEstrelas;
+
+  /// No description provided for @filtrosEstrelasQualquer.
+  ///
+  /// In en, this message translates to:
+  /// **'Any rating'**
+  String get filtrosEstrelasQualquer;
+
+  /// No description provided for @filtrosEstrelasMin.
+  ///
+  /// In en, this message translates to:
+  /// **'{nota} stars or more'**
+  String filtrosEstrelasMin(String nota);
+
+  /// No description provided for @filtrosEstrelasDica.
+  ///
+  /// In en, this message translates to:
+  /// **'Works without a rating are hidden when there is a minimum'**
+  String get filtrosEstrelasDica;
+
   /// No description provided for @filtrosSemDuplicatasDica.
   ///
   /// In en, this message translates to:

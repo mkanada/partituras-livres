@@ -138,6 +138,20 @@ class AppLocalizationsPt extends AppLocalizations {
   String get filtrosSemDuplicatas => 'Sem duplicatas';
 
   @override
+  String get filtrosEstrelas => 'Nota mínima';
+
+  @override
+  String get filtrosEstrelasQualquer => 'Qualquer nota';
+
+  @override
+  String filtrosEstrelasMin(String nota) {
+    return '$nota estrelas ou mais';
+  }
+
+  @override
+  String get filtrosEstrelasDica => 'Obras sem nota somem quando há um mínimo';
+
+  @override
   String get filtrosSemDuplicatasDica => 'Mostra uma cópia de cada obra';
 
   @override

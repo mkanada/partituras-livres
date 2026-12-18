@@ -30,6 +30,17 @@ void main() {
       expect(sem.ativo, isFalse);
     });
 
+    test('nota mínima: 0 é qualquer nota; acima de 0 vira mínimo', () {
+      const f = FiltroObras();
+      expect(f.minEstrelas, isNull);
+      final com = f.copiarCom(estrelasMin: 4.0);
+      expect(com.minEstrelas, 4.0);
+      expect(com.ativo, isTrue);
+      final sem = com.copiarCom(estrelasMin: 0);
+      expect(sem.minEstrelas, isNull);
+      expect(sem.ativo, isFalse);
+    });
+
     test('mostrar duplicatas é um filtro desligado', () {
       final f = const FiltroObras().copiarCom(semDuplicatas: false);
       expect(f.semDuplicatas, isFalse);

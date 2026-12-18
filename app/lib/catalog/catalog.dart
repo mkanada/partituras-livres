@@ -167,15 +167,20 @@ class Catalog {
     bool sortByCount = false,
     int? minLevel,
     int? maxLevel,
+    double? minRating,
     bool onlyDedup = false,
   }) async {
     final List<Composer> base;
-    if (minLevel == null && maxLevel == null && !onlyDedup) {
+    if (minLevel == null &&
+        maxLevel == null &&
+        !onlyDedup &&
+        minRating == null) {
       base = await _compositoresDaTabela();
     } else {
       final contagem = <String, int>{};
       for (final e in await _carregarTodas()) {
         if (!_nivelOk(e.w, minLevel, maxLevel)) continue;
+        if (!_estrelasOk(e.w, minRating)) continue;
         if (onlyDedup && !e.w.isDedup) continue;
         contagem.update(e.w.composer, (n) => n + 1, ifAbsent: () => 1);
       }
@@ -204,6 +209,7 @@ class Catalog {
     Ordem order = Ordem.nome,
     int? minLevel,
     int? maxLevel,
+    double? minRating,
     bool onlyDedup = false,
     int limit = 300,
     int offset = 0,
@@ -212,6 +218,7 @@ class Catalog {
     final achados = (await _doCompositor(composer)).where(
       (e) =>
           _nivelOk(e.w, minLevel, maxLevel) &&
+          _estrelasOk(e.w, minRating) &&
           (!onlyDedup || e.w.isDedup) &&
           (termos.isEmpty || e.casaTitulo(termos)),
     );
@@ -223,6 +230,7 @@ class Catalog {
     String filter = '',
     int? minLevel,
     int? maxLevel,
+    double? minRating,
     bool onlyDedup = false,
   }) async {
     final termos = _termos(filter);
@@ -230,6 +238,7 @@ class Catalog {
         .where(
           (e) =>
               _nivelOk(e.w, minLevel, maxLevel) &&
+              _estrelasOk(e.w, minRating) &&
               (!onlyDedup || e.w.isDedup) &&
               (termos.isEmpty || e.casaTitulo(termos)),
         )
@@ -244,6 +253,7 @@ class Catalog {
     bool onlyDedup = false,
     int? minLevel,
     int? maxLevel,
+    double? minRating,
     int limit = 300,
     int offset = 0,
   }) async {
@@ -257,6 +267,7 @@ class Catalog {
         onlyDedup,
         minLevel,
         maxLevel,
+        minRating,
       );
       return _pagina(achados, order, termos, limit, offset);
     }, resumo: (lista) => '${lista.length} na página');
@@ -267,6 +278,7 @@ class Catalog {
     bool onlyDedup = false,
     int? minLevel,
     int? maxLevel,
+    double? minRating,
   }) async {
     final termos = _termos(query);
     if (termos.isEmpty) return 0;
@@ -276,6 +288,7 @@ class Catalog {
       onlyDedup,
       minLevel,
       maxLevel,
+      minRating,
     ).length;
   }
 
@@ -285,20 +298,33 @@ class Catalog {
     int max, {
     Ordem order = Ordem.nivel,
     bool onlyDedup = false,
+    double? minRating,
     int limit = 300,
     int offset = 0,
   }) async {
     final achados = (await _carregarTodas()).where(
-      (e) => _nivelOk(e.w, min, max) && (!onlyDedup || e.w.isDedup),
+      (e) =>
+          _nivelOk(e.w, min, max) &&
+          (!onlyDedup || e.w.isDedup) &&
+          _estrelasOk(e.w, minRating),
     );
     return _pagina(achados, order, null, limit, offset);
   }
 
   /// Quantas obras têm nível entre [min] e [max] (inclusive).
-  Future<int> countByLevel(int min, int max, {bool onlyDedup = false}) async =>
-      (await _carregarTodas())
-          .where((e) => _nivelOk(e.w, min, max) && (!onlyDedup || e.w.isDedup))
-          .length;
+  Future<int> countByLevel(
+    int min,
+    int max, {
+    bool onlyDedup = false,
+    double? minRating,
+  }) async => (await _carregarTodas())
+      .where(
+        (e) =>
+            _nivelOk(e.w, min, max) &&
+            (!onlyDedup || e.w.isDedup) &&
+            _estrelasOk(e.w, minRating),
+      )
+      .length;
 
   // ------------------------------------------------------------------
   // Internos
@@ -347,11 +373,13 @@ class Catalog {
     bool onlyDedup,
     int? min,
     int? max,
+    double? minRating,
   ) => fonte.where(
     (e) =>
         e.casaTodos(termos) &&
         (!onlyDedup || e.w.isDedup) &&
-        _nivelOk(e.w, min, max),
+        _nivelOk(e.w, min, max) &&
+        _estrelasOk(e.w, minRating),
   );
 
   /// Ordena, pagina e devolve. [termos] só na busca (relevância).
@@ -430,6 +458,10 @@ class Catalog {
     if (n == null) return false;
     return (min == null || n >= min) && (max == null || n <= max);
   }
+
+  /// Nota mínima (estrelas). Sem nota, a obra fica de fora quando há mínimo.
+  static bool _estrelasOk(Work w, double? min) =>
+      min == null || (w.rating != null && w.rating! >= min);
 
   /// Termos normalizados: sem acento, minúsculos, sem pontuação; até 8.
   static List<String> _termos(String texto) =>

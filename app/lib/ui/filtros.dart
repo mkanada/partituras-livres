@@ -73,6 +73,26 @@ class _FolhaFiltrosState extends State<_FolhaFiltros> {
                 }),
               ),
               Text(l.filtrosFaixa(_f.nivelMin, _f.nivelMax)),
+              const SizedBox(height: 16),
+              Text(l.filtrosEstrelas, style: tema.textTheme.labelLarge),
+              Slider(
+                value: _f.estrelasMin,
+                min: 0,
+                max: 5,
+                divisions: 10,
+                label: _f.estrelasMin > 0
+                    ? _f.estrelasMin.toStringAsFixed(1)
+                    : l.filtrosEstrelasQualquer,
+                onChanged: (v) =>
+                    setState(() => _f = _f.copiarCom(estrelasMin: v)),
+              ),
+              Text(
+                _f.estrelasMin > 0
+                    ? l.filtrosEstrelasMin(_f.estrelasMin.toStringAsFixed(1))
+                    : l.filtrosEstrelasQualquer,
+              ),
+              if (_f.estrelasMin > 0)
+                Text(l.filtrosEstrelasDica, style: tema.textTheme.bodySmall),
               const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

@@ -33,18 +33,22 @@ enum FormatoDownload {
   bool get temMid => this != mxl;
 }
 
-/// Filtros das listas (passo 16): faixa de nível, sem duplicatas e ordem.
-/// `ordem == null` usa a ordem padrão de cada lista.
+/// Filtros das listas (passo 16): faixa de nível, nota mínima (estrelas),
+/// sem duplicatas e ordem. `ordem == null` usa a ordem padrão de cada lista.
 class FiltroObras {
   const FiltroObras({
     this.nivelMin = 1,
     this.nivelMax = 100,
+    this.estrelasMin = 0,
     this.semDuplicatas = true,
     this.ordem,
   });
 
   final int nivelMin;
   final int nivelMax;
+
+  /// Nota mínima em estrelas (0 a 5); 0 = qualquer nota.
+  final double estrelasMin;
   final bool semDuplicatas;
   final Ordem? ordem;
 
@@ -54,18 +58,24 @@ class FiltroObras {
   int? get minNivel => faixaCompleta ? null : nivelMin;
   int? get maxNivel => faixaCompleta ? null : nivelMax;
 
+  /// `null` = sem filtro de nota (obras sem nota também aparecem).
+  double? get minEstrelas => estrelasMin > 0 ? estrelasMin : null;
+
   /// Algum filtro diferente do padrão.
-  bool get ativo => !faixaCompleta || !semDuplicatas || ordem != null;
+  bool get ativo =>
+      !faixaCompleta || !semDuplicatas || ordem != null || estrelasMin > 0;
 
   FiltroObras copiarCom({
     int? nivelMin,
     int? nivelMax,
+    double? estrelasMin,
     bool? semDuplicatas,
     Ordem? ordem,
     bool semOrdem = false,
   }) => FiltroObras(
     nivelMin: nivelMin ?? this.nivelMin,
     nivelMax: nivelMax ?? this.nivelMax,
+    estrelasMin: estrelasMin ?? this.estrelasMin,
     semDuplicatas: semDuplicatas ?? this.semDuplicatas,
     ordem: semOrdem ? null : (ordem ?? this.ordem),
   );

@@ -82,6 +82,17 @@
     }
   },
   "filtrosSemDuplicatas": "Hide duplicates",
+  "filtrosEstrelas": "Minimum rating",
+  "filtrosEstrelasQualquer": "Any rating",
+  "filtrosEstrelasMin": "{nota} stars or more",
+  "@filtrosEstrelasMin": {
+    "placeholders": {
+      "nota": {
+        "type": "String"
+      }
+    }
+  },
+  "filtrosEstrelasDica": "Works without a rating are hidden when there is a minimum",
   "filtrosSemDuplicatasDica": "Shows one copy of each piece",
   "filtrosOrdem": "Sort by",
   "ordemPadrao": "Default",
