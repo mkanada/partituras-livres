@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import '../diag/diag_log.dart';
 import '../remote/manifest.dart';
 
 /// Progresso do download: bytes recebidos e total.
@@ -25,7 +26,7 @@ class IndexException implements Exception {
 /// atômico). Se algo falhar, o índice que já estava instalado continua valendo.
 class IndexStore {
   IndexStore({required this.dir, http.Client? client})
-      : _clientePedido = client;
+    : _clientePedido = client;
 
   final String dir;
   final http.Client? _clientePedido;
@@ -56,14 +57,19 @@ class IndexStore {
   /// Baixa, confere e instala o índice do [m]. Lança [IndexException] ou erro de rede.
   Future<void> instalar(Manifest m, {ProgressoIndice? onProgresso}) async {
     await Directory(dir).create(recursive: true);
-    await _baixar(m, onProgresso);
-    await _conferir(m);
-    await _descompactar();
+    await DiagLog.medir(
+      'baixar índice (${m.indexSize} bytes)',
+      () => _baixar(m, onProgresso),
+    );
+    await DiagLog.medir('conferir índice (sha256)', () => _conferir(m));
+    await DiagLog.medir('descompactar índice', _descompactar);
     await _descompactado.rename(caminho);
-    await _estado.writeAsString(jsonEncode({
-      'dataset_version': m.datasetVersion,
-      'sha256': m.indexSha256,
-    }));
+    await _estado.writeAsString(
+      jsonEncode({
+        'dataset_version': m.datasetVersion,
+        'sha256': m.indexSha256,
+      }),
+    );
     await _parcial.delete();
   }
 
@@ -81,6 +87,11 @@ class IndexStore {
     final req = http.Request('GET', m.indexUri);
     if (feitos > 0) req.headers['range'] = 'bytes=$feitos-';
     final resp = await _client.send(req);
+    DiagLog.log(
+      'download',
+      'índice: HTTP ${resp.statusCode}, '
+          '${feitos > 0 ? 'pedido a partir de $feitos' : 'do começo'}',
+    );
 
     // 206: o servidor atendeu o Range, então continua do ponto. 200: mandou tudo
     // de novo (ignorou o Range), então recomeça do zero.
@@ -88,6 +99,9 @@ class IndexStore {
     if (resp.statusCode == 206 && feitos > 0) {
       modo = FileMode.append;
     } else if (resp.statusCode == 200) {
+      if (feitos > 0) {
+        DiagLog.log('download', 'servidor ignorou o Range; recomeçando');
+      }
       feitos = 0;
       modo = FileMode.write;
     } else {
@@ -107,6 +121,10 @@ class IndexStore {
     } finally {
       // Se a conexão cair no meio, o parcial fica e a próxima tentativa retoma.
       await saida.close();
+      DiagLog.log(
+        'download',
+        'índice: parou em $feitos de ${m.indexSize} bytes',
+      );
     }
   }
 
@@ -129,7 +147,8 @@ class IndexStore {
     final raf = await _descompactado.open();
     final cabecalho = await raf.read(16);
     await raf.close();
-    if (ascii.decode(cabecalho, allowInvalid: true) != 'SQLite format 3\u0000') {
+    if (ascii.decode(cabecalho, allowInvalid: true) !=
+        'SQLite format 3\u0000') {
       await _descompactado.delete();
       throw IndexException('O catálogo descompactado não é um banco SQLite.');
     }

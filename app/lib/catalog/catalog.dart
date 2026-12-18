@@ -1,5 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
+import '../diag/diag_log.dart';
+
 /// Ordem da lista de obras.
 enum Ordem {
   /// Nome da música, sem diferença de maiúsculas.
@@ -204,9 +206,11 @@ class Catalog {
     int offset = 0,
   }) async {
     final termos = _termos(filter);
-    final achados = (await _doCompositor(composer)).where((e) =>
-        _nivelOk(e.w, minLevel, maxLevel) &&
-        (termos.isEmpty || e.casaTitulo(termos)));
+    final achados = (await _doCompositor(composer)).where(
+      (e) =>
+          _nivelOk(e.w, minLevel, maxLevel) &&
+          (termos.isEmpty || e.casaTitulo(termos)),
+    );
     return _pagina(achados, order, null, limit, offset);
   }
 
@@ -218,9 +222,11 @@ class Catalog {
   }) async {
     final termos = _termos(filter);
     return (await _doCompositor(composer))
-        .where((e) =>
-            _nivelOk(e.w, minLevel, maxLevel) &&
-            (termos.isEmpty || e.casaTitulo(termos)))
+        .where(
+          (e) =>
+              _nivelOk(e.w, minLevel, maxLevel) &&
+              (termos.isEmpty || e.casaTitulo(termos)),
+        )
         .length;
   }
 
@@ -237,9 +243,17 @@ class Catalog {
   }) async {
     final termos = _termos(query);
     if (termos.isEmpty) return [];
-    final achados =
-        _buscar(await _carregarTodas(), termos, onlyDedup, minLevel, maxLevel);
-    return _pagina(achados, order, termos, limit, offset);
+    // Só o número de termos vai para o log, não o texto digitado.
+    return DiagLog.medir('busca global (${termos.length} termo(s))', () async {
+      final achados = _buscar(
+        await _carregarTodas(),
+        termos,
+        onlyDedup,
+        minLevel,
+        maxLevel,
+      );
+      return _pagina(achados, order, termos, limit, offset);
+    }, resumo: (lista) => '${lista.length} na página');
   }
 
   Future<int> countSearch(
@@ -250,8 +264,13 @@ class Catalog {
   }) async {
     final termos = _termos(query);
     if (termos.isEmpty) return 0;
-    return _buscar(await _carregarTodas(), termos, onlyDedup, minLevel, maxLevel)
-        .length;
+    return _buscar(
+      await _carregarTodas(),
+      termos,
+      onlyDedup,
+      minLevel,
+      maxLevel,
+    ).length;
   }
 
   /// Obras com nível entre [min] e [max] (inclusive).
@@ -262,7 +281,9 @@ class Catalog {
     int limit = 300,
     int offset = 0,
   }) async {
-    final achados = (await _carregarTodas()).where((e) => _nivelOk(e.w, min, max));
+    final achados = (await _carregarTodas()).where(
+      (e) => _nivelOk(e.w, min, max),
+    );
     return _pagina(achados, order, null, limit, offset);
   }
 
@@ -272,33 +293,39 @@ class Catalog {
 
   Future<List<Composer>> _compositoresDaTabela() async {
     if (_compositores != null) return _compositores!;
-    final linhas = await _db.query('composers', orderBy: 'name');
-    final desconhecidas = await _db.rawQuery(
-      "SELECT COUNT(*) AS n FROM works WHERE composer = ''",
-    );
-    final nDesc = desconhecidas.first['n'] as int;
-    return _compositores = [
-      for (final r in linhas) Composer(r['name'] as String, r['n'] as int),
-      if (nDesc > 0) Composer('', nDesc),
-    ];
+    return DiagLog.medir('lista de compositores (tabela)', () async {
+      final linhas = await _db.query('composers', orderBy: 'name');
+      final desconhecidas = await _db.rawQuery(
+        "SELECT COUNT(*) AS n FROM works WHERE composer = ''",
+      );
+      final nDesc = desconhecidas.first['n'] as int;
+      return _compositores = [
+        for (final r in linhas) Composer(r['name'] as String, r['n'] as int),
+        if (nDesc > 0) Composer('', nDesc),
+      ];
+    }, resumo: (lista) => '${lista.length} grupos');
   }
 
   /// Todas as obras, lidas uma vez e guardadas.
   Future<List<_Entrada>> _carregarTodas() async {
     if (_todas != null) return _todas!;
-    final linhas = await _db.query('works', orderBy: 'id');
-    return _todas = [for (final r in linhas) _Entrada(Work.fromRow(r))];
+    return DiagLog.medir('carregar todas as obras (na memória)', () async {
+      final linhas = await _db.query('works', orderBy: 'id');
+      return _todas = [for (final r in linhas) _Entrada(Work.fromRow(r))];
+    }, resumo: (lista) => '${lista.length} obras');
   }
 
   /// Obras de um compositor, pelo índice `composer` (sem ler o resto).
   Future<List<_Entrada>> _doCompositor(String composer) async {
-    final linhas = await _db.query(
-      'works',
-      where: 'composer = ?',
-      whereArgs: [composer],
-      orderBy: 'id',
-    );
-    return [for (final r in linhas) _Entrada(Work.fromRow(r))];
+    return DiagLog.medir('obras de um compositor (consulta)', () async {
+      final linhas = await _db.query(
+        'works',
+        where: 'composer = ?',
+        whereArgs: [composer],
+        orderBy: 'id',
+      );
+      return [for (final r in linhas) _Entrada(Work.fromRow(r))];
+    }, resumo: (lista) => '${lista.length} obras');
   }
 
   static Iterable<_Entrada> _buscar(
@@ -307,11 +334,12 @@ class Catalog {
     bool onlyDedup,
     int? min,
     int? max,
-  ) =>
-      fonte.where((e) =>
-          e.casaTodos(termos) &&
-          (!onlyDedup || e.w.isDedup) &&
-          _nivelOk(e.w, min, max));
+  ) => fonte.where(
+    (e) =>
+        e.casaTodos(termos) &&
+        (!onlyDedup || e.w.isDedup) &&
+        _nivelOk(e.w, min, max),
+  );
 
   /// Ordena, pagina e devolve. [termos] só na busca (relevância).
   static List<Work> _pagina(
@@ -338,20 +366,37 @@ class Catalog {
       case Ordem.nome:
         return porNome();
       case Ordem.nivel:
-        final c = _nulosPorUltimo(a.w.level, b.w.level, (x, y) => x.compareTo(y));
+        final c = _nulosPorUltimo(
+          a.w.level,
+          b.w.level,
+          (x, y) => x.compareTo(y),
+        );
         return c != 0 ? c : porNome();
       case Ordem.popularidade:
-        final c = _nulosPorUltimo(a.w.nViews, b.w.nViews, (x, y) => y.compareTo(x));
+        final c = _nulosPorUltimo(
+          a.w.nViews,
+          b.w.nViews,
+          (x, y) => y.compareTo(x),
+        );
         return c != 0 ? c : porNome();
       case Ordem.nota:
-        final c = _nulosPorUltimo(a.w.rating, b.w.rating, (x, y) => y.compareTo(x));
+        final c = _nulosPorUltimo(
+          a.w.rating,
+          b.w.rating,
+          (x, y) => y.compareTo(x),
+        );
         if (c != 0) return c;
-        final n = _nulosPorUltimo(a.w.nRatings, b.w.nRatings, (x, y) => y.compareTo(x));
+        final n = _nulosPorUltimo(
+          a.w.nRatings,
+          b.w.nRatings,
+          (x, y) => y.compareTo(x),
+        );
         return n != 0 ? n : porNome();
       case Ordem.relevancia:
         if (termos != null) {
           // quem casa no título ou na música vem antes de quem só casa no compositor
-          final c = (a.casaTitulo(termos) ? 0 : 1) - (b.casaTitulo(termos) ? 0 : 1);
+          final c =
+              (a.casaTitulo(termos) ? 0 : 1) - (b.casaTitulo(termos) ? 0 : 1);
           if (c != 0) return c;
         }
         return porNome();
@@ -374,11 +419,12 @@ class Catalog {
   }
 
   /// Termos normalizados: sem acento, minúsculos, sem pontuação; até 8.
-  static List<String> _termos(String texto) => _fold(texto)
-      .split(_naoPalavra)
-      .where((t) => t.isNotEmpty)
-      .take(8)
-      .toList();
+  static List<String> _termos(String texto) =>
+      _fold(texto)
+          .split(_naoPalavra)
+          .where((t) => t.isNotEmpty)
+          .take(8)
+          .toList();
 
   /// Minúsculas e sem acento (inclusive acento decomposto), para comparar nomes.
   static String _fold(String s) {
@@ -394,20 +440,62 @@ class Catalog {
   static final RegExp _marcas = RegExp(r'\p{M}', unicode: true);
 
   static const Map<String, String> _semAcento = {
-    'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a', 'å': 'a', 'ą': 'a',
-    'ç': 'c', 'č': 'c', 'ć': 'c',
-    'ď': 'd', 'ð': 'd',
-    'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', 'ě': 'e', 'ę': 'e',
-    'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i', 'ı': 'i',
-    'ł': 'l', 'ľ': 'l', 'ĺ': 'l',
-    'ñ': 'n', 'ń': 'n', 'ň': 'n',
-    'ó': 'o', 'ò': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o', 'ø': 'o', 'ő': 'o',
-    'ř': 'r', 'ŕ': 'r',
-    'š': 's', 'ś': 's', 'ş': 's', 'ß': 's',
-    'ť': 't', 'ţ': 't', 'þ': 't',
-    'ú': 'u', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ů': 'u', 'ű': 'u',
-    'ý': 'y', 'ÿ': 'y',
-    'ž': 'z', 'ź': 'z', 'ż': 'z',
+    'á': 'a',
+    'à': 'a',
+    'â': 'a',
+    'ã': 'a',
+    'ä': 'a',
+    'å': 'a',
+    'ą': 'a',
+    'ç': 'c',
+    'č': 'c',
+    'ć': 'c',
+    'ď': 'd',
+    'ð': 'd',
+    'é': 'e',
+    'è': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'ě': 'e',
+    'ę': 'e',
+    'í': 'i',
+    'ì': 'i',
+    'î': 'i',
+    'ï': 'i',
+    'ı': 'i',
+    'ł': 'l',
+    'ľ': 'l',
+    'ĺ': 'l',
+    'ñ': 'n',
+    'ń': 'n',
+    'ň': 'n',
+    'ó': 'o',
+    'ò': 'o',
+    'ô': 'o',
+    'õ': 'o',
+    'ö': 'o',
+    'ø': 'o',
+    'ő': 'o',
+    'ř': 'r',
+    'ŕ': 'r',
+    'š': 's',
+    'ś': 's',
+    'ş': 's',
+    'ß': 's',
+    'ť': 't',
+    'ţ': 't',
+    'þ': 't',
+    'ú': 'u',
+    'ù': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ů': 'u',
+    'ű': 'u',
+    'ý': 'y',
+    'ÿ': 'y',
+    'ž': 'z',
+    'ź': 'z',
+    'ż': 'z',
   };
 }
 
@@ -423,19 +511,21 @@ class _Entrada {
 
   String get nomeKey => _nomeKey ??= Catalog._fold(w.song);
 
-  bool casaTodos(List<String> termos) =>
-      _casa(_todas ??= _palavras('${w.song} ${w.title} ${w.composer} ${w.artist}'), termos);
+  bool casaTodos(List<String> termos) => _casa(
+    _todas ??= _palavras('${w.song} ${w.title} ${w.composer} ${w.artist}'),
+    termos,
+  );
 
   bool casaTitulo(List<String> termos) =>
       _casa(_titulo ??= _palavras('${w.song} ${w.title}'), termos);
 
-  static Set<String> _palavras(String texto) => Catalog._fold(texto)
-      .split(Catalog._naoPalavra)
-      .where((p) => p.isNotEmpty)
-      .toSet();
+  static Set<String> _palavras(String texto) =>
+      Catalog._fold(texto)
+          .split(Catalog._naoPalavra)
+          .where((p) => p.isNotEmpty)
+          .toSet();
 
   /// Cada termo começa alguma palavra da obra.
-  static bool _casa(Set<String> palavras, List<String> termos) => termos.every(
-        (t) => palavras.any((p) => p.startsWith(t)),
-      );
+  static bool _casa(Set<String> palavras, List<String> termos) =>
+      termos.every((t) => palavras.any((p) => p.startsWith(t)));
 }

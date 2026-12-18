@@ -1,9 +1,45 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'catalog/abrir_catalogo.dart';
 import 'catalog/catalog.dart';
+import 'diag/diag_entrega.dart';
+import 'diag/diag_log.dart';
+import 'diag/diag_relatorio.dart';
+import 'diag/diag_storage.dart';
 
-void main() => runApp(const ScoreBrowserApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await _iniciarDiagnostico();
+  runApp(const ScoreBrowserApp());
+}
+
+/// Liga o registro antes de tudo, para os tempos da abertura entrarem nele.
+/// Se a pasta não puder ser usada, o registro fica só na memória.
+Future<void> _iniciarDiagnostico() async {
+  DiagStorage armazenamento;
+  try {
+    armazenamento = FileDiagStorage(await pastaDiagnostico());
+  } catch (_) {
+    armazenamento = MemoryDiagStorage();
+  }
+  DiagLog.init(armazenamento: armazenamento);
+
+  String versao = '?';
+  try {
+    final info = await DiagLog.medir(
+      'ler versão do app',
+      PackageInfo.fromPlatform,
+    );
+    versao = '${info.version}+${info.buildNumber}';
+  } catch (_) {
+    // Sem a versão, o relatório sai igual, só sem este dado.
+  }
+  DiagLog.log('app', 'versão $versao; ${Platform.operatingSystem}');
+  DiagLog.retrato('app', () => {'versao': versao});
+}
 
 class ScoreBrowserApp extends StatelessWidget {
   const ScoreBrowserApp({super.key});
@@ -59,17 +95,37 @@ class _BrowserPageState extends State<BrowserPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _iniciar());
+    DiagLog.retrato('catalogo', _estadoParaDiagnostico);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      DiagLog.log('tela', 'primeiro quadro');
+      _iniciar();
+    });
   }
 
   @override
   void dispose() {
+    DiagLog.soltarRetrato('catalogo');
     _composerSearchCtrl.dispose();
     catalog?.close();
     _workSearchCtrl.dispose();
     _globalSearchCtrl.dispose();
     super.dispose();
   }
+
+  /// Estado da tela para o relatório (`estado.json`).
+  Map<String, Object?> _estadoParaDiagnostico() => {
+    'catalogo_pronto': catalog != null,
+    'status': status,
+    'erro': error,
+    'versao_dos_dados': datasetVersion,
+    'obras': workCount,
+    'compositores': composerCount,
+    'compositor_selecionado': selectedComposer,
+    'obras_na_lista': works.length,
+    'obras_total_do_compositor': worksTotal,
+    'busca_global': globalMode,
+    'resultados_globais': globalResults.length,
+  };
 
   Future<void> _iniciar() async {
     setState(() {
@@ -79,19 +135,22 @@ class _BrowserPageState extends State<BrowserPage> {
       status = 'Preparando o catálogo...';
     });
     try {
-      final cat = await abrirCatalogo(
-        onStatus: (s) {
-          if (mounted) setState(() => status = s);
-        },
-        onProgresso: (recebidos, total) {
-          if (mounted) {
-            setState(() {
-              progress = total > 0 ? recebidos / total : null;
-              status =
-                  'Baixando o catálogo: ${_mb(recebidos)} de ${_mb(total)}';
-            });
-          }
-        },
+      final cat = await DiagLog.medir(
+        'abrir catálogo (até a tela ficar pronta)',
+        () => abrirCatalogo(
+          onStatus: (s) {
+            if (mounted) setState(() => status = s);
+          },
+          onProgresso: (recebidos, total) {
+            if (mounted) {
+              setState(() {
+                progress = total > 0 ? recebidos / total : null;
+                status =
+                    'Baixando o catálogo: ${_mb(recebidos)} de ${_mb(total)}';
+              });
+            }
+          },
+        ),
       );
       final meta = await cat.meta();
       final works = int.tryParse(meta['works'] ?? '') ?? 0;
@@ -106,10 +165,79 @@ class _BrowserPageState extends State<BrowserPage> {
       });
       _reloadComposers();
       _atualizarDepois();
-    } catch (e) {
+    } catch (e, pilha) {
+      DiagLog.erro('catálogo', e, pilha);
       if (mounted) setState(() => error = e.toString());
     } finally {
       if (mounted) setState(() => busy = false);
+    }
+  }
+
+  /// Monta e envia o relatório de diagnóstico pela folha de compartilhar. Fica
+  /// disponível mesmo com o catálogo ainda carregando (é nessa hora que ele
+  /// costuma ser útil).
+  Future<void> _enviarRelatorio() async {
+    final ctrl = TextEditingController();
+    final enviar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Enviar relatório'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'O relatório traz os tempos de abertura, erros recentes e o '
+              'estado da tela. Você escolhe para quem enviar.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                labelText: 'O que você estava fazendo? (opcional)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Enviar'),
+          ),
+        ],
+      ),
+    );
+    // Sem dispose(): o diálogo ainda anima a saída e usa o controlador.
+    final texto = ctrl.text;
+    if (enviar != true) return;
+
+    try {
+      final storage = DiagLog.armazenamento;
+      if (storage == null) {
+        throw StateError('o registro de diagnóstico não está ligado');
+      }
+      final agora = DateTime.now();
+      final zip = montarRelatorioZip(
+        em: agora,
+        oQueAconteceu: texto,
+        storage: storage,
+        estado: DiagLog.snapshot(),
+      );
+      DiagLog.log('relatorio', 'montado: ${zip.length} bytes; enviando');
+      await enviarRelatorio(zip, nomeRelatorio(agora));
+    } catch (e, pilha) {
+      DiagLog.erro('relatório', e, pilha);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Não foi possível montar o relatório: $e')),
+        );
+      }
     }
   }
 
@@ -119,8 +247,10 @@ class _BrowserPageState extends State<BrowserPage> {
     final nova = await atualizarEmSegundoPlano(
       onProgresso: (recebidos, total) {
         if (mounted) {
-          setState(() => status =
-              'Atualizando o catálogo: ${_mb(recebidos)} de ${_mb(total)}');
+          setState(
+            () => status =
+                'Atualizando o catálogo: ${_mb(recebidos)} de ${_mb(total)}',
+          );
         }
       },
     );
@@ -216,12 +346,18 @@ class _BrowserPageState extends State<BrowserPage> {
               _kv('Gênero', w.genres.isEmpty ? '—' : w.genres),
               _kv('Nível', w.level == null ? 'sem nível' : '${w.level} de 100'),
               _kv('Visualizações', '${w.nViews ?? '—'}'),
-              _kv('Nota', w.rating == null ? '—' : w.rating!.toStringAsFixed(1)),
+              _kv(
+                'Nota',
+                w.rating == null ? '—' : w.rating!.toStringAsFixed(1),
+              ),
               _kv('Licença', w.license.isEmpty ? '—' : w.license),
-              _kv('Formatos', [
-                if (w.mxl != null) 'MXL',
-                if (w.mid != null) 'MIDI',
-              ].join(', ')),
+              _kv(
+                'Formatos',
+                [
+                  if (w.mxl != null) 'MXL',
+                  if (w.mid != null) 'MIDI',
+                ].join(', '),
+              ),
               _kv('Hash', w.hash),
             ],
           ),
@@ -237,25 +373,34 @@ class _BrowserPageState extends State<BrowserPage> {
   }
 
   Widget _kv(String k, String v) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: RichText(
-          text: TextSpan(
-            style: DefaultTextStyle.of(context).style,
-            children: [
-              TextSpan(
-                text: '$k: ',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              TextSpan(text: v),
-            ],
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: RichText(
+      text: TextSpan(
+        style: DefaultTextStyle.of(context).style,
+        children: [
+          TextSpan(
+            text: '$k: ',
+            style: const TextStyle(fontWeight: FontWeight.bold),
           ),
-        ),
-      );
+          TextSpan(text: v),
+        ],
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Partituras Livres')),
+      appBar: AppBar(
+        title: const Text('Partituras Livres'),
+        actions: [
+          IconButton(
+            tooltip: 'Enviar relatório de diagnóstico',
+            icon: const Icon(Icons.bug_report_outlined),
+            onPressed: _enviarRelatorio,
+          ),
+        ],
+      ),
       body: catalog == null ? _loadingOrError() : _catalogBody(),
     );
   }
@@ -268,8 +413,11 @@ class _BrowserPageState extends State<BrowserPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.cloud_off,
-                  size: 48, color: Theme.of(context).colorScheme.error),
+              Icon(
+                Icons.cloud_off,
+                size: 48,
+                color: Theme.of(context).colorScheme.error,
+              ),
               const SizedBox(height: 12),
               Text(error!, textAlign: TextAlign.center),
               const SizedBox(height: 16),
@@ -335,8 +483,8 @@ class _BrowserPageState extends State<BrowserPage> {
                   ],
                 )
               : (globalMode || selectedComposer != null
-                  ? _worksPanel()
-                  : _composerPanel()),
+                    ? _worksPanel()
+                    : _composerPanel()),
         ),
         _statusBar(),
       ],
@@ -344,105 +492,110 @@ class _BrowserPageState extends State<BrowserPage> {
   }
 
   Widget _searchModeBar() => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Row(
-          children: [
-            ChoiceChip(
-              label: const Text('Por compositor'),
-              selected: !globalMode,
-              onSelected: (_) => setState(() => globalMode = false),
-            ),
-            const SizedBox(width: 8),
-            ChoiceChip(
-              label: const Text('Busca global'),
-              selected: globalMode,
-              onSelected: (_) => setState(() => globalMode = true),
-            ),
-            const SizedBox(width: 8),
-            if (globalMode)
-              Expanded(
-                child: TextField(
-                  controller: _globalSearchCtrl,
-                  decoration: const InputDecoration(
-                    hintText: 'Buscar em título, música, compositor...',
-                    isDense: true,
-                    border: OutlineInputBorder(),
-                  ),
-                  onChanged: (v) => globalQuery = v,
-                  onSubmitted: (_) => _runGlobalSearch(),
-                ),
-              ),
-            if (globalMode)
-              IconButton(
-                tooltip: 'Buscar',
-                icon: const Icon(Icons.search),
-                onPressed: busy ? null : _runGlobalSearch,
-              ),
-          ],
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    child: Row(
+      children: [
+        ChoiceChip(
+          label: const Text('Por compositor'),
+          selected: !globalMode,
+          onSelected: (_) => setState(() => globalMode = false),
         ),
-      );
+        const SizedBox(width: 8),
+        ChoiceChip(
+          label: const Text('Busca global'),
+          selected: globalMode,
+          onSelected: (_) => setState(() => globalMode = true),
+        ),
+        const SizedBox(width: 8),
+        if (globalMode)
+          Expanded(
+            child: TextField(
+              controller: _globalSearchCtrl,
+              decoration: const InputDecoration(
+                hintText: 'Buscar em título, música, compositor...',
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (v) => globalQuery = v,
+              onSubmitted: (_) => _runGlobalSearch(),
+            ),
+          ),
+        if (globalMode)
+          IconButton(
+            tooltip: 'Buscar',
+            icon: const Icon(Icons.search),
+            onPressed: busy ? null : _runGlobalSearch,
+          ),
+      ],
+    ),
+  );
 
   Widget _composerPanel() => Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _composerSearchCtrl,
-                    decoration: const InputDecoration(
-                      hintText: 'Filtrar compositor...',
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.search),
-                    ),
-                    onChanged: (v) {
-                      composerFilter = v;
-                      _reloadComposers();
-                    },
-                  ),
+    children: [
+      Padding(
+        padding: const EdgeInsets.all(8),
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _composerSearchCtrl,
+                decoration: const InputDecoration(
+                  hintText: 'Filtrar compositor...',
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.search),
                 ),
-                IconButton(
-                  tooltip: sortComposersByCount
-                      ? 'Ordenar A–Z'
-                      : 'Ordenar por nº de obras',
-                  icon: Icon(sortComposersByCount
-                      ? Icons.sort_by_alpha
-                      : Icons.format_list_numbered),
-                  onPressed: () {
-                    setState(
-                        () => sortComposersByCount = !sortComposersByCount);
-                    _reloadComposers();
-                  },
-                ),
-              ],
+                onChanged: (v) {
+                  composerFilter = v;
+                  _reloadComposers();
+                },
+              ),
             ),
-          ),
-          Expanded(
-            child: ListView.builder(
-              itemCount: composers.length,
-              itemBuilder: (_, i) {
-                final c = composers[i];
-                final sel = c.name == selectedComposer;
-                return ListTile(
-                  dense: true,
-                  selected: sel,
-                  selectedTileColor: Colors.indigo.shade50,
-                  title: Text(c.displayName,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontWeight:
-                              sel ? FontWeight.bold : FontWeight.normal)),
-                  trailing: Text('${c.count}',
-                      style: const TextStyle(fontSize: 12)),
-                  onTap: () => _selectComposer(c.name),
-                );
+            IconButton(
+              tooltip: sortComposersByCount
+                  ? 'Ordenar A–Z'
+                  : 'Ordenar por nº de obras',
+              icon: Icon(
+                sortComposersByCount
+                    ? Icons.sort_by_alpha
+                    : Icons.format_list_numbered,
+              ),
+              onPressed: () {
+                setState(() => sortComposersByCount = !sortComposersByCount);
+                _reloadComposers();
               },
             ),
-          ),
-        ],
-      );
+          ],
+        ),
+      ),
+      Expanded(
+        child: ListView.builder(
+          itemCount: composers.length,
+          itemBuilder: (_, i) {
+            final c = composers[i];
+            final sel = c.name == selectedComposer;
+            return ListTile(
+              dense: true,
+              selected: sel,
+              selectedTileColor: Colors.indigo.shade50,
+              title: Text(
+                c.displayName,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: sel ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+              trailing: Text(
+                '${c.count}',
+                style: const TextStyle(fontSize: 12),
+              ),
+              onTap: () => _selectComposer(c.name),
+            );
+          },
+        ),
+      ),
+    ],
+  );
 
   Widget _worksPanel() {
     final wide = MediaQuery.of(context).size.width > 750;
@@ -450,16 +603,18 @@ class _BrowserPageState extends State<BrowserPage> {
     final title = globalMode
         ? 'Resultados (${list.length})'
         : (selectedComposer == null
-            ? 'Selecione um compositor'
-            : '${selectedComposer!.isEmpty ? 'Desconhecido' : selectedComposer} — $worksTotal obra(s)');
+              ? 'Selecione um compositor'
+              : '${selectedComposer!.isEmpty ? 'Desconhecido' : selectedComposer} — $worksTotal obra(s)');
     final showMore = worksHasMore && !globalMode;
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.all(8),
-          child: Text(title,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.bold)),
+          child: Text(
+            title,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
         ),
         if (!globalMode && selectedComposer != null)
           Padding(
@@ -501,9 +656,11 @@ class _BrowserPageState extends State<BrowserPage> {
               final w = list[i];
               return ListTile(
                 dense: true,
-                title: Text(w.song,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14)),
+                title: Text(
+                  w.song,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14),
+                ),
                 subtitle: Text(
                   [
                     if (globalMode) w.composerDisplay,
@@ -528,13 +685,13 @@ class _BrowserPageState extends State<BrowserPage> {
   }
 
   Widget _statusBar() => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        color: Colors.grey.shade100,
-        child: Text(
-          status,
-          style: const TextStyle(fontSize: 12),
-          overflow: TextOverflow.ellipsis,
-        ),
-      );
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    color: Colors.grey.shade100,
+    child: Text(
+      status,
+      style: const TextStyle(fontSize: 12),
+      overflow: TextOverflow.ellipsis,
+    ),
+  );
 }
