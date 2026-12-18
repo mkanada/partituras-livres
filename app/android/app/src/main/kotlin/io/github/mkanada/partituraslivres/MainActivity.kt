@@ -1,4 +1,4 @@
-package com.example.musescore_browser
+package io.github.mkanada.partituraslivres
 
 import io.flutter.embedding.android.FlutterActivity
 

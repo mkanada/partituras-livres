@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:musescore_browser/catalog.dart';
-import 'package:musescore_browser/extractor.dart';
+import 'package:partituras_livres/catalog.dart';
+import 'package:partituras_livres/extractor.dart';
 
 Work _w({
   int id = 0,

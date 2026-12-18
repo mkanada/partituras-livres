@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,7 +14,7 @@ class ScoreBrowserApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Navegador de Partituras',
+      title: 'Partituras Livres',
       theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
       home: const BrowserPage(),
     );
@@ -204,27 +203,14 @@ class _BrowserPageState extends State<BrowserPage> {
     }
   }
 
+  // Passo 12: sem file_picker (D10, sem modo offline). A escolha de pasta
+  // some aqui e é substituída pelo catálogo do app (passos 13 a 15).
   Future<void> _pickLibDir() async {
-    final dir = await FilePicker.platform.getDirectoryPath(
-      dialogTitle: 'Pasta da biblioteca (PDMX.csv, mxl.tar.gz, pdf.tar.gz)',
-      initialDirectory: libDir.isEmpty ? null : libDir,
-    );
-    if (dir == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('libDir', dir);
-    setState(() => libDir = dir);
-    await _openCatalog();
+    _snack('Esta versão do app não usa pasta local. O catálogo chega no passo 13.');
   }
 
   Future<void> _pickOutDir() async {
-    final dir = await FilePicker.platform.getDirectoryPath(
-      dialogTitle: 'Pasta de destino das partituras extraidas',
-      initialDirectory: outDir.isEmpty ? null : outDir,
-    );
-    if (dir == null) return;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('outDir', dir);
-    setState(() => outDir = dir);
+    _snack('Esta versão do app não usa pasta local. O salvamento chega no passo 15.');
   }
 
   Future<void> _extractWorks(List<Work> list) async {
@@ -385,7 +371,7 @@ class _BrowserPageState extends State<BrowserPage> {
     final wide = MediaQuery.of(context).size.width > 750;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Navegador de Partituras'),
+        title: const Text('Partituras Livres'),
         actions: [
           IconButton(
             tooltip: 'Abrir pasta de destino',

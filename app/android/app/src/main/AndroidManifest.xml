@@ -1,6 +1,20 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Baixar os arquivos do GitHub Releases (passos 13 e 14). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Só Android 9 e anteriores: salvar em Downloads sem MediaStore (passo 15). -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28"/>
+    <!-- O open_filex (abrir arquivos) traz permissões de leitura de mídia que
+         o app não usa. Tiradas aqui, porque a Play exige justificar cada uma. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove"/>
+
     <application
-        android:label="musescore_browser"
+        android:label="Partituras Livres"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
