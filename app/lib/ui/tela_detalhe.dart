@@ -28,8 +28,15 @@ class TelaDetalhe extends StatelessWidget {
           final motivos = obra.level == null
               ? const <String>[]
               : motivoDoNivel(l, obra.levelWhy);
+          // Embaixo, a folga da barra de navegação do Android (o corpo passa
+          // por trás dela); sem isso, o último botão fica coberto.
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + MediaQuery.viewPaddingOf(context).bottom,
+            ),
             children: [
               _blocoNivel(l, tema, motivos),
               const SizedBox(height: 16),

@@ -133,6 +133,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('ficha da obra: o último botão fica acima da barra do sistema', (
+    tester,
+  ) async {
+    final w = await obra(tester, 7);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    await _pumpEm(tester, TelaDetalhe(estado: EstadoApp(), obra: w));
+    // Rola até o fim da lista.
+    await tester.drag(find.byType(ListView), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    final botao = find.ancestor(
+      of: find.text('Baixar MIDI'),
+      matching: find.byType(OutlinedButton),
+    );
+    expect(botao, findsOneWidget);
+    final limite = _tela.height - 48;
+    expect(tester.getRect(botao).bottom, lessThanOrEqualTo(limite));
+  });
+
   testWidgets('tela inicial com erro longo cabe em 360 dp', (tester) async {
     final estado = EstadoApp();
     await _pumpEm(tester, TelaInicial(estado: estado));
