@@ -78,9 +78,10 @@ gerar o `.vsb`. No mesmo MXL de teste: 446 KB, 171 ms. A rota SVG do
   (assets) como ele faz. Conferir que `flutter analyze` e os testes atuais
   seguem passando e que os conflitos de versão (ex.: `sqflite`, `archive`)
   foram resolvidos.
-- [ ] Teste de viabilidade (descartável): MXL do PDMX → `ScoreRenderer` →
+- [x] Teste de viabilidade (descartável): MXL do PDMX → `ScoreRenderer` →
   `ScoreView` no emulador **e** num celular real. Medir tempo, memória e
-  aparência em tela de 360 dp.
+  aparência em tela de 360 dp. (Feito num celular real em 2026-12-18, pelo
+  Maurício: funcionou. Os números de tempo e memória não foram registrados.)
 - [x] `lib/viewer/` só com a cola: pegar o MXL (cópia privada do passo 15, ou
   baixar só ele pelo passo 14 para ver sem salvar), montar o
   `ScoreRenderRequest` com as opções de celular do `LayoutOptions`/`PageSize`
