@@ -40,8 +40,9 @@ Barra inferior com 4 abas:
 
 ## Pronto quando
 
-- [ ] Fluxo completo no celular: abrir → buscar "Chopin nocturne" → selecionar
-  3 → baixar MXL+MIDI → abrir um no MuseScore. *Pendente: só testado no
-  emulador/teste de widget, não no celular real nem com o catálogo de 5.623 obras.*
+- [x] Fluxo completo no celular: abrir → buscar → selecionar → baixar MXL+MIDI →
+  ver e ouvir a partitura no app. Feito pelo Maurício no celular real (2026-12-18),
+  com várias partituras baixadas, vistas e ouvidas. ~~Abrir um no MuseScore~~ não
+  se aplica (decisão do Maurício, 2026-12-18).
 - [x] Sem overflow de layout em tela de 360 dp de largura (testes de widget em
   `app/test/interface_360_test.dart`: linha, ficha, casca com abas e busca).

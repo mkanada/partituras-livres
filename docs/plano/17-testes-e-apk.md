@@ -6,8 +6,11 @@
 
 ## Tarefas
 
-- [ ] `flutter analyze` sem avisos; `flutter test` passando
-  (atualizar/remover `test/widget_test.dart` antigo).
+- [x] `flutter analyze` sem avisos; `flutter test` passando
+  (2026-12-18: analyze "No issues found"; test "All tests passed", 119 com 9
+  pulados, os do Verovio em `test/viewer/visualizador_cubit_test.dart`, que
+  precisam da variável com a `libverovio.so`; o `test/widget_test.dart` antigo
+  já não existe).
 - [ ] Teste manual em pelo menos 2 aparelhos/emuladores (Android antigo e recente):
   - primeira abertura sem internet → mensagem clara;
   - internet caindo no meio do download do índice e de um lote;

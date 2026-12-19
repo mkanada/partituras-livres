@@ -17,12 +17,15 @@ com suporte a `Range`, e um cliente que baixa amostras como o app fará.
   - conferir tamanho e CRC32;
   - conferir conteúdo: MXL começa com `PK\x03\x04` e contém
     `META-INF/container.xml`; MIDI começa com `MThd`.
-- [ ] Abrir 3 MXL baixados no MuseScore (desktop) para checagem visual.
+- [ ] ~~Abrir 3 MXL baixados no MuseScore (desktop) para checagem visual.~~
+  **Não se aplica (decisão do Maurício, 2026-12-18):** a checagem visual foi
+  feita de outro jeito, pelo próprio app (ver e ouvir as partituras baixadas).
 
 ## Pronto quando
 
 - [x] 200/200 amostras com CRC correto.
-- [ ] MXL abre no MuseScore e MIDI toca (pendente: checagem visual manual).
+- [x] MIDI toca. ~~MXL abre no MuseScore~~ (não se aplica, ver acima; o MXL
+  foi visto e ouvido no app, passo 16b).
 
 ## Resultado (2026-12-16)
 
