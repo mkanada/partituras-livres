@@ -12,7 +12,12 @@ import 'visualizador_cubit.dart';
 import 'visualizador_estado.dart';
 
 class TelaPartitura extends StatelessWidget {
-  const TelaPartitura({super.key, required this.caminho, required this.titulo});
+  const TelaPartitura({
+    super.key,
+    required this.caminho,
+    required this.titulo,
+    this.tocarAoAbrir = false,
+  });
 
   /// O MXL baixado (cópia do app).
   final String caminho;
@@ -20,10 +25,14 @@ class TelaPartitura extends StatelessWidget {
   /// Nome que aparece na barra do topo.
   final String titulo;
 
+  /// Começa a tocar ao abrir (ver `VisualizadorCubit.tocarAoAbrir`).
+  final bool tocarAoAbrir;
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider<VisualizadorCubit>(
-      create: (_) => VisualizadorCubit(caminho: caminho),
+      create: (_) =>
+          VisualizadorCubit(caminho: caminho, tocarAoAbrir: tocarAoAbrir),
       child: Scaffold(
         appBar: AppBar(title: Text(titulo, overflow: TextOverflow.ellipsis)),
         body: const _Corpo(),

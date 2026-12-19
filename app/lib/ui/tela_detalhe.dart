@@ -64,6 +64,14 @@ class TelaDetalhe extends StatelessWidget {
                     : () => _verPartitura(context),
               ),
               const SizedBox(height: 8),
+              FilledButton.tonalIcon(
+                icon: const Icon(Icons.play_arrow),
+                label: Text(l.verPlay),
+                onPressed: obra.mxl == null
+                    ? null
+                    : () => _verPartitura(context, tocar: true),
+              ),
+              const SizedBox(height: 8),
               FilledButton.icon(
                 icon: const Icon(Icons.description_outlined),
                 label: Text(l.detBaixarMxl),
@@ -148,8 +156,9 @@ class TelaDetalhe extends StatelessWidget {
   static String _licenca(AppLocalizations l, String codigo) =>
       codigo == 'publicdomain' ? l.licPublicDomain : codigo;
 
-  /// Abre a partitura do MXL que já está salvo no app. Sem ele, avisa.
-  Future<void> _verPartitura(BuildContext context) async {
+  /// Abre a partitura do MXL que já está salvo no app. Sem ele, avisa. Com
+  /// [tocar], a partitura já começa a tocar.
+  Future<void> _verPartitura(BuildContext context, {bool tocar = false}) async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
@@ -164,8 +173,11 @@ class TelaDetalhe extends StatelessWidget {
     }
     navigator.push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            TelaPartitura(caminho: mxl.first.caminho, titulo: obra.song),
+        builder: (_) => TelaPartitura(
+          caminho: mxl.first.caminho,
+          titulo: obra.song,
+          tocarAoAbrir: tocar,
+        ),
       ),
     );
   }

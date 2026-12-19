@@ -82,12 +82,13 @@ class _TelaBaixadosState extends State<TelaBaixados> {
     if (msg != null) _avisar(msg);
   }
 
-  void _verPartitura(ItemDownload item) {
+  void _verPartitura(ItemDownload item, {bool tocar = false}) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => TelaPartitura(
           caminho: item.caminho,
           titulo: p.basenameWithoutExtension(item.caminho),
+          tocarAoAbrir: tocar,
         ),
       ),
     );
@@ -263,26 +264,43 @@ class _TelaBaixadosState extends State<TelaBaixados> {
       ),
       onTap: salvo ? () => _alternar(item) : null,
       trailing: salvo
-          ? PopupMenuButton<String>(
-              tooltip: l.baixadosAcoes,
-              onSelected: (acao) => switch (acao) {
-                'abrir' => _abrirCom(item),
-                'ver' => Future<void>(() => _verPartitura(item)),
-                'compartilhar' => _compartilhar([item]),
-                _ => _apagar(item),
-              },
-              itemBuilder: (_) => [
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 if (item.tipo == 'mxl')
-                  PopupMenuItem(
-                    value: 'ver',
-                    child: Text(l.baixadosVerPartitura),
+                  IconButton(
+                    tooltip: l.verPlay,
+                    icon: const Icon(Icons.play_arrow),
+                    onPressed: () => _verPartitura(item, tocar: true),
                   ),
-                PopupMenuItem(value: 'abrir', child: Text(l.baixadosAbrirCom)),
-                PopupMenuItem(
-                  value: 'compartilhar',
-                  child: Text(l.baixadosCompartilhar),
+                PopupMenuButton<String>(
+                  tooltip: l.baixadosAcoes,
+                  onSelected: (acao) => switch (acao) {
+                    'abrir' => _abrirCom(item),
+                    'ver' => Future<void>(() => _verPartitura(item)),
+                    'compartilhar' => _compartilhar([item]),
+                    _ => _apagar(item),
+                  },
+                  itemBuilder: (_) => [
+                    if (item.tipo == 'mxl')
+                      PopupMenuItem(
+                        value: 'ver',
+                        child: Text(l.baixadosVerPartitura),
+                      ),
+                    PopupMenuItem(
+                      value: 'abrir',
+                      child: Text(l.baixadosAbrirCom),
+                    ),
+                    PopupMenuItem(
+                      value: 'compartilhar',
+                      child: Text(l.baixadosCompartilhar),
+                    ),
+                    PopupMenuItem(
+                      value: 'apagar',
+                      child: Text(l.baixadosApagar),
+                    ),
+                  ],
                 ),
-                PopupMenuItem(value: 'apagar', child: Text(l.baixadosApagar)),
               ],
             )
           : null,

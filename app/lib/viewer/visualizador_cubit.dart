@@ -47,6 +47,7 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
     AbrirSom? abrirSom,
     AppClock? relogio,
     this.respiro = kRespiroGravacao,
+    this.tocarAoAbrir = false,
   }) : _renderer = renderer ?? createScoreRenderer(),
        _abrirSom = abrirSom ?? openAppSoundEngine,
        _relogio = relogio ?? SystemClock(),
@@ -58,6 +59,10 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
   /// O MXL baixado (cópia do app, ver a fila de downloads).
   final String caminho;
   final Duration respiro;
+
+  /// Começa a tocar assim que a primeira gravação fica pronta (botão de tocar
+  /// na lista de Baixados e na ficha da obra).
+  final bool tocarAoAbrir;
 
   final ScoreRenderer _renderer;
   final AbrirSom _abrirSom;
@@ -142,7 +147,7 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
       );
       if (_fechado) return;
       _instalar(gravada.document, posicaoMs);
-      if (tocava) await tocar();
+      if (tocava || (primeira && tocarAoAbrir)) await tocar();
     } catch (e, pilha) {
       DiagLog.erro('ver partitura', e, pilha);
       // Se já havia uma gravação na tela, ela continua; só uma primeira

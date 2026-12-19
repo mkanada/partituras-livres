@@ -103,9 +103,8 @@ gerar o `.vsb`. No mesmo MXL de teste: 446 KB, 171 ms. A rota SVG do
   assets. Tratar o ciclo de vida: pausar ao ir para segundo plano, liberar o
   motor ao sair da tela, respeitar o foco de áudio do sistema (ligação
   telefônica).
-- [ ] Ouvir também **sem abrir a partitura**: botão de tocar na lista
-  "Baixados" e na tela de detalhe (pode abrir a tela do visualizador já
-  tocando).
+- [x] Ouvir também **sem abrir a partitura**: botão de tocar na lista
+  "Baixados" e na tela de detalhe (abre a tela do visualizador já tocando).
 - [x] Créditos do Verovio e do `zywny-comum` na tela Sobre (passo 16).
 - [x] Testes: o que for novo (a cola e o Cubit) com `blocTest`; MXL corrompido
   não trava a tela.

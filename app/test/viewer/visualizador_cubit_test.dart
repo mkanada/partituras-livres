@@ -24,10 +24,12 @@ VisualizadorCubit _criar(
   String caminho, {
   Future<SoundEngine?> Function()? abrirSom,
   AppClock? relogio,
+  bool tocarAoAbrir = false,
 }) => VisualizadorCubit(
   caminho: caminho,
   abrirSom: abrirSom,
   relogio: relogio,
+  tocarAoAbrir: tocarAoAbrir,
   // Sem respiro nos testes: a gravação sai logo após a caixa.
   respiro: Duration.zero,
 );
@@ -86,6 +88,24 @@ void main() {
         expect(cubit.state.versao, 1);
         expect(cubit.state.tocando, isFalse);
       });
+
+      test(
+        'tocarAoAbrir: começa a tocar quando a primeira gravação fica pronta',
+        () async {
+          final cubit = _criar(
+            _fixture('minueto_petzold.mxl'),
+            abrirSom: () async => null,
+            tocarAoAbrir: true,
+          );
+          addTearDown(cubit.close);
+
+          cubit.caixa(_caixaEmPe);
+          await _ate(() => cubit.state.tocando);
+
+          expect(cubit.state.situacao, SituacaoVisualizador.pronta);
+          expect(cubit.state.tocando, isTrue);
+        },
+      );
 
       test('MXL corrompido vira erro, sem travar', () async {
         final cubit = _criar(_fixture('corrompido.mxl'));
