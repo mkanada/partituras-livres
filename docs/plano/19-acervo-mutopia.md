@@ -195,9 +195,17 @@ com pouca coisa hoje: Burgmüller (19 lá, 5 aqui), Dussek (6 e 1), Kuhlau (3 e 
   usar `min_app_version`.
 - [ ] Na ficha da obra: licença por extenso, quem digitou e link da peça. Hoje
   `tela_detalhe.dart` só traduz `publicdomain` e mostra o resto como código.
-- [ ] Nas CC BY e BY-SA, crédito, link da licença e aviso de que houve conversão
+- [x] Nas CC BY e BY-SA, crédito, link da licença e aviso de que houve conversão
   de formato, também dentro do MusicXML (`<rights>`). A convertida de BY-SA
-  continua BY-SA.
+  continua BY-SA. Feito em 2026-12-19, em todas as peças (não só nas CC): o
+  `ly2mxml` grava em `<identification>` a licença com o endereço
+  (`rights type="license"`), o crédito (`rights type="attribution"`: quem
+  digitou e a página da peça), `encoder`, `source` (edição impressa),
+  `relation` (página da peça) e `miscellaneous-field` (`license`,
+  `license-url`, `collection`, `collection-id`, `collection-url`, `typesetter`,
+  `source`), mais um comentário no começo do arquivo. O Verovio **não desenha**
+  `rights` nem `source`; só `<credit>`, e o app usa `footer: none`. A ficha da
+  obra é que mostra a licença. Falta ler esses campos no `build_index`.
 - [ ] Sobre: hoje diz que as partituras vêm do MuseScore; citar o Mutopia.
 
 ### 4. Publicar

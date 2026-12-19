@@ -15,6 +15,9 @@ Opções comuns:
     --ids N [N...]   só estes números do Mutopia
     --limite N       só as N primeiras (por número) que passam nos filtros
 
+Cada MusicXML sai com a licença e a origem em `<identification>` (`rights`, `encoder`, `source`,
+`relation`, `miscellaneous-field`) e num comentário no começo; ver `conversor/identificacao.py`.
+
 `converter` grava, em dist/ (fora do git):
     mutopia/mutopia-<id>[-<n>].mxl  e  .mid   só das partituras que batem inteiras com o MIDI
     mutopia/_resultado.csv                    uma linha por partitura tentada (para medir a taxa)
@@ -226,15 +229,27 @@ def comando_isolado(saida: Path, tmp: Path, sem_isolamento: bool) -> list[str]:
             "--setenv", "PYTHONDONTWRITEBYTECODE", "1", "--chdir", str(saida)]
 
 
-def converter_fonte(args, ly: Path, saida: Path) -> dict:
+def metadados_de(p: dict) -> dict:
+    """Licença e origem que o site sabe e o `\\header` do `.ly` nem sempre diz. O conversor os
+    põe em `<identification>` do MusicXML (`conversor/identificacao.py` do ly2mxml)."""
+    return {"colecao": "Mutopia Project", "colecao_id": p["id"], "licenca": p["licenca"],
+            "url": f"{SITE}/cgibin/piece-info.cgi?id={p['id']}"}
+
+
+def converter_fonte(args, ly: Path, saida: Path, metadados: dict | None = None) -> dict:
     """Roda o `converter-uma.py` do ly2mxml sobre um `.ly` e devolve o `resultado.json`."""
     shutil.rmtree(saida, ignore_errors=True)
     saida.mkdir(parents=True)
+    extra = []
+    if metadados:
+        arq = saida.parent / f"{saida.name}.metadados.json"   # fora de `saida`, que o bwrap escreve
+        arq.write_text(json.dumps(metadados, ensure_ascii=False), encoding="utf-8")
+        extra = ["--metadados", str(arq)]
     py = args.ly2mxml / ".venv" / "bin" / "python"
     worker = args.ly2mxml / "scripts" / "converter-uma.py"
     with tempfile.TemporaryDirectory() as tmp:
         cmd = comando_isolado(saida, Path(tmp), args.sem_isolamento) + [
-            str(py), "-I", str(worker), str(ly), str(saida)]
+            str(py), "-I", str(worker), str(ly), str(saida)] + extra
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, errors="replace",
                                timeout=TIMEOUT_PECA)
@@ -260,7 +275,7 @@ def converter_peca(args, p: dict, dist: Path) -> list[dict]:
     # (fonte, partitura do resultado) na ordem; o sufixo -n só existe se houver mais de uma
     itens, falhas = [], []
     for k, ly in enumerate(fontes, 1):
-        res = converter_fonte(args, ly, args.trabalho / "res" / f"{p['id']}-{k}")
+        res = converter_fonte(args, ly, args.trabalho / "res" / f"{p['id']}-{k}", metadados_de(p))
         if res["partituras"]:
             itens += [(args.trabalho / "res" / f"{p['id']}-{k}", ly, x) for x in res["partituras"]]
         else:

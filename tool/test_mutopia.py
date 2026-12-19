@@ -126,6 +126,13 @@ def test_empacotar_mxl(tmp_path):
         assert z.read("obra.musicxml") == b"<score-partwise/>"
 
 
+def test_metadados_de_levam_licenca_e_origem():
+    m = mu.metadados_de({"id": "897", "licenca": "Creative Commons Attribution 4.0"})
+    assert m == {"colecao": "Mutopia Project", "colecao_id": "897",
+                 "licenca": "Creative Commons Attribution 4.0",
+                 "url": "https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=897"}
+
+
 def test_comando_isolado_sem_rede_e_disco_so_de_leitura(tmp_path):
     cmd = mu.comando_isolado(tmp_path / "s", tmp_path / "t", sem_isolamento=False)
     assert cmd[0] == "bwrap" and "--unshare-net" in cmd
@@ -156,7 +163,10 @@ def test_converter_de_ponta_a_ponta(tmp_path):
     assert [l["id"] for l in linhas] == ["mutopia-7"]
     assert linhas[0]["status"] == "ok" and linhas[0]["licenca"] == "Public Domain"
     with zipfile.ZipFile(dist / "mutopia" / "mutopia-7.mxl") as z:
-        assert b"<score-partwise" in z.read("teste.musicxml")
+        xml = z.read("teste.musicxml").decode("utf-8")
+    assert "<score-partwise" in xml
+    assert 'name="collection-id">7<' in xml and "piece-info.cgi?id=7" in xml
+    assert "Public Domain (http://creativecommons.org/licenses/publicdomain/)" in xml
     assert (dist / "mutopia" / "mutopia-7.mid").read_bytes()[:4] == b"MThd"
     # retomar: sem --refazer não converte de novo
     assert mu.main(["converter", "--trabalho", str(trab), "--dist", str(dist),
