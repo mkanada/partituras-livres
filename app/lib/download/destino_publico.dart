@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 
+import '../ajustes/armazenamento_ajustes.dart';
+
 /// Falha ao gravar ou apagar na pasta pública de Downloads (passo 15). A
 /// [message] já sai em português, para mostrar ao usuário.
 class DestinoException implements Exception {
@@ -26,8 +28,13 @@ abstract class DestinoPublico {
   Future<void> apagar(String destino);
 }
 
-/// Implementação pelo canal nativo (`MainActivity.kt`).
+/// Implementação pelo canal nativo (`MainActivity.kt`). Se o usuário escolheu
+/// uma pasta em Ajustes, a cópia vai para ela; senão, para Download.
 class CanalDestinoPublico implements DestinoPublico {
+  CanalDestinoPublico({this.ajustes});
+
+  final ArmazenamentoAjustes? ajustes;
+
   static const _canal = MethodChannel(
     'io.github.mkanada.partituraslivres/downloads',
   );
@@ -35,10 +42,12 @@ class CanalDestinoPublico implements DestinoPublico {
   @override
   Future<String> salvar(String caminho, String nome, String mime) async {
     try {
+      final pasta = await ajustes?.pasta();
       final destino = await _canal.invokeMethod<String>('salvar', {
         'caminho': caminho,
         'nome': nome,
         'mime': mime,
+        'pasta': pasta?.uri,
       });
       if (destino == null) {
         throw DestinoException('O Android não informou onde o arquivo ficou.');

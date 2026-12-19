@@ -153,6 +153,47 @@ class AppLocalizationsEn extends AppLocalizations {
       'Works without a rating are hidden when there is a minimum';
 
   @override
+  String get ajustesTitulo => 'Settings';
+
+  @override
+  String get ajustesPasta => 'Folder for scores';
+
+  @override
+  String get ajustesPastaPadrao => 'Download/Partituras PDMX (default)';
+
+  @override
+  String get ajustesPastaExplica =>
+      'Downloads are copied to this folder. Files already saved stay where they are.';
+
+  @override
+  String get ajustesEscolher => 'Choose';
+
+  @override
+  String get ajustesUsarPadrao => 'Use default';
+
+  @override
+  String get ajustesSoundFont => 'SoundFont';
+
+  @override
+  String get ajustesSoundFontPadrao => 'TimGM6mb (built into the app)';
+
+  @override
+  String get ajustesSoundFontPropria => 'Your own .sf2 file';
+
+  @override
+  String get ajustesSoundFontExplica => 'Applies to the next scores you open.';
+
+  @override
+  String get ajustesErroEscolha => 'Could not open the file picker.';
+
+  @override
+  String get ajustesErroSoundFont =>
+      'This file is not a valid SoundFont (.sf2).';
+
+  @override
+  String get ajustesErroGravar => 'Could not save the change.';
+
+  @override
   String get filtrosSemDuplicatasDica => 'Shows one copy of each piece';
 
   @override

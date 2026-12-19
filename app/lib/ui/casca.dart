@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../ajustes/tela_ajustes.dart';
 import '../l10n/gerado/app_localizations.dart';
 import 'aba_baixados.dart';
 import 'aba_buscar.dart';
@@ -54,6 +55,14 @@ class _CascaPrincipalState extends State<CascaPrincipal> {
                   ),
                   onPressed: () => mostrarFiltros(context, widget.estado),
                 ),
+              IconButton(
+                tooltip: l.ajustesTitulo,
+                icon: const Icon(Icons.settings_outlined),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const TelaAjustes()),
+                ),
+              ),
               IconButton(
                 tooltip: l.sobreTitulo,
                 icon: const Icon(Icons.info_outline),

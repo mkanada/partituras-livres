@@ -152,6 +152,48 @@ class AppLocalizationsPt extends AppLocalizations {
   String get filtrosEstrelasDica => 'Obras sem nota somem quando há um mínimo';
 
   @override
+  String get ajustesTitulo => 'Ajustes';
+
+  @override
+  String get ajustesPasta => 'Pasta das partituras';
+
+  @override
+  String get ajustesPastaPadrao => 'Download/Partituras PDMX (padrão)';
+
+  @override
+  String get ajustesPastaExplica =>
+      'Os downloads são copiados para esta pasta. Os arquivos já salvos ficam onde estão.';
+
+  @override
+  String get ajustesEscolher => 'Escolher';
+
+  @override
+  String get ajustesUsarPadrao => 'Usar o padrão';
+
+  @override
+  String get ajustesSoundFont => 'SoundFont';
+
+  @override
+  String get ajustesSoundFontPadrao => 'TimGM6mb (embutida no app)';
+
+  @override
+  String get ajustesSoundFontPropria => 'Arquivo .sf2 próprio';
+
+  @override
+  String get ajustesSoundFontExplica =>
+      'Vale para as próximas partituras que você abrir.';
+
+  @override
+  String get ajustesErroEscolha => 'Não consegui abrir o seletor de arquivos.';
+
+  @override
+  String get ajustesErroSoundFont =>
+      'Este arquivo não é uma SoundFont (.sf2) válida.';
+
+  @override
+  String get ajustesErroGravar => 'Não consegui salvar a alteração.';
+
+  @override
   String get filtrosSemDuplicatasDica => 'Mostra uma cópia de cada obra';
 
   @override

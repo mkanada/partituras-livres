@@ -68,6 +68,11 @@ kotlin {
     }
 }
 
+dependencies {
+    // Pasta escolhida pelo usuário (SAF): gravar e apagar os downloads nela.
+    implementation("androidx.documentfile:documentfile:1.0.1")
+}
+
 flutter {
     source = "../.."
 }

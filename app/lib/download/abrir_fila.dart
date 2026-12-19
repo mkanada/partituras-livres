@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../ajustes/armazenamento_ajustes.dart';
 import '../remote/manifest.dart';
 import 'destino_publico.dart';
 import 'queue.dart';
@@ -14,7 +15,9 @@ Future<FilaDownload> abrirFilaDownload() async {
   return FilaDownload.abrir(
     caminhoBanco: p.join(dir, 'downloads.db'),
     dirDestino: p.join(dir, 'baixados'),
-    destino: Platform.isAndroid ? CanalDestinoPublico() : null,
+    destino: Platform.isAndroid
+        ? CanalDestinoPublico(ajustes: ArmazenamentoAjustes())
+        : null,
   );
 }
 

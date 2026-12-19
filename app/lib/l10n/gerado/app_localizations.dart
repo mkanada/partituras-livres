@@ -308,6 +308,84 @@ abstract class AppLocalizations {
   /// **'Works without a rating are hidden when there is a minimum'**
   String get filtrosEstrelasDica;
 
+  /// No description provided for @ajustesTitulo.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get ajustesTitulo;
+
+  /// No description provided for @ajustesPasta.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder for scores'**
+  String get ajustesPasta;
+
+  /// No description provided for @ajustesPastaPadrao.
+  ///
+  /// In en, this message translates to:
+  /// **'Download/Partituras PDMX (default)'**
+  String get ajustesPastaPadrao;
+
+  /// No description provided for @ajustesPastaExplica.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads are copied to this folder. Files already saved stay where they are.'**
+  String get ajustesPastaExplica;
+
+  /// No description provided for @ajustesEscolher.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get ajustesEscolher;
+
+  /// No description provided for @ajustesUsarPadrao.
+  ///
+  /// In en, this message translates to:
+  /// **'Use default'**
+  String get ajustesUsarPadrao;
+
+  /// No description provided for @ajustesSoundFont.
+  ///
+  /// In en, this message translates to:
+  /// **'SoundFont'**
+  String get ajustesSoundFont;
+
+  /// No description provided for @ajustesSoundFontPadrao.
+  ///
+  /// In en, this message translates to:
+  /// **'TimGM6mb (built into the app)'**
+  String get ajustesSoundFontPadrao;
+
+  /// No description provided for @ajustesSoundFontPropria.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own .sf2 file'**
+  String get ajustesSoundFontPropria;
+
+  /// No description provided for @ajustesSoundFontExplica.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to the next scores you open.'**
+  String get ajustesSoundFontExplica;
+
+  /// No description provided for @ajustesErroEscolha.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the file picker.'**
+  String get ajustesErroEscolha;
+
+  /// No description provided for @ajustesErroSoundFont.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is not a valid SoundFont (.sf2).'**
+  String get ajustesErroSoundFont;
+
+  /// No description provided for @ajustesErroGravar.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the change.'**
+  String get ajustesErroGravar;
+
   /// No description provided for @filtrosSemDuplicatasDica.
   ///
   /// In en, this message translates to:
