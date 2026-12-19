@@ -1,6 +1,7 @@
 # Passo 19 — Acervo do Mutopia (LilyPond → MusicXML)
 
-**Estado: proposta (2026-12-18).** Nada foi decidido nem implementado.
+**Estado: proposta.** O conversor foi corrigido (2026-12-19); trazer as peças para o
+catálogo ainda não foi decidido nem implementado.
 
 **Objetivo:** acrescentar ao catálogo peças de piano do
 [Mutopia](https://www.mutopiaproject.org), que publica em LilyPond (`.ly`),
@@ -69,13 +70,38 @@ seguinte, nome de glifo impresso como texto (`scripts.turn`), pauta vazia a mais
 (K. 545), acidentes repetidos no mesmo compasso, feixes refeitos por tempo e
 andamento escrito entre as pautas.
 
-**Não medido:** as outras 548 peças.
+**Não medido nesta amostra:** as outras peças.
+
+### Correções no conversor (2026-12-19)
+
+Os defeitos acima foram corrigidos no `ly2mxml` (18 passos, com documentos e
+régua em `docs/planos/correcoes/` de lá; commits locais, sem push). O MusicXML
+passou a copiar o que o LilyPond **imprimiu**, em vez de o music21 deduzir. Um
+script conta os erros de leitura, símbolo por símbolo, contra o LilyPond:
+
+| Erros de leitura | 50 peças da amostra | 50 peças novas |
+|---|---|---|
+| Não convertem | 6 → 0 | 2 → 0 |
+| Acidentes | 2120 → 0 | 2354 → 0 |
+| Quiálteras | 1516 → 0 | 810 → 0 |
+| Direção da haste | 41558 → 1 | 45570 → 0 |
+| Dinâmicas | 614 → 0 | 409 → 0 |
+| Ligaduras de expressão | 690 → 0 | 473 → 0 |
+| Pedais | 324 → 0 | 143 → 0 |
+| Repetições | 4 → 2 | 32 → 6 |
+
+As 50 novas (semente 20261219) são outras, sorteadas entre as que o LilyPond 2.26
+compila: 4 das 54 sorteadas ficaram de fora porque nem ele as abre. Na primeira
+rodada elas mostraram 4 defeitos novos, corrigidos em seguida; os números da
+tabela são de depois. As 31 peças de desenvolvimento continuam iguais ao MIDI.
 
 ### Limites conhecidos do conversor
 
-Ligadura de expressão entre pautas não é desenhada; tremolo sai como notas
-simples; `\afterGrace` é aproximada; feixes manuais são recalculados. A amostra
-acima mostrou outros, e alguns mudam o que se toca.
+- Barra de colcheia que liga notas das duas pautas é desenhada em pedaços.
+- As repetições que sobram existem na música, mas o LilyPond não as desenha,
+  porque outra barra as cobre; no MusicXML aparecem.
+- Uma peça com pausa de vários compassos sai com uma pausa por compasso.
+- Arquivo que o próprio LilyPond 2.26 não compila não converte.
 
 ## O acervo
 
@@ -107,9 +133,9 @@ com pouca coisa hoje: Burgmüller (19 lá, 5 aqui), Dussek (6 e 1), Kuhlau (3 e 
   MIDI. Abaixo disso, corrigir no `ly2mxml` as causas mais comuns e repetir.
 - [x] Conferir à vista 20 sorteadas, LilyPond ao lado do Verovio: feito com 50
   (acima).
-- [ ] **Antes de publicar qualquer peça**, corrigir no `ly2mxml`, nesta ordem:
+- [x] **Antes de publicar qualquer peça**, corrigir no `ly2mxml`, nesta ordem:
   acidentes, tremolo, hastes e vozes, número das ligaduras, dinâmicas.
-  Depois repetir as mesmas 50.
+  Depois repetir as mesmas 50. Feito em 2026-12-19 (acima).
 
 ### 2. Trazer para os dados (`tool/`)
 
