@@ -1,7 +1,7 @@
 # Passo 19 — Acervo do Mutopia (LilyPond → MusicXML)
 
-**Estado: proposta.** O conversor foi corrigido (2026-12-19); trazer as peças para o
-catálogo ainda não foi decidido nem implementado.
+**Estado: proposta.** O conversor foi corrigido e medido nas 598 peças (2026-12-19:
+87,3% batem com o MIDI); trazer as peças para o catálogo ainda não foi decidido.
 
 **Objetivo:** acrescentar ao catálogo peças de piano do
 [Mutopia](https://www.mutopiaproject.org), que publica em LilyPond (`.ly`),
@@ -95,6 +95,34 @@ compila: 4 das 54 sorteadas ficaram de fora porque nem ele as abre. Na primeira
 rodada elas mostraram 4 defeitos novos, corrigidos em seguida; os números da
 tabela são de depois. As 31 peças de desenvolvimento continuam iguais ao MIDI.
 
+### As 598 peças (2026-12-19)
+
+`tool/mutopia.py` rodou nas 598 de teclado solo, de todas as licenças, no
+`bwrap`, com o conversor já corrigido: 1051 s, 3 peças por vez. 753 partituras
+(algumas peças têm vários `.ly` ou `\score`).
+
+| | Peças | |
+|---|---|---|
+| Todas as partituras batem com o MIDI | **522 de 598** | **87,3%** (o critério era 80%) |
+| Domínio público | 337 de 386 | 87,3% |
+| CC BY-SA | 116 de 141 | 82,3% |
+| CC BY | 69 de 71 | 97,2% |
+
+As 76 que ficaram de fora:
+
+| Causa | Peças |
+|---|---|
+| O LilyPond 2.26 recusa o arquivo (`\override` solto, `\deprecatedcresc`, Scheme antigo, `MarkEvent`) ou não acha nota nele | 36 (1 delas com outra partitura boa) |
+| O MIDI difere em alguma nota | 32 (4 delas com outra partitura boa) |
+| O `convert-ly` falha | 6 |
+| Erro interno do conversor (`IndexError`) | 2 |
+
+Saída: 659 partituras (MXL de 7,5 MB no total, o maior com 100 KB; MIDI de 4,7 MB;
+nenhum ZIP corrompido), 207 delas com algum aviso. **Isto mede só notas contra o
+MIDI**; a amostra de 50 mostrou que isso não garante partitura boa, mas os
+defeitos de leitura que ela achou foram corrigidos (acima). Falta: filtro de
+piano e de quatro mãos, nível, duplicatas e a ficha com licença (tarefas 2 e 3).
+
 ### Limites conhecidos do conversor
 
 - Barra de colcheia que liga notas das duas pautas é desenhada em pedaços.
@@ -124,13 +152,16 @@ com pouca coisa hoje: Burgmüller (19 lá, 5 aqui), Dussek (6 e 1), Kuhlau (3 e 
 
 ### 1. Medir em peças novas (decide se o passo segue)
 
-- [ ] Converter as 598 e anotar por peça: converteu, bateu com o MIDI, avisos.
-- [ ] **Isolar a conversão.** Um `.ly` é código: o LilyPond executa o Scheme
+- [x] Converter as 598 e anotar por peça: converteu, bateu com o MIDI, avisos.
+  Feito em 2026-12-19 (resultado abaixo).
+- [x] **Isolar a conversão.** Um `.ly` é código: o LilyPond executa o Scheme
   que vier nele. Rodar sem rede e com o disco só para leitura (`bwrap`), fora a
   pasta de saída. Uma busca por texto não achou comandos de sistema nas 598,
-  mas isso não substitui o isolamento.
-- [ ] **Seguir se** pelo menos 80% converterem com todas as notas iguais às do
+  mas isso não substitui o isolamento. Feito em `tool/mutopia.py`: sem `bwrap`
+  ele se recusa a converter.
+- [x] **Seguir se** pelo menos 80% converterem com todas as notas iguais às do
   MIDI. Abaixo disso, corrigir no `ly2mxml` as causas mais comuns e repetir.
+  **87,3%: segue.**
 - [x] Conferir à vista 20 sorteadas, LilyPond ao lado do Verovio: feito com 50
   (acima).
 - [x] **Antes de publicar qualquer peça**, corrigir no `ly2mxml`, nesta ordem:
@@ -139,9 +170,14 @@ com pouca coisa hoje: Burgmüller (19 lá, 5 aqui), Dussek (6 e 1), Kuhlau (3 e 
 
 ### 2. Trazer para os dados (`tool/`)
 
-- [ ] `tool/mutopia.py`: baixa do site a lista e os fontes, chama o `ly2mxml` e
+- [x] `tool/mutopia.py`: baixa do site a lista e os fontes, chama o `ly2mxml` e
   grava `dist/mutopia/` (`.mxl`, `.mid`) e `mutopia.csv`. **Só entra a
-  partitura que bate inteira com o MIDI.**
+  partitura que bate inteira com o MIDI.** Escrito e testado em 2 peças
+  (2026-12-19); **ainda não rodado nas 598**. Uso, em três etapas que retomam
+  de onde pararam: `python3 tool/mutopia.py lista`, `baixar`, `converter`
+  (`--licenca`, `--ids`, `--limite`, `-j`). Por padrão só domínio público (386).
+  `dist/mutopia/_resultado.csv` guarda todas as tentadas, para medir a taxa de
+  80% da tarefa 1.
 - [ ] Identificador estável: `mutopia-<id>`, com `-<n>` se houver várias
   partituras. Tirar as de quatro mãos.
 - [ ] Repetir os filtros com uma regra de claves menos rígida **só para esta
