@@ -55,6 +55,7 @@ Cada passo é um arquivo. Siga em ordem; cada um tem critérios de "pronto".
 | 16b | [16b-visualizador-de-partituras.md](16b-visualizador-de-partituras.md) | app | ver e ouvir a partitura no app com o zywny-comum (Verovio, áudio) |
 | 17 | [17-testes-e-apk.md](17-testes-e-apk.md) | app | testes, APK release, envio pelo Hermes |
 | 18 | [18-publicacao.md](18-publicacao.md) | Play | teste fechado (12 testadores, 14 dias) e produção |
+| 19 | [19-acervo-mutopia.md](19-acervo-mutopia.md) | PC, app | **proposta:** peças do Mutopia, de LilyPond para MusicXML com o `ly2mxml` |
 
 ## Decisões em aberto
 
