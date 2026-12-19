@@ -38,13 +38,44 @@ monta o MusicXML. O MIDI do LilyPond serve de gabarito, nota por nota.
   duas partes de um Diabelli a quatro mãos); uma pelo limite de 200 compassos
   (Schubert D. 899 nº 2, 284).
 
-**Não medido:** a taxa de acerto em peças novas. É a tarefa 1 e decide o resto.
+### Amostra de 50 peças novas (2026-12-18)
+
+Sorteadas entre as 568 não usadas no desenvolvimento (semente 20261218),
+desenhadas pelo LilyPond e, depois de convertidas, pelo Verovio, e comparadas à
+vista: 71 dos 147 pares de páginas das convertidas, com a página 1 de todas. O
+resto só por script.
+
+- **45 de 50 converteram; 43 de 50 com todas as notas iguais às do MIDI.** As
+  outras duas: 3701/3705 (`biga`) e 2454/2458 (Tchaikovsky op. 37, agosto).
+- As 5 falhas: pedal *una corda* quebra o conversor (Chopin op. 28 nº 15);
+  `convert-ly` não é aplicado aos arquivos de `\include` (Balada nº 1); Scheme
+  antigo que o LilyPond 2.26 recusa (BWV 848, `Traviata_01`,
+  Fantaisie-Impromptu).
+- **Bater com o MIDI não garante partitura boa.** Só 8 das 45 têm apenas
+  defeitos cosméticos.
+
+| Defeito na partitura convertida | Peças (de 45) |
+|---|---|
+| Acidente que falta: o pianista toca a nota errada (15 notas; 9 lugares conferidos na imagem) | 8 |
+| Tremolo abreviado vira nota longa; com quiáltera, o ritmo fica ilegível (Schubert D. 899 nº 1) | 6 |
+| Vozes trocadas (a de cima com haste para baixo), em 19% a 74% dos compassos | 9 |
+| Ligadura que cruza pautas ou páginas, por número repetido entre elas | 11 |
+| Dinâmica perdida, toda ou quase toda | 19 |
+| *D.C.*, *Fine* e segno perdidos | 2 |
+| Cadência sem compasso espremida e sem feixes, ilegível | 2 |
+
+Também visto: trinado longo perdido, fermata de pausa deslocada para a nota
+seguinte, nome de glifo impresso como texto (`scripts.turn`), pauta vazia a mais
+(K. 545), acidentes repetidos no mesmo compasso, feixes refeitos por tempo e
+andamento escrito entre as pautas.
+
+**Não medido:** as outras 548 peças.
 
 ### Limites conhecidos do conversor
 
 Ligadura de expressão entre pautas não é desenhada; tremolo sai como notas
-simples; `\afterGrace` é aproximada; feixes manuais são recalculados. Não afetam
-as notas, só a notação.
+simples; `\afterGrace` é aproximada; feixes manuais são recalculados. A amostra
+acima mostrou outros, e alguns mudam o que se toca.
 
 ## O acervo
 
@@ -74,8 +105,11 @@ com pouca coisa hoje: Burgmüller (19 lá, 5 aqui), Dussek (6 e 1), Kuhlau (3 e 
   mas isso não substitui o isolamento.
 - [ ] **Seguir se** pelo menos 80% converterem com todas as notas iguais às do
   MIDI. Abaixo disso, corrigir no `ly2mxml` as causas mais comuns e repetir.
-- [ ] Conferir à vista 20 sorteadas (`scripts/conferir.py`, LilyPond ao lado do
-  Verovio): o MIDI não pega erro de notação.
+- [x] Conferir à vista 20 sorteadas, LilyPond ao lado do Verovio: feito com 50
+  (acima).
+- [ ] **Antes de publicar qualquer peça**, corrigir no `ly2mxml`, nesta ordem:
+  acidentes, tremolo, hastes e vozes, número das ligaduras, dinâmicas.
+  Depois repetir as mesmas 50.
 
 ### 2. Trazer para os dados (`tool/`)
 
