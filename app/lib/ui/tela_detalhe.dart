@@ -5,6 +5,7 @@ import '../download/queue.dart';
 import '../l10n/gerado/app_localizations.dart';
 import '../viewer/tela_partitura.dart';
 import 'estado_app.dart';
+import 'licenca.dart';
 import 'motivo_nivel.dart';
 
 /// Ficha da obra (passo 16): o nível exato (D16) com o motivo, os dados e os
@@ -44,7 +45,15 @@ class TelaDetalhe extends StatelessWidget {
               _linha(l.detTitulo, obra.title.isEmpty ? '—' : obra.title),
               _linha(l.detArtista, obra.artist.isEmpty ? '—' : obra.artist),
               _linha(l.detGenero, obra.genres.isEmpty ? '—' : obra.genres),
-              _linha(l.detLicenca, _licenca(l, obra.license)),
+              _linha(
+                l.detLicenca,
+                obra.license.isEmpty ? '—' : licencaPorExtenso(l, obra.license),
+              ),
+              if (obra.source.isNotEmpty) _linha(l.detOrigem, obra.source),
+              if (obra.attribution.isNotEmpty)
+                _linha(l.detCredito, obra.attribution),
+              if (obra.sourceUrl.isNotEmpty)
+                _linha(l.detLinkPeca, obra.sourceUrl),
               _linha(l.detVisualizacoes, '${obra.nViews ?? '—'}'),
               if (obra.rating != null)
                 _linha(l.detNota, obra.rating!.toStringAsFixed(1)),
@@ -159,9 +168,6 @@ class TelaDetalhe extends StatelessWidget {
       ),
     ),
   );
-
-  static String _licenca(AppLocalizations l, String codigo) =>
-      codigo == 'publicdomain' ? l.licPublicDomain : codigo;
 
   /// Abre a partitura do MXL que já está salvo no app. Sem ele, avisa. Com
   /// [tocar], a partitura já começa a tocar.

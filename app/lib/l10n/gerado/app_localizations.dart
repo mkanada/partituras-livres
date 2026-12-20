@@ -662,6 +662,42 @@ abstract class AppLocalizations {
   /// **'Public domain'**
   String get licPublicDomain;
 
+  /// No description provided for @licCc0.
+  ///
+  /// In en, this message translates to:
+  /// **'CC0 1.0 (public domain dedication)'**
+  String get licCc0;
+
+  /// No description provided for @licCcBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Creative Commons Attribution {versao}'**
+  String licCcBy(String versao);
+
+  /// No description provided for @licCcBySa.
+  ///
+  /// In en, this message translates to:
+  /// **'Creative Commons Attribution-ShareAlike {versao}'**
+  String licCcBySa(String versao);
+
+  /// No description provided for @detOrigem.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get detOrigem;
+
+  /// No description provided for @detCredito.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit'**
+  String get detCredito;
+
+  /// No description provided for @detLinkPeca.
+  ///
+  /// In en, this message translates to:
+  /// **'Piece page'**
+  String get detLinkPeca;
+
   /// No description provided for @motivoRecursoLinhasSuplementares.
   ///
   /// In en, this message translates to:
@@ -983,7 +1019,7 @@ abstract class AppLocalizations {
   /// No description provided for @sobreOrigem.
   ///
   /// In en, this message translates to:
-  /// **'Origin: scores from MuseScore, only with free licenses.'**
+  /// **'Origin: scores from MuseScore (PDMX) and the Mutopia Project, only with free licenses. Each work shows its license and credit.'**
   String get sobreOrigem;
 
   /// No description provided for @sobreVersaoDados.
@@ -1273,6 +1309,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sound: SoundFont TimGM6mb, GPL-2.0 (Tim Brechbill and David Bolton).'**
   String get sobreSoundFont;
+
+  /// No description provided for @sobreMutopia.
+  ///
+  /// In en, this message translates to:
+  /// **'Scores from the Mutopia Project, with the license and credit of each work.'**
+  String get sobreMutopia;
 
   /// No description provided for @verPagina.
   ///

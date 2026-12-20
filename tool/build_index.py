@@ -41,6 +41,8 @@ import re
 import shutil
 import sqlite3
 import sys
+import xml.etree.ElementTree as ET
+import zipfile
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date
@@ -50,7 +52,9 @@ KINDS = ("mxl", "mid")
 NA = "NA"
 DATASET_VERSION = "pdmx-v9-piano-1"
 PDMX_VERSION = "v9"
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
+PDMX = "PDMX"
+MUTOPIA = "Mutopia Project"
 # O critério com que o nível foi aceito (D16), gravado em `meta`.
 CRITERIO_NIVEL = (
     "D16: na referência separada, >= 2/3 a até 20 níveis do alvo e <= 5% "
@@ -64,6 +68,7 @@ CREDITO = (
     "PDMX v9 (Long et al., arXiv:2409.10831; Zenodo, DOI 10.5281/zenodo.15571083), "
     "CC-BY 4.0"
 )
+_CC_MUTOPIA = re.compile(r"Creative Commons Attribution(-ShareAlike)? (\d\.\d)")
 PREFIXO_HASH = 12  # quantos caracteres do hash viram nome, sem song_name nem title
 COPY_BUF = 1 << 20
 FATIA_RE = re.compile(r"(mxl|mid)-(\d{3})\.zip")
@@ -82,6 +87,9 @@ CREATE TABLE works (
   n_views     INTEGER,
   is_dedup    INTEGER,
   license     TEXT,
+  source      TEXT,  -- 'PDMX' ou 'Mutopia Project' (passo 19)
+  source_url  TEXT,  -- página da peça na origem (só Mutopia)
+  attribution TEXT,  -- crédito do MusicXML: quem digitou e a página (só Mutopia)
   level       INTEGER,  -- 1 a 100 (D12, D16); NULL = não avaliada
   level_why   TEXT,     -- códigos do motivo, separados por vírgula ('triplet,load:leaps')
   mxl_shard   INTEGER, mxl_off INTEGER, mxl_len INTEGER, mxl_crc INTEGER,
@@ -104,12 +112,14 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
 INSERIR_OBRA = """
 INSERT INTO works (
   hash, song, title, composer, artist, genres, rating, n_ratings,
-  n_views, is_dedup, license, level, level_why,
+  n_views, is_dedup, license, source, source_url, attribution,
+  level, level_why,
   mxl_shard, mxl_off, mxl_len, mxl_crc,
   mid_shard, mid_off, mid_len, mid_crc
 ) VALUES (
   :hash, :song, :title, :composer, :artist, :genres, :rating,
-  :n_ratings, :n_views, :is_dedup, :license, :level, :level_why,
+  :n_ratings, :n_views, :is_dedup, :license, :source, :source_url,
+  :attribution, :level, :level_why,
   :mxl_shard, :mxl_off, :mxl_len, :mxl_crc,
   :mid_shard, :mid_off, :mid_len, :mid_crc
 )
@@ -220,6 +230,44 @@ def ler_niveis(caminho: Path) -> tuple[dict[str, Nivel], set[str]]:
     return niveis, versoes
 
 
+def codigo_licenca_mutopia(nome: str) -> str:
+    """Licença do mutopia.csv no código do índice (o mesmo estilo do PDMX):
+    'publicdomain' ou 'cc-by-<versão>' / 'cc-by-sa-<versão>'. Nome desconhecido falha."""
+    nome = nome.strip()
+    if nome == "Public Domain":
+        return "publicdomain"
+    m = _CC_MUTOPIA.fullmatch(nome)
+    if m is None:
+        raise ValueError(f"licença do Mutopia fora do previsto: {nome!r}")
+    sa = "-sa" if m.group(1) else ""
+    return f"cc-by{sa}-{m.group(2)}"
+
+
+def credito_do_mxl(caminho: Path) -> str:
+    """O <rights type="attribution"> do MusicXML do Mutopia: quem digitou e a página.
+    Sem crédito falha, porque as licenças CC BY e BY-SA exigem atribuição."""
+    with zipfile.ZipFile(caminho) as z:
+        nomes = [n for n in z.namelist() if n.endswith(".musicxml")]
+        if len(nomes) != 1:
+            raise ValueError(f"{caminho}: esperado um .musicxml, achei {nomes}")
+        raiz = ET.fromstring(z.read(nomes[0]))
+    texto = raiz.findtext("./identification/rights[@type='attribution']")
+    if not texto or not texto.strip():
+        raise ValueError(f"{caminho}: MusicXML sem crédito (rights attribution)")
+    return texto.strip()
+
+
+def origem_mutopia(linha: dict, caminho_mxl: Path) -> dict:
+    """Campos de origem de uma peça do Mutopia (passo 19): a linha de dist/mutopia.csv
+    e o MXL dela. Saem com os mesmos nomes das colunas de `works`."""
+    return {
+        "license": codigo_licenca_mutopia(linha["licenca"]),
+        "source": MUTOPIA,
+        "source_url": _texto(linha["url"]),
+        "attribution": credito_do_mxl(caminho_mxl),
+    }
+
+
 def _obra(
     h: str, linha: dict, arquivos: dict[str, Fatia], nivel: Nivel | None = None
 ) -> dict:
@@ -235,6 +283,9 @@ def _obra(
         "n_views": _inteiro(linha["n_views"]),
         "is_dedup": 1 if linha["subset:deduplicated"] == "True" else 0,
         "license": _texto(linha["license"]),
+        "source": PDMX,
+        "source_url": None,
+        "attribution": None,
         "level": None if nivel is None else nivel.level,
         "level_why": None if nivel is None else (nivel.why or None),
     }

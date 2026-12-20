@@ -28,6 +28,28 @@ void main() {
     });
   });
 
+  group('origem, licença e crédito (passo 19)', () {
+    test('obra do PDMX: origem e licença, sem link nem crédito', () async {
+      final air = (await cat.search('Air on the G String')).single;
+      expect(air.license, 'cc-zero');
+      expect(air.source, 'PDMX');
+      expect(air.sourceUrl, '');
+      expect(air.attribution, '');
+    });
+
+    test('obra do Mutopia: link da peça e crédito vêm do índice', () async {
+      final bach = (await cat.search('Prelude in C BWV 846'))
+          .where((w) => w.source == 'Mutopia Project')
+          .single;
+      expect(bach.license, 'cc-by-sa-4.0');
+      expect(
+        bach.sourceUrl,
+        'https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=5',
+      );
+      expect(bach.attribution, startsWith('Typeset in LilyPond by'));
+    });
+  });
+
   group('compositores', () {
     test('inclui o grupo desconhecido com a contagem certa', () async {
       final lista = await cat.composers();

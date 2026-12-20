@@ -190,11 +190,14 @@ com pouca coisa hoje: Burgmüller (19 lá, 5 aqui), Dussek (6 e 1), Kuhlau (3 e 
 
 ### 3. Licença e crédito (índice e app)
 
-- [ ] Colunas `source`, `source_url` e `attribution` em `works`;
-  `schema_version` 3. Conferir que o app atual ignora as colunas novas; se não,
-  usar `min_app_version`.
-- [ ] Na ficha da obra: licença por extenso, quem digitou e link da peça. Hoje
-  `tela_detalhe.dart` só traduz `publicdomain` e mostra o resto como código.
+- [x] Colunas `source`, `source_url` e `attribution` em `works`;
+  `schema_version` 3 (feito em 2026-12-20; o índice de dados em `dist/` já foi
+  regerado com o esquema 3, e a release publicada ainda é a 2). O app lê as
+  colunas pelo nome (`SELECT *`), então o app atual ignora as novas e não
+  precisa de `min_app_version`. Conferido lendo o código, não num app antigo.
+- [x] Na ficha da obra: licença por extenso, origem, crédito e link da peça
+  (`ui/licenca.dart`, `ui/tela_detalhe.dart`). Na lista, a licença curta de
+  todas as obras (CC0, CC BY 4.0 etc.), não só a de domínio público.
 - [x] Nas CC BY e BY-SA, crédito, link da licença e aviso de que houve conversão
   de formato, também dentro do MusicXML (`<rights>`). A convertida de BY-SA
   continua BY-SA. Feito em 2026-12-19, em todas as peças (não só nas CC): o
@@ -205,8 +208,12 @@ com pouca coisa hoje: Burgmüller (19 lá, 5 aqui), Dussek (6 e 1), Kuhlau (3 e 
   `license-url`, `collection`, `collection-id`, `collection-url`, `typesetter`,
   `source`), mais um comentário no começo do arquivo. O Verovio **não desenha**
   `rights` nem `source`; só `<credit>`, e o app usa `footer: none`. A ficha da
-  obra é que mostra a licença. Falta ler esses campos no `build_index`.
-- [ ] Sobre: hoje diz que as partituras vêm do MuseScore; citar o Mutopia.
+  obra é que mostra a licença.
+  `build_index.origem_mutopia` lê a licença (`mutopia.csv`, convertida para o
+  código do índice) e o crédito (`rights type="attribution"` do MXL). Ainda não
+  é chamada pelo `main`: as peças entram no índice com a tarefa 2.
+- [x] Sobre: diz que a origem é o MuseScore (PDMX) e o Mutopia Project, e cita o
+  Mutopia nos créditos (2026-12-20).
 
 ### 4. Publicar
 

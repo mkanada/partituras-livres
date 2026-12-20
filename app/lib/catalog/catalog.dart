@@ -60,7 +60,18 @@ class Work {
   final int? nRatings;
   final int? nViews;
   final bool isDedup;
+
+  /// Código da licença: `publicdomain`, `cc-zero`, `cc-by-4.0`, `cc-by-sa-3.0` etc.
   final String license;
+
+  /// Origem da obra: `PDMX` ou `Mutopia Project` (passo 19). Vazio = desconhecida.
+  final String source;
+
+  /// Página da peça na origem (só Mutopia). Vazio se não houver.
+  final String sourceUrl;
+
+  /// Crédito que a licença pede (só Mutopia): quem digitou e a página da peça.
+  final String attribution;
 
   /// 1 a 100 (D12, D16); `null` = obra não avaliada.
   final int? level;
@@ -85,6 +96,9 @@ class Work {
     required this.nViews,
     required this.isDedup,
     required this.license,
+    this.source = '',
+    this.sourceUrl = '',
+    this.attribution = '',
     required this.level,
     required this.levelWhy,
     required this.mxl,
@@ -118,6 +132,10 @@ class Work {
       nViews: r['n_views'] as int?,
       isDedup: r['is_dedup'] == 1,
       license: (r['license'] as String?) ?? '',
+      // Colunas do passo 19 (esquema 3). Índice antigo: não existem, ficam vazias.
+      source: (r['source'] as String?) ?? '',
+      sourceUrl: (r['source_url'] as String?) ?? '',
+      attribution: (r['attribution'] as String?) ?? '',
       level: r['level'] as int?,
       levelWhy: (r['level_why'] as String?) ?? '',
       mxl: arquivo('mxl'),

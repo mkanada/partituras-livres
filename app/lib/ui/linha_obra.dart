@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../catalog/catalog.dart';
 import '../l10n/gerado/app_localizations.dart';
+import 'licenca.dart';
 
 /// Uma obra numa lista (passo 16): título, compositor, nível, nota e licença,
 /// com o botão de baixar rápido. No modo de seleção, mostra a caixa de marcar.
@@ -37,7 +38,7 @@ class LinhaObra extends StatelessWidget {
       if (mostrarCompositor) obra.composerDisplay,
       if (obra.title.isNotEmpty && obra.title != obra.song) obra.title,
       if (obra.rating != null) '★ ${obra.rating!.toStringAsFixed(1)}',
-      if (obra.license == 'publicdomain') l.licPublicDomain,
+      if (obra.license.isNotEmpty) licencaCurta(l, obra.license),
       if (baixada) l.baixadaMarca,
     ];
     return ListTile(

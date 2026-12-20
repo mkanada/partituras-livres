@@ -57,6 +57,8 @@ class TelaSobre extends StatelessWidget {
           Text(l.sobreZywny),
           const SizedBox(height: 4),
           Text(l.sobreSoundFont),
+          const SizedBox(height: 4),
+          Text(l.sobreMutopia),
           const Divider(height: 32),
           Text(l.sobreNivelTitulo, style: tema.textTheme.titleMedium),
           const SizedBox(height: 4),

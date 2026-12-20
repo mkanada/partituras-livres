@@ -359,6 +359,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get licPublicDomain => 'Public domain';
 
   @override
+  String get licCc0 => 'CC0 1.0 (public domain dedication)';
+
+  @override
+  String licCcBy(String versao) {
+    return 'Creative Commons Attribution $versao';
+  }
+
+  @override
+  String licCcBySa(String versao) {
+    return 'Creative Commons Attribution-ShareAlike $versao';
+  }
+
+  @override
+  String get detOrigem => 'Source';
+
+  @override
+  String get detCredito => 'Credit';
+
+  @override
+  String get detLinkPeca => 'Piece page';
+
+  @override
   String get motivoRecursoLinhasSuplementares => 'ledger lines';
 
   @override
@@ -537,7 +559,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sobreOrigem =>
-      'Origin: scores from MuseScore, only with free licenses.';
+      'Origin: scores from MuseScore (PDMX) and the Mutopia Project, only with free licenses. Each work shows its license and credit.';
 
   @override
   String sobreVersaoDados(Object versao) {
@@ -708,6 +730,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sobreSoundFont =>
       'Sound: SoundFont TimGM6mb, GPL-2.0 (Tim Brechbill and David Bolton).';
+
+  @override
+  String get sobreMutopia =>
+      'Scores from the Mutopia Project, with the license and credit of each work.';
 
   @override
   String verPagina(Object atual, Object total) {

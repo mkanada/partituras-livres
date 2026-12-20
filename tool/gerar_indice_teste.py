@@ -39,6 +39,20 @@ OBRAS = [
 ]
 
 
+# Origem e licença (passo 19) das obras que não são do PDMX ou não são
+# domínio público: título -> (license, source, source_url, attribution).
+ORIGEM = {
+    "Prelude in C BWV 846": (
+        "cc-by-sa-4.0",
+        "Mutopia Project",
+        "https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=5",
+        "Typeset in LilyPond by Digitação de teste, published in the Mutopia Project "
+        "(piece 5): https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=5.",
+    ),
+    "Air on the G String": ("cc-zero", "PDMX", None, None),
+}
+
+
 def _arquivo(i: int, kind: str) -> dict:
     return {
         f"{kind}_shard": 0,
@@ -63,9 +77,14 @@ def montar() -> tuple[list[dict], dict[str, int]]:
             "n_views": views,
             "is_dedup": 1 if dedup else 0,
             "license": "publicdomain",
+            "source": "PDMX",
+            "source_url": None,
+            "attribution": None,
             "level": nivel,
             "level_why": "triplet,load:leaps" if nivel else None,
         }
+        if titulo in ORIGEM:
+            obra["license"], obra["source"], obra["source_url"], obra["attribution"] = ORIGEM[titulo]
         obra.update(_arquivo(i, "mxl") if mxl else {"mxl_shard": None, "mxl_off": None, "mxl_len": None, "mxl_crc": None})
         obra.update(_arquivo(i, "mid") if mid else {"mid_shard": None, "mid_off": None, "mid_len": None, "mid_crc": None})
         obras.append(obra)

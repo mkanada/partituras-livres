@@ -8,6 +8,7 @@ import gzip
 import hashlib
 import json
 import sqlite3
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -134,6 +135,17 @@ def _banco(out: Path) -> sqlite3.Connection:
 
 def _rodar(src: Path, out: Path, *extra: str) -> int:
     return bi.main(["--src", str(src), "--out", str(out), *extra])
+
+
+def test_obras_do_pdmx_saem_com_origem_pdmx_e_sem_credito(entrada):
+    src, out = entrada
+    assert _rodar(src, out) == 0
+    con = _banco(out)
+    linhas = con.execute("SELECT source, source_url, attribution FROM works").fetchall()
+    assert linhas
+    assert all(l["source"] == "PDMX" for l in linhas)
+    assert all(l["source_url"] is None and l["attribution"] is None for l in linhas)
+    assert bi.SCHEMA_VERSION == "3"
 
 
 def test_filtra_d1_e_deixa_de_fora_obras_sem_arquivo(entrada):
@@ -448,7 +460,7 @@ def test_indice_real_niveis_e_meta():
     con = sqlite3.connect(REAL)
     meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
     assert meta["dataset_version"] == "pdmx-v9-piano-1"
-    assert meta["schema_version"] == "2"
+    assert meta["schema_version"] == "3"
     assert meta["level_criterion"].startswith("D16")
     fora = con.execute(
         "SELECT count(*) FROM works WHERE level IS NOT NULL AND level NOT BETWEEN 1 AND 100"
@@ -480,3 +492,73 @@ def test_indice_real_busca_chopin_acha_obras_do_compositor():
         "WHERE works_fts MATCH 'chopin'"
     ).fetchall()
     assert len(achados) > 20
+
+
+# Passo 19: campos de origem das peças do Mutopia (lidos do mutopia.csv e do MXL).
+
+
+def _mxl(tmp_path: Path, rights: str | None) -> Path:
+    """MXL mínimo: um .musicxml com o <rights type="attribution"> dado (ou sem ele)."""
+    bloco = (
+        f'<rights type="attribution">{rights}</rights>' if rights is not None else ""
+    )
+    xml = (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<score-partwise version="4.0"><identification>'
+        '<creator type="composer">Teste</creator>'
+        '<rights type="license">Public Domain</rights>'
+        f"{bloco}</identification></score-partwise>"
+    )
+    caminho = tmp_path / "peca.mxl"
+    with zipfile.ZipFile(caminho, "w") as z:
+        z.writestr("peca.musicxml", xml)
+    return caminho
+
+
+@pytest.mark.parametrize(
+    "nome, codigo",
+    [
+        ("Public Domain", "publicdomain"),
+        ("Creative Commons Attribution 3.0", "cc-by-3.0"),
+        ("Creative Commons Attribution 2.5", "cc-by-2.5"),
+        ("Creative Commons Attribution-ShareAlike 4.0", "cc-by-sa-4.0"),
+        ("Creative Commons Attribution-ShareAlike 2.5", "cc-by-sa-2.5"),
+    ],
+)
+def test_licencas_do_mutopia_viram_codigos_do_indice(nome, codigo):
+    assert bi.codigo_licenca_mutopia(nome) == codigo
+
+
+@pytest.mark.parametrize("nome", ["GNU GPL", "Creative Commons Attribution-NonCommercial 4.0", ""])
+def test_licenca_desconhecida_do_mutopia_falha(nome):
+    with pytest.raises(ValueError):
+        bi.codigo_licenca_mutopia(nome)
+
+
+def test_origem_mutopia_le_licenca_url_e_credito(tmp_path):
+    mxl = _mxl(tmp_path, "Typeset in LilyPond by Fulano, published in the Mutopia Project.")
+    linha = {
+        "licenca": "Creative Commons Attribution-ShareAlike 4.0",
+        "url": "https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=5",
+    }
+    assert bi.origem_mutopia(linha, mxl) == {
+        "license": "cc-by-sa-4.0",
+        "source": "Mutopia Project",
+        "source_url": "https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=5",
+        "attribution": "Typeset in LilyPond by Fulano, published in the Mutopia Project.",
+    }
+
+
+def test_mxl_do_mutopia_sem_credito_falha(tmp_path):
+    mxl = _mxl(tmp_path, None)
+    with pytest.raises(ValueError, match="sem crédito"):
+        bi.credito_do_mxl(mxl)
+
+
+def test_mxl_com_mais_de_um_musicxml_falha(tmp_path):
+    caminho = tmp_path / "dois.mxl"
+    with zipfile.ZipFile(caminho, "w") as z:
+        z.writestr("a.musicxml", "<score-partwise/>")
+        z.writestr("b.musicxml", "<score-partwise/>")
+    with pytest.raises(ValueError, match="esperado um .musicxml"):
+        bi.credito_do_mxl(caminho)
