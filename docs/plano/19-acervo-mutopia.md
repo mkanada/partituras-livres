@@ -1,7 +1,8 @@
 # Passo 19 — Acervo do Mutopia (LilyPond → MusicXML)
 
-**Estado: proposta.** O conversor foi corrigido e medido nas 598 peças (2026-12-19:
-87,3% batem com o MIDI); trazer as peças para o catálogo ainda não foi decidido.
+**Estado: em andamento (tarefas 1 a 3 feitas; falta a 4, publicar).** O conversor foi corrigido e medido nas 598 peças (2026-12-19:
+87,3% batem com o MIDI). As 626 peças de piano já entram no índice de teste;
+publicar e escolher as licenças (decisão 2 abaixo) falta.
 
 **Objetivo:** acrescentar ao catálogo peças de piano do
 [Mutopia](https://www.mutopiaproject.org), que publica em LilyPond (`.ly`),
@@ -178,15 +179,38 @@ com pouca coisa hoje: Burgmüller (19 lá, 5 aqui), Dussek (6 e 1), Kuhlau (3 e 
   (`--licenca`, `--ids`, `--limite`, `-j`). Por padrão só domínio público (386).
   `dist/mutopia/_resultado.csv` guarda todas as tentadas, para medir a taxa de
   80% da tarefa 1.
-- [ ] Identificador estável: `mutopia-<id>`, com `-<n>` se houver várias
-  partituras. Tirar as de quatro mãos.
-- [ ] Repetir os filtros com uma regra de claves menos rígida **só para esta
-  fonte**, em que o instrumento é declarado. Não afrouxar para o PDMX: lá a
-  regra também tira hinos (D15).
-- [ ] Medir e nivelar com `tool/medir` e `tool/nivelar`, sem mudança.
-- [ ] `build_shards.py` e `build_index.py` aceitam uma segunda fonte (hoje só
-  leem o `PDMX.csv` e recusam hash de fora dele).
-- [ ] Marcar como duplicata a peça que já existe, por compositor e opus/catálogo.
+- [x] Identificador estável: `mutopia-<id>`, com `-<n>` se houver várias
+  partituras (já feito por `tool/mutopia.py`). Quatro mãos, voz + piano e peça
+  de uma pauta ficam fora pelo número de pautas (abaixo).
+- [x] Filtro de piano com uma regra de claves menos rígida **só para esta
+  fonte** (`tool/mutopia_piano.py`, feito em 2026-12-20): uma parte, duas pautas,
+  8 notas ou mais na pauta 2, de 4 a 200 compassos; sem exigir sol e fá. Não
+  afrouxar para o PDMX: lá a regra também tira hinos (D15). Das 659
+  partituras, **626 entram** e 33 saem (23 com mais de 200 compassos, 5 com
+  quatro pautas, 2 com três, 1 com uma, 1 com seis e 1 com oito). O XML vai para `dist/medir-mutopia/musicxml/`.
+- [x] Medir e nivelar com `tool/medir` e `tool/nivelar`, sem mudança (só os
+  caminhos): `dart run bin/medir_piano.dart --csv ../../dist/mutopia-piano.csv
+  --xml ../../dist/medir-mutopia/musicxml --out ../../dist/mutopia-medidas.jsonl`
+  e `dart run bin/nivelar.dart --medidas ../../dist/mutopia-medidas.jsonl
+  --saida ../../dist/mutopia-niveis.jsonl`. **613 de 626 com nível**; 13 sem
+  medida (fórmula de compasso ilegível, ex. `w4mbws3`, ou nota sem tempo no
+  Verovio). Mediana 46, p90 62; 594 com confiança baixa (o app não mostra
+  confiança, D16). A confiança baixa é de esperar: nenhuma dessas peças esteve
+  na calibração. **Não medido:** se o nível dessas peças está perto do certo.
+- [x] `build_shards.py --mutopia dist` põe as peças nas mesmas fatias do PDMX
+  (nome `mutopia-<id>.mxl|mid`) e `build_index.py --mutopia dist` as acrescenta
+  ao índice (`source`, `source_url`, `attribution`, licença em código). O
+  `--niveis` é um só: junte `niveis.jsonl` e `mutopia-niveis.jsonl`. Testado em
+  pasta de rascunho (sem mexer em `dist/`): 6249 obras, 626 do Mutopia, índice
+  de 1,4 MiB comprimido.
+- [x] Duplicata (`tool/mutopia_duplicatas.py`): compositor (sobrenome) e
+  opus/catálogo inteiros no título da obra do PDMX. **Conservador:** opus que
+  aparece em mais de uma partitura do Mutopia (movimentos, prelúdio e fuga) não
+  é comparado, porque marcaria um movimento solto como cópia. **16 de 626**
+  marcadas (`dedup = 0`; conferidas à vista em `dist/mutopia-duplicatas.csv`,
+  todas cópias de verdade). Peça sem opus nunca é marcada, então há mais cópias
+  do que as 16; é o lado mais seguro, pois esconder uma peça única é pior que
+  mostrar duas.
 
 ### 3. Licença e crédito (índice e app)
 

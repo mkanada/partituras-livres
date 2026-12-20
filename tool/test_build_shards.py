@@ -286,3 +286,38 @@ def test_lista_sem_coluna_hash_e_erro(tmp_path):
     p.write_text("id\nQmA\n", encoding="utf-8")
     with pytest.raises(ValueError, match="coluna hash"):
         bs.ler_lista(p)
+
+
+def _pasta_mutopia(tmp_path: Path, ids: list[str]) -> Path:
+    pasta = tmp_path / "mut"
+    (pasta / "mutopia").mkdir(parents=True)
+    _escrever_lista(pasta / "mutopia-piano.csv", ids)
+    for i in ids:
+        (pasta / "mutopia" / f"{i}.mxl").write_bytes(b"MXL-" + i.encode())
+        (pasta / "mutopia" / f"{i}.mid").write_bytes(b"MID-" + i.encode())
+    return pasta
+
+
+def test_mutopia_entra_nas_mesmas_fatias(pdmx, tmp_path):
+    out = tmp_path / "dist"
+    pasta = _pasta_mutopia(tmp_path, ["mutopia-4", "mutopia-5-2"])
+    rc = bs.main(["--src", str(pdmx), "--out", str(out), "--mutopia", str(pasta)])
+    assert rc == 0
+    entradas = _ler_entries(out)
+    assert ("mxl", "mutopia-5-2") in {(e["kind"], e["hash"]) for e in entradas}
+    assert ("mid", "mutopia-4") in {(e["kind"], e["hash"]) for e in entradas}
+    for e in entradas:
+        if not e["hash"].startswith("mutopia-"):
+            continue
+        with open(out / e["shard"], "rb") as f:
+            f.seek(int(e["data_offset"]))
+            dados = f.read(int(e["size"]))
+        assert zlib.crc32(dados) == int(e["crc32"])
+        assert dados == (b"MXL-" if e["kind"] == "mxl" else b"MID-") + e["hash"].encode()
+
+
+def test_mutopia_sem_arquivo_e_erro(pdmx, tmp_path):
+    pasta = _pasta_mutopia(tmp_path, ["mutopia-4"])
+    (pasta / "mutopia" / "mutopia-4.mid").unlink()
+    with pytest.raises(ValueError, match="falta"):
+        bs.main(["--src", str(pdmx), "--out", str(tmp_path / "dist"), "--mutopia", str(pasta)])

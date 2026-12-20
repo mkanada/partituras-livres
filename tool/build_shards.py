@@ -216,8 +216,12 @@ def gravar_tipo(
     out_dir: Path,
     limite: int,
     max_entries: int = MAX_ENTRIES,
+    extras: dict[str, Path] | None = None,
 ) -> Tipo:
-    """Lê o tar uma vez e grava as entradas esperadas em fatias de `kind`."""
+    """Lê o tar uma vez e grava as entradas esperadas em fatias de `kind`.
+
+    `extras` ({id: arquivo}): outra fonte (Mutopia, passo 19), gravada depois do
+    tar, nas mesmas fatias, como `<id>.<kind>`."""
     fatias = _Fatias(kind, out_dir, limite, max_entries)
     vistos: set[str] = set()
     with tarfile.open(tar_path, mode="r|gz") as tar:
@@ -231,6 +235,13 @@ def gravar_tipo(
             vistos.add(nome)
             with tar.extractfile(membro) as origem:
                 fatias.escrever(f"{h}.{kind}", origem, membro.size)
+    do_tar = len(vistos)
+    for ident, caminho in sorted((extras or {}).items()):
+        if ident in vistos or ident in esperados.values():
+            raise ValueError(f"identificador do Mutopia repete um hash do PDMX: {ident}")
+        with open(caminho, "rb") as origem:
+            fatias.escrever(f"{ident}.{kind}", origem, caminho.stat().st_size)
+        vistos.add(ident)
     fatias.fechar()
     linhas: list[tuple] = []
     for nome_fatia in fatias.nomes:
@@ -239,9 +250,21 @@ def gravar_tipo(
         kind=kind,
         linhas=linhas,
         fatias=fatias.nomes,
-        encontrados=len(vistos),
-        ausentes=sorted(set(esperados) - vistos),
+        encontrados=do_tar,
+        ausentes=sorted(n for n in esperados if n not in vistos),
     )
+
+
+def ler_mutopia(pasta: Path) -> dict[str, dict[str, Path]]:
+    """{kind: {id: arquivo}} das peças de `pasta/mutopia-piano.csv`; falta de arquivo é erro."""
+    extras: dict[str, dict[str, Path]] = {kind: {} for kind in KINDS}
+    for ident in sorted(ler_lista(pasta / "mutopia-piano.csv")):
+        for kind in KINDS:
+            caminho = pasta / "mutopia" / f"{ident}.{kind}"
+            if not caminho.is_file():
+                raise ValueError(f"falta {caminho}")
+            extras[kind][ident] = caminho
+    return extras
 
 
 def _remover_saidas_antigas(out_dir: Path) -> int:
@@ -281,6 +304,12 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="CSV com a coluna hash: só essas obras (passo 10: dist/piano.csv)",
     )
+    ap.add_argument(
+        "--mutopia",
+        type=Path,
+        help="pasta com o mutopia-piano.csv e mutopia/<id>.mxl|mid (passo 19; "
+        "geralmente dist/): põe essas peças nas mesmas fatias",
+    )
     args = ap.parse_args(argv)
     if args.shard_mb <= 0:
         ap.error("--shard-mb deve ser positivo")
@@ -311,11 +340,16 @@ def main(argv: list[str] | None = None) -> int:
     for kind in KINDS:
         print(f"  sem arquivo {kind} (NA): {sel.sem_caminho[kind]}")
 
+    extras = {kind: {} for kind in KINDS}
+    if args.mutopia is not None:
+        extras = ler_mutopia(args.mutopia.expanduser())
+        print(f"Mutopia: {len(extras['mxl'])} MXL e {len(extras['mid'])} MIDI")
+
     limite = int(args.shard_mb * 1024 * 1024)
     linhas: list[tuple] = []
     for kind in KINDS:
         print(f"Gravando {kind} de {tars[kind].name} ...")
-        tipo = gravar_tipo(kind, tars[kind], sel.caminhos[kind], out, limite)
+        tipo = gravar_tipo(kind, tars[kind], sel.caminhos[kind], out, limite, extras=extras[kind])
         linhas += tipo.linhas
         print(f"  {kind}: encontrados {tipo.encontrados}, ausentes {len(tipo.ausentes)}")
         for nome in tipo.ausentes[:10]:

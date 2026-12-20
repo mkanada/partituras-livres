@@ -562,3 +562,27 @@ def test_mxl_com_mais_de_um_musicxml_falha(tmp_path):
         z.writestr("b.musicxml", "<score-partwise/>")
     with pytest.raises(ValueError, match="esperado um .musicxml"):
         bi.credito_do_mxl(caminho)
+
+
+def test_ler_obras_mutopia(tmp_path):
+    pasta = tmp_path / "dist"
+    (pasta / "mutopia").mkdir(parents=True)
+    _mxl(tmp_path, "Typeset by Fulano.").replace(pasta / "mutopia" / "mutopia-7.mxl")
+    cab = ["id", "titulo", "compositor", "arranjador", "licenca", "url"]
+    with open(pasta / "mutopia.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(cab)
+        w.writerow(["mutopia-7", "Prélude 3", "by Frédéric Chopin (1810–1849)", "",
+                    "Public Domain", "https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=7"])
+    with open(pasta / "mutopia-piano.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["hash", "dedup"])
+        w.writerow(["mutopia-7", "0"])
+    arquivos = {"mutopia-7": {"mxl": bi.Fatia(0, 10, 20, 30), "mid": bi.Fatia(1, 11, 21, 31)}}
+    [o] = bi.ler_obras_mutopia(pasta, arquivos, {"mutopia-7": bi.Nivel(42, "key:1")})
+    assert (o["composer"], o["source"], o["license"], o["is_dedup"]) == (
+        "Frédéric Chopin", "Mutopia Project", "publicdomain", 0)
+    assert (o["level"], o["level_why"], o["mid_shard"], o["mxl_crc"]) == (42, "key:1", 1, 30)
+    assert o["attribution"] == "Typeset by Fulano."
+    with pytest.raises(ValueError, match="sem MXL e MIDI"):
+        bi.ler_obras_mutopia(pasta, {}, None)

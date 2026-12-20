@@ -303,6 +303,7 @@ def ler_obras(
     arquivos: dict[str, dict[str, Fatia]],
     lista: set[str] | None = None,
     niveis: dict[str, Nivel] | None = None,
+    ignorar: set[str] | None = None,
 ) -> tuple[list[dict], dict[str, int]]:
     """Lê o PDMX.csv (filtro D1; com [lista], só as obras dela) e devolve as obras
     que têm arquivo, com o nível de [niveis] quando houver."""
@@ -331,7 +332,7 @@ def ler_obras(
         raise ValueError(
             f"{len(faltam)} obras da lista fora do filtro D1, ex.: {faltam[0]}"
         )
-    fora = set(arquivos) - vistos
+    fora = set(arquivos) - vistos - (ignorar or set())
     if fora:
         raise ValueError(
             f"{len(fora)} hashes de entries.csv fora do filtro D1"
@@ -340,6 +341,52 @@ def ler_obras(
             "PDMX.csv (e a mesma --lista)."
         )
     return obras, contagem
+
+
+def nome_do_compositor_mutopia(texto: str) -> str:
+    """'by J. S. Bach (1685–1750)' -> 'J. S. Bach' (o PDMX também não traz datas)."""
+    nome = re.sub(r"\(.*", "", texto).strip()
+    return re.sub(r"^by\s+", "", nome, flags=re.I).strip()
+
+
+def ler_obras_mutopia(
+    pasta: Path, arquivos: dict[str, dict[str, Fatia]], niveis: dict[str, Nivel] | None = None
+) -> list[dict]:
+    """As peças do Mutopia (passo 19): `pasta` tem mutopia-piano.csv (as de piano, com
+    `dedup`), mutopia.csv (metadados e licença) e mutopia/<id>.mxl (para o crédito).
+    Peça sem MXL ou MIDI nas fatias é erro: o entries.csv tem de vir do mesmo --mutopia."""
+    meta = {r["id"]: r for r in csv.DictReader(
+        open(pasta / "mutopia.csv", newline="", encoding="utf-8"))}
+    obras: list[dict] = []
+    with open(pasta / "mutopia-piano.csv", newline="", encoding="utf-8") as f:
+        for linha in csv.DictReader(f):
+            h = linha["hash"]
+            por_tipo = arquivos.get(h)
+            if not por_tipo or set(por_tipo) != set(KINDS):
+                raise ValueError(f"{h}: sem MXL e MIDI nas fatias; rode build_shards --mutopia")
+            m = meta[h]
+            titulo = _texto(m["titulo"]) or h
+            obra = {
+                "hash": h,
+                "song": titulo,
+                "title": titulo,
+                "composer": nome_do_compositor_mutopia(m["compositor"]),
+                "artist": _texto(m["arranjador"]),
+                "genres": None,
+                "rating": None,
+                "n_ratings": None,
+                "n_views": None,
+                "is_dedup": int(linha["dedup"]),
+                "level": None if niveis is None or h not in niveis else niveis[h].level,
+                "level_why": None if niveis is None or h not in niveis else (niveis[h].why or None),
+                **origem_mutopia(m, pasta / "mutopia" / f"{h}.mxl"),
+            }
+            for kind in KINDS:
+                f_ = por_tipo[kind]
+                obra |= {f"{kind}_shard": f_.shard, f"{kind}_off": f_.off,
+                         f"{kind}_len": f_.len, f"{kind}_crc": f_.crc}
+            obras.append(obra)
+    return obras
 
 
 def contar_compositores(obras: list[dict]) -> dict[str, int]:
@@ -472,6 +519,12 @@ def main(argv: list[str] | None = None) -> int:
         "--niveis", type=Path, help="JSONL do nivelar (passo 08): o nível de cada obra"
     )
     ap.add_argument(
+        "--mutopia",
+        type=Path,
+        help="pasta com mutopia.csv, mutopia-piano.csv e mutopia/ (passo 19): "
+        "as peças entram no índice; use o mesmo --mutopia do build_shards",
+    )
+    ap.add_argument(
         "--escada", type=Path, help="escada.json do passo 08: versões em meta"
     )
     args = ap.parse_args(argv)
@@ -505,13 +558,22 @@ def main(argv: list[str] | None = None) -> int:
         if args.escada is None
         else json.loads(args.escada.read_text(encoding="utf-8"))
     )
-    obras, contagem = ler_obras(csv_path, arquivos, lista, niveis)
+    mutopia = []
+    if args.mutopia is not None:
+        pasta_mutopia = args.mutopia.expanduser()
+        mutopia = ler_obras_mutopia(pasta_mutopia, arquivos, niveis)
+    obras, contagem = ler_obras(
+        csv_path, arquivos, lista, niveis, ignorar={o["hash"] for o in mutopia}
+    )
+    obras += mutopia
     composers = contar_compositores(obras)
     print(
         f"Obras no filtro (no_license_conflict"
         f"{' e na lista' if lista is not None else ''}): {contagem['filtro']}"
     )
     print(f"  sem MXL nem MIDI, ficam de fora: {contagem['sem_arquivo']}")
+    if mutopia:
+        print(f"  do Mutopia: {len(mutopia)}")
     print(f"  no índice: {len(obras)} (compositores distintos: {len(composers)})")
     if niveis is not None:
         com = [o["level"] for o in obras if o["level"] is not None]
