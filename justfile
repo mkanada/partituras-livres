@@ -11,7 +11,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 app := justfile_directory() / "app"
 verovio := env("VEROVIO_LIBRARY_PATH", home_directory() / "rust_projects/verovio_flutter_bridge/verovio/bindings/dart/libverovio.so")
 py_tool := env("PY_TOOL", home_directory() / ".venvs/partituras-tool/bin/python")
-dados_v2 := "https://github.com/mkanada/partituras-livres/releases/download/dados-v2"
+dados_v3 := "https://github.com/mkanada/partituras-livres/releases/download/dados-v3"
 
 # Lista as receitas.
 default:
@@ -110,7 +110,7 @@ testes-dart-tool:
     cd {{ justfile_directory() }}/tool/nivelar && dart pub get && dart test
 
 # Baixa amostras por Range de uma release e confere o CRC e o conteúdo (passo 05).
-amostra base=dados_v2 n="200":
+amostra base=dados_v3 n="200":
     python3 {{ justfile_directory() }}/tool/sample_fetch.py --base {{ base }} --n {{ n }}
 
 # Prepara o que o visualizador precisa e fica fora do git (Verovio e som).

@@ -9,7 +9,7 @@ Uso (passo 10, só piano e com nível):
 --src       pasta com PDMX.csv (passo 02)
 --out       pasta com entries.csv e as fatias (passo 03). Recebe:
             index.sqlite, index.sqlite.gz e manifest.json
---base-url  URL base dos arquivos (pode repetir; padrão: release dados-v2)
+--base-url  URL base dos arquivos (pode repetir; padrão: release dados-v3)
 --lista     CSV com a coluna hash: só essas obras (as de piano do passo 06)
 --niveis    JSONL do passo 08 (`nivelar`): level e level_why de cada obra.
             Obra sem nível (não medida) fica com level NULL.
@@ -52,7 +52,7 @@ from nomes_catalogo import limpar_obras
 
 KINDS = ("mxl", "mid")
 NA = "NA"
-DATASET_VERSION = "pdmx-v9-piano-2"
+DATASET_VERSION = "pdmx-v9-piano-3"
 PDMX_VERSION = "v9"
 SCHEMA_VERSION = "3"
 PDMX = "PDMX"
@@ -64,7 +64,7 @@ CRITERIO_NIVEL = (
 )
 MIN_APP_VERSION = 1
 BASE_URL_PADRAO = (
-    "https://github.com/mkanada/partituras-livres/releases/download/dados-v2/"
+    "https://github.com/mkanada/partituras-livres/releases/download/dados-v3/"
 )
 CREDITO = (
     "PDMX v9 (Long et al., arXiv:2409.10831; Zenodo, DOI 10.5281/zenodo.15571083), "
@@ -525,7 +525,7 @@ def main(argv: list[str] | None = None) -> int:
         action="append",
         dest="base_urls",
         help="URL base dos arquivos, terminada em /; pode repetir (espelhos). "
-        "Padrão: a release dados-v2 do GitHub.",
+        "Padrão: a release dados-v3 do GitHub.",
     )
     ap.add_argument(
         "--lista", type=Path, help="CSV com a coluna hash: só essas obras (passo 10)"
