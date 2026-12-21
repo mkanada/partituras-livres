@@ -258,3 +258,63 @@ compassos) e juntar notas em acordes e vozes; (2) clave por tessitura de cada
 pauta (fá abaixo do dó central); (3) armadura pela tonalidade (meta do MIDI, ou
 estimada); (4) vozes por pauta, no máximo 2 (legato vira prolongamento, não
 nova voz); (5) comparar com as mesmas obras já escritas no PDMX e no Mutopia.
+
+## Como o MuseScore importa MIDI (2026-12-21)
+
+Lido no código-fonte (`src/importexport/midi/internal/midiimport/` do repositório
+`musescore/MuseScore`, GPL-3.0). **Só para entender o método**: não se copia
+código dali (o projeto é MIT). A ordem das etapas em `convertMidi`:
+
+1. **Notas curtas demais** são alongadas (`lengthenTooShortNotes`).
+2. **Detecta execução humana** (`isHumanPerformance`): arredonda cada início à
+   semicolcheia e conta quantos já caem na batida; se menos de **60%** batem, é
+   execução. Só então usa o rastreador de batidas próprio e troca a grade para
+   colcheia e o limite de vozes para 2. Para MIDI na grade (o nosso caso), isso
+   fica desligado e vale o andamento e o compasso do arquivo.
+3. **Junta as notas em acordes** (início parecido) e as alinha às batidas.
+4. **Remove sobreposições** de notas da mesma voz (o legato que vira voz extra
+   no `partitura`: aqui uma nota é encurtada até o início da próxima).
+5. **Divide em mãos** (`LRHand`): só se a faixa tem um acorde com mais de uma
+   oitava (e programa de piano de pauta dupla).
+6. **Quantiza** (`quantizeChords`): a grade básica vem da preferência (colcheia
+   ou semicolcheia). Por compasso, programação dinâmica escolhe o menor erro com
+   preferência por posição métrica forte; **tercinas são detectadas por
+   compasso** (`findAllTuplets`) e só entram quando o erro cai, em vez de a grade
+   inteira virar 1/24. Os fins das notas também são quantizados e o legato
+   curto é preservado.
+7. **Simplifica durações** (`Simplify`): escolhe, para cada nota, o prolongamento
+   que gera **menos símbolos** (evita 16/32 desnecessários).
+8. **Separa vozes** (`separateVoices`): por compasso, quando um acorde tem notas
+   de durações diferentes, divide em vozes **só se isso diminuir** o número de
+   durações escritas; **no máximo 4 vozes** (2 se for execução); ordena as
+   vozes por altura média.
+9. **Cria pausas** onde há buraco (`fillGapWithRests`, com pausa de compasso
+   inteiro quando cabe).
+10. **Armadura** (`MidiKey::findKey`): para cada tonalidade possível, conta as
+    **transições de semitom** entre acordes vizinhos (sensível e tônica caem em
+    pares de notas específicos); vence a soma maior, e empata pela menor
+    armadura. Usa a meta de armadura do arquivo se houver.
+11. **Clave** (`MidiClef`): programação dinâmica por trecho entre sol e fá, com
+    ponto de corte no dó central (60) ± 5 e **multa por troca de clave**; evita
+    clave que quebra uma ligadura.
+
+**O que isso explica no piloto:**
+
+| Defeito nosso (`partitura`) | O que o MuseScore faz |
+|---|---|
+| Nenhuma pausa | Preenche todo buraco com pausas (etapa 9) |
+| Muitas vozes (291 de 340 com mais de 2 por pauta) | Corta sobreposição de legato (4) e só abre voz se reduzir símbolos (8) |
+| Tercinas e fusas em excesso | Grade básica fixa + tercinas só por compasso e quando valem a pena (6, 7) |
+| Clave sol/sol em 46 peças | Clave por tessitura com multa de troca (11) |
+| Armadura absurda (6 a 7 sustenidos) | Armadura pela soma de semitons (10) ou pela meta do arquivo |
+
+**Consequência para a decisão:** o MuseScore usa as mesmas ideias que faltam à
+camada de notação, e nenhuma é complexa. As quatro mais baratas (pausas, cortar
+legato, clave por tessitura, armadura por semitons) cabem em um módulo Python
+sobre os ticks. A quantização por compasso (6) só é necessária para MIDI de
+execução, que a D19 descartou.
+**Alternativa:** instalar o MuseScore e usar `mscore -o saida.musicxml entrada.mid`
+(importa e exporta sem janela) como conversor; o resultado serve de linha de
+comparação, mas a licença GPL e o peso da dependência pedem cuidado se for parte
+do fluxo. O Maurício não valida pelo MuseScore (memória do projeto), mas isso
+não impede usá-lo como ferramenta de conversão no PC.
