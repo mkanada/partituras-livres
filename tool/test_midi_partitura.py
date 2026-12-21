@@ -1,4 +1,4 @@
-"""Testes de tool/midi_partitura.py (passos 01 a 03 do plano 22).
+"""Testes de tool/midi_partitura.py (passos 01 a 04 do plano 22).
 
 Rodar com: cd tool && python -m unittest test_midi_partitura -v
 (ou pytest tool/; sem mido, o arquivo é pulado)
@@ -84,6 +84,14 @@ class LerMidiTest(unittest.TestCase):
                 r = self.ler(trilha((0, mido.MetaMessage("key_signature", key=nome)),
                                     (0, on(60)), (480, off(60))))
                 self.assertEqual(r.armadura, esperado)
+
+    def test_armadura_menor_marca_o_modo(self):
+        r = self.ler(trilha((0, mido.MetaMessage("key_signature", key="Dm")),
+                            (0, on(60)), (480, off(60))))
+        self.assertTrue(r.menor)
+        r = self.ler(trilha((0, mido.MetaMessage("key_signature", key="Eb")),
+                            (0, on(60)), (480, off(60))))
+        self.assertFalse(r.menor)
 
     def test_faixa_nomeada(self):
         r = self.ler(
@@ -255,6 +263,96 @@ class AtribuirTest(unittest.TestCase):
                               if isinstance(e, m.Som)][0] for i in (0, 1)]
         self.assertTrue(sons_por_compasso[0].ligada_depois)
         self.assertTrue(sons_por_compasso[1].ligada_antes)
+
+
+def mesma_pauta(alturas, faixa=0):
+    """Uma nota por tempo, na faixa dada (0 = direita, 1 = esquerda, com mi())."""
+    return [nl((a,), i, 1, faixa) for i, a in enumerate(alturas)]
+
+
+class ClaveTest(unittest.TestCase):
+    def test_caso_comum_direita_sol_esquerda_fa(self):
+        p = m.atribuir([nl((60, 64), 0, 1, 0), nl((48, 52), 0, 1, 1)], mi())
+        m.escolher_claves(p)
+        self.assertEqual((p.direita.clave, p.esquerda.clave), ("sol", "fá"))
+
+    def test_pauta_direita_grave_muda_de_clave(self):
+        # 7 de 10 notas abaixo de 48 é exatamente 70%: não passa, a clave fica em sol.
+        p = m.atribuir(mesma_pauta([36, 40, 43, 36, 40, 43, 36, 64, 64, 64]), mi())
+        m.escolher_claves(p)
+        self.assertEqual(p.direita.clave, "sol")
+        # 8 de 10 é mais de 70%: a clave inverte para fá.
+        p = m.atribuir(mesma_pauta([36, 40, 43, 36, 40, 43, 36, 40, 64, 64]), mi())
+        m.escolher_claves(p)
+        self.assertEqual(p.direita.clave, "fá")
+
+    def test_pauta_esquerda_aguda_muda_de_clave(self):
+        p = m.atribuir(mesma_pauta([76, 79, 84, 76, 79, 84, 76, 79, 84, 76], faixa=1), mi())
+        m.escolher_claves(p)
+        self.assertEqual(p.esquerda.clave, "sol")
+
+
+class ArmaduraTest(unittest.TestCase):
+    def test_armadura_do_arquivo_tem_prioridade(self):
+        p = m.atribuir([nl((66,), 0, 1, 0)], mi())
+        midi = m.Midi(ppq=480, notas=[], compassos=[(0, 4, 4)], armadura=-3, faixas=[],
+                      menor=True)
+        m.escolher_armadura(p, midi)
+        self.assertEqual((p.armadura, p.menor), (-3, True))
+
+    def test_empate_de_semitons_fica_com_menos_acidentes(self):
+        # Nenhum semitom entre as notas: todos os tons empatam em zero, fica dó maior.
+        p = m.atribuir([nl((60,), 0, 1, 0), nl((67,), 1, 1, 0), nl((60,), 2, 1, 0)], mi())
+        m.escolher_armadura(p, mi())
+        self.assertEqual(p.armadura, 0)
+
+    def test_semitons_escolhem_o_tom(self):
+        # Fá sustenido e Sol se sucedem por semitom: cabe em Sol maior (1 acidente) e em
+        # Ré maior (2); empata, e vence Sol maior.
+        p = m.atribuir([nl((66,), 0, 1, 0), nl((67,), 1, 1, 0), nl((66,), 2, 1, 0),
+                        nl((67,), 3, 1, 0)], mi())
+        m.escolher_armadura(p, mi())
+        self.assertEqual(p.armadura, 1)
+
+
+class GrafiaTest(unittest.TestCase):
+    def test_sol_maior_fa_sustenido_da_escala(self):
+        self.assertEqual(m.grafar(66, 1, None), ("F", "#"))
+        self.assertEqual(m.grafar(65, 1, None), ("F", ""))  # fá natural cromático
+
+    def test_mi_bemol_maior_sol_bemol_cromatico(self):
+        self.assertEqual(m.grafar(66, -3, None), ("G", "b"))
+        self.assertEqual(m.grafar(63, -3, None), ("E", "b"))  # mi bemol da escala
+        self.assertEqual(m.grafar(61, -3, None), ("D", "b"))
+
+    def test_re_menor_sensivel_sustenido(self):
+        self.assertEqual(m.grafar(61, -1, None, menor=True), ("C", "#"))
+        self.assertEqual(m.grafar(61, -1, None), ("D", "b"))  # no maior de fá, é ré bemol
+
+    def test_do_maior_sobe_com_sustenido_e_desce_com_bemol(self):
+        self.assertEqual(m.grafar(61, 0, None), ("C", "#"))
+        self.assertEqual(m.grafar(61, 0, 60), ("C", "#"))
+        self.assertEqual(m.grafar(61, 0, 61), ("C", "#"))
+        self.assertEqual(m.grafar(61, 0, 62), ("D", "b"))
+
+    def test_do_bemol_maior_tonica_e_dobrada_nao(self):
+        # Dó♭ (59) é Si3 em som, mas é a tônica de Dó bemol maior: sai como Cb (oitava à parte).
+        self.assertEqual(m.grafar(59, -7, None), ("C", "b"))
+
+    def test_re_sustenido_menor_sensivel_dobrado_vira_natural(self):
+        # Ré sustenido menor teria Dó dobrado sustenido de sensível: fica o Ré natural.
+        self.assertEqual(m.grafar(62, 6, None, menor=True), ("D", ""))
+
+    def test_nunca_dobrado_e_sempre_a_classe_certa(self):
+        for armadura in range(-7, 8):
+            for menor in (False, True):
+                for altura in range(21, 109):
+                    for contexto in (None, altura - 1, altura + 1):
+                        letra, alt = m.grafar(altura, armadura, contexto, menor)
+                        msg = (armadura, menor, altura, contexto, letra, alt)
+                        self.assertIn(alt, ("", "#", "b"), msg)
+                        self.assertEqual((m.PC_LETRA[letra] + m.ALTERACAO[alt]) % 12,
+                                         altura % 12, msg)
 
 
 if __name__ == "__main__":

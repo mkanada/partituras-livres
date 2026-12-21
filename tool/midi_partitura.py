@@ -1,7 +1,8 @@
 """Lê um MIDI de partitura (já na grade) e devolve as notas em ticks inteiros.
 
-Passos 01 a 03 do plano 22: leitura, `limpar` (grade, legato, durações, acordes) e `atribuir`
-(mãos, vozes, pausas e compassos). Clave, armadura e MusicXML vêm nos passos 04 e 05.
+Passos 01 a 04 do plano 22: leitura, `limpar` (grade, legato, durações, acordes), `atribuir`
+(mãos, vozes, pausas e compassos), e `escolher_claves`, `escolher_armadura` e `grafar` (clave,
+armadura e grafia). O MusicXML vem no passo 05.
 
 Regras:
   - Nota: note_on com velocity > 0 e o note_off (ou note_on de velocity 0) de mesma faixa,
@@ -10,7 +11,8 @@ Regras:
   - Nota com fim <= início ganha 1 tick.
   - `faixa` é o índice em `faixas`, que lista só as faixas com notas, na ordem do arquivo.
   - `compassos` começa sempre em tick 0; sem fórmula no arquivo, 4/4.
-  - `armadura` vem da primeira meta key_signature (nº de sustenidos; negativo = bemóis).
+  - `armadura` vem da primeira meta key_signature (nº de sustenidos; negativo = bemóis);
+    `menor` é True quando essa meta é de um tom menor.
 
 Uso: python midi_partitura.py <arquivo.mid>
 """
@@ -44,6 +46,7 @@ class Midi:
     compassos: list[tuple[int, int, int]]  # (tick, numerador, denominador)
     armadura: int | None
     faixas: list[str]
+    menor: bool = False
 
 
 # Armadura pelo nome que o mido dá à meta key_signature. Menor tem a armadura da relativa maior.
@@ -86,6 +89,7 @@ def ler_midi(caminho) -> Midi:
 
     compassos = []
     armadura = None
+    menor = False
     armadura_tick = None
     for track in mid.tracks:
         tick = 0
@@ -96,6 +100,7 @@ def ler_midi(caminho) -> Midi:
             elif msg.type == "key_signature" and (armadura_tick is None or tick < armadura_tick):
                 armadura_tick = tick
                 armadura = _armadura_de(msg.key)
+                menor = msg.key.endswith("m")
     por_tick = {}
     for t, num, den in sorted(compassos, key=lambda c: c[0]):
         por_tick[t] = (t, num, den)  # no mesmo tick, vale a última
@@ -116,7 +121,7 @@ def ler_midi(caminho) -> Midi:
     notas.sort(key=lambda n: (n.inicio, n.altura, n.faixa))
 
     return Midi(ppq=mid.ticks_per_beat, notas=notas, compassos=compassos,
-                armadura=armadura, faixas=faixas)
+                armadura=armadura, faixas=faixas, menor=menor)
 
 
 # Passos por semínima de cada grade candidata, da mais grossa à mais fina: 4 = 1/4
@@ -278,6 +283,7 @@ class Compasso:
 class Pauta:
     nome: str
     vozes_por_compasso: list[list[Voz]]  # mesmo índice de Partitura.compassos
+    clave: str | None = None  # 'sol' ou 'fá', escolhida por escolher_claves
 
     def vozes_max(self) -> int:
         return max((len(vozes) for vozes in self.vozes_por_compasso), default=0)
@@ -288,6 +294,8 @@ class Partitura:
     compassos: list[Compasso]
     direita: Pauta
     esquerda: Pauta
+    armadura: int = 0  # nº de sustenidos (negativo = bemóis), por escolher_armadura
+    menor: bool = False
 
     def vozes_max(self) -> tuple[int, int]:
         """(máximo de vozes na direita, na esquerda)."""
@@ -561,6 +569,144 @@ def atribuir(notas, midi: Midi) -> Partitura:
             vozes_por_compasso.append([_voz(k + 1, v, c) for k, v in enumerate(vozes)])
         pautas[mao] = Pauta(mao, vozes_por_compasso)
     return Partitura(compassos, pautas["direita"], pautas["esquerda"])
+
+
+# --- Passo 04: clave, armadura e grafia ---------------------------------------------------
+
+DO_CENTRAL = 60
+LETRAS = ("C", "D", "E", "F", "G", "A", "B")
+PC_LETRA = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}  # classe da letra natural
+ALTERACAO = {"": 0, "#": 1, "b": -1}
+# Ordem em que a armadura altera as letras: F C G D A E B com sustenido, B E A D G C F com bemol.
+ORDEM_SUSTENIDOS = "FCGDAEB"
+ORDEM_BEMOIS = "BEADGCF"
+# Tônica do tom maior de cada armadura: (letra, alteração).
+TONICA_MAIOR = {
+    0: ("C", ""), 1: ("G", ""), 2: ("D", ""), 3: ("A", ""), 4: ("E", ""), 5: ("B", ""),
+    6: ("F", "#"), 7: ("C", "#"),
+    -1: ("F", ""), -2: ("B", "b"), -3: ("E", "b"), -4: ("A", "b"), -5: ("D", "b"),
+    -6: ("G", "b"), -7: ("C", "b"),
+}
+NATURAIS = {pc: (letra, "") for letra, pc in PC_LETRA.items()}
+# Cromáticas (classe não natural): (nome com sustenido, nome com bemol).
+CROMATICAS = {
+    1: (("C", "#"), ("D", "b")), 3: (("D", "#"), ("E", "b")), 6: (("F", "#"), ("G", "b")),
+    8: (("G", "#"), ("A", "b")), 10: (("A", "#"), ("B", "b")),
+}
+
+
+def _alteracao(delta: int) -> str | None:
+    """'', '#' ou 'b' para um desvio de -1, 0 ou +1 semitom; None para os outros."""
+    return {0: "", 1: "#", -1: "b"}.get((delta + 6) % 12 - 6)
+
+
+def _assinatura(armadura: int) -> dict[str, str]:
+    """Letras alteradas pela armadura, com a alteração de cada uma."""
+    if armadura > 0:
+        return {letra: "#" for letra in ORDEM_SUSTENIDOS[:armadura]}
+    return {letra: "b" for letra in ORDEM_BEMOIS[:-armadura]}
+
+
+def _escala(armadura: int, menor: bool) -> dict[int, tuple[str, str]]:
+    """{classe de altura: (letra, alteração)} dos graus da escala.
+
+    Tom maior: os 7 graus do tom. Menor: os da relativa maior (mesma armadura) mais o sensível,
+    um semitom abaixo da tônica, alterado artificialmente. Sensível que pedisse dobrado
+    (D# menor: Dó##) fica de fora e é escrito como nota cromática.
+    """
+    letra_t, alt_t = TONICA_MAIOR[armadura]
+    inicio = LETRAS.index(letra_t)
+    assinatura = _assinatura(armadura)
+    escala = {}
+    for i in range(7):
+        letra = LETRAS[(inicio + i) % 7]
+        alt = assinatura.get(letra, "")
+        escala[(PC_LETRA[letra] + ALTERACAO[alt]) % 12] = (letra, alt)
+    if menor:
+        # Relativa menor: três semitons abaixo da tônica maior; a sua letra é a 6ª do tom maior.
+        pc_tonica = (PC_LETRA[letra_t] + ALTERACAO[alt_t] - 3) % 12
+        pc_sensivel = (pc_tonica - 1) % 12
+        letra_sensivel = LETRAS[(inicio + 5 - 1) % 7]
+        alt_sensivel = _alteracao(pc_sensivel - PC_LETRA[letra_sensivel])
+        if alt_sensivel is not None:
+            escala[pc_sensivel] = (letra_sensivel, alt_sensivel)
+    return escala
+
+
+def grafar(altura: int, armadura: int, contexto: int | None,
+           menor: bool = False) -> tuple[str, str]:
+    """(letra, alteração) de uma altura na armadura; alteração é '#', 'b' ou '' (sem).
+
+    Nota da escala do tom usa o nome da escala. Cromática: com sustenido se a armadura tem
+    sustenidos, com bemol se tem bemóis; em dó maior, sustenido subindo e bemol descendo, pela
+    altura anterior da mesma voz (`contexto`; sem anterior, ou repetida, sustenido). Não grafa
+    a oitava: ela não sai daqui (Dó♭ de 59 é Dó4, não Dó3), quem escreve a nota a calcula.
+    """
+    pc = altura % 12
+    escala = _escala(armadura, menor)
+    if pc in escala:
+        return escala[pc]
+    if pc in NATURAIS:
+        return NATURAIS[pc]
+    if armadura > 0:
+        sustenido = True
+    elif armadura < 0:
+        sustenido = False
+    else:
+        sustenido = contexto is None or contexto <= altura
+    return CROMATICAS[pc][0 if sustenido else 1]
+
+
+def escolher_claves(partitura: Partitura) -> None:
+    """Clave de cada pauta (`Pauta.clave`, 'sol' ou 'fá').
+
+    Direita em sol e esquerda em fá. A clave inverte só se mais de 70% das notas da pauta ficam
+    a mais de uma oitava do lado errado do dó central: abaixo de 48 na direita, acima de 72 na
+    esquerda.
+    """
+    for pauta, padrao in ((partitura.direita, "sol"), (partitura.esquerda, "fá")):
+        alturas = [a for c in pauta.vozes_por_compasso for voz in c for e in voz.eventos
+                   if isinstance(e, Som) for a in e.alturas]
+        if padrao == "sol":
+            fora = sum(1 for a in alturas if a < DO_CENTRAL - 12)
+        else:
+            fora = sum(1 for a in alturas if a > DO_CENTRAL + 12)
+        invertida = bool(alturas) and 10 * fora > 7 * len(alturas)
+        pauta.clave = ("fá" if padrao == "sol" else "sol") if invertida else padrao
+
+
+def _pares_de_semitom(partitura: Partitura) -> list[tuple[int, int]]:
+    """Classes de altura (a, b) de cada par de notas que se sucedem por um semitom, de um
+    ataque para o seguinte (as duas mãos juntas; ligadas não são ataques)."""
+    ataques: dict[Fraction, set[int]] = {}
+    for pauta in (partitura.direita, partitura.esquerda):
+        for c in pauta.vozes_por_compasso:
+            for voz in c:
+                for e in voz.eventos:
+                    if isinstance(e, Som) and not e.ligada_antes:
+                        ataques.setdefault(e.inicio, set()).update(e.alturas)
+    grupos = [ataques[t] for t in sorted(ataques)]
+    return [(x % 12, y % 12) for antes, depois in zip(grupos, grupos[1:])
+            for x in antes for y in depois if abs(x - y) == 1]
+
+
+def escolher_armadura(partitura: Partitura, midi: Midi) -> None:
+    """Armadura e modo em `partitura.armadura` e `partitura.menor`.
+
+    Vale a armadura do arquivo. Sem ela, a dos 15 tons (de -7 a 7) em que mais pares de semitom
+    caem dentro da escala; empate vai para a de menos acidentes.
+    """
+    if midi.armadura is not None:
+        partitura.armadura, partitura.menor = midi.armadura, midi.menor
+        return
+    pares = _pares_de_semitom(partitura)
+
+    def pontos(armadura: int) -> int:
+        escala = _escala(armadura, False)
+        return sum(1 for a, b in pares if a in escala and b in escala)
+
+    partitura.armadura = min(range(-7, 8), key=lambda k: (-pontos(k), abs(k), k))
+    partitura.menor = False
 
 
 def main(argv=None) -> int:
