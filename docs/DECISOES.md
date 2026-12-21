@@ -255,6 +255,27 @@ de código.
   plugins do Firebase para o APK, sem configuração. O app não os usa; antes da
   Play, conferir que nada inicializa esses plugins (ou separar o pacote).
 
+## D18 — Aceitar fontes CC BY-NC-SA, só se o app seguir gratuito (2026-12-21)
+
+**Decisão do Maurício:** podem entrar obras (MIDI e partituras geradas) de
+fontes sob CC BY-NC-SA, como MAESTRO e PianoCoRe. O app **não terá anúncios nem
+cobrará pelas partituras**.
+
+- **Isto amplia a D1**, que só admitia `no_license_conflict`. A D1 continua
+  valendo para o PDMX.
+- **NC:** vale enquanto o app for gratuito e sem anúncios. Se isso mudar
+  (anúncio, versão paga, venda do app), as obras NC-SA têm de sair do acervo.
+- **SA:** as partituras geradas a partir delas são obras derivadas e saem em
+  CC BY-NC-SA, com atribuição. Não podem ir misturadas, como se fossem CC0, no
+  mesmo pacote do PDMX: precisam de marca de licença própria no índice, para o
+  app poder separá-las (e retirá-las) e mostrar a licença de cada obra.
+- O código continua MIT (D9); só os dados dessas fontes têm a licença NC-SA.
+- **A conferir antes de usar:** a licença exata de cada fonte na página
+  original (o PianoCoRe apareceu como NC-SA e como BY em lugares diferentes) e
+  se as obras estão em domínio público. Também a regra da Google Play sobre
+  conteúdo NC.
+- Ainda não há passo no plano; o próximo é um piloto de MIDI para partitura.
+
 ---
 
 ## Licença dos dados
