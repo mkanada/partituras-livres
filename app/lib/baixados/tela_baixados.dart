@@ -11,9 +11,11 @@ import '../download/queue.dart';
 import '../viewer/tela_partitura.dart';
 import '../l10n/gerado/app_localizations.dart';
 
-/// Tela "Baixados" (passos 15 e 16): os arquivos da fila, com "Abrir com…",
-/// "Compartilhar" (um ou vários) e "Apagar". Na aba inferior ([embutida]), sem
-/// a barra do topo da tela própria.
+/// Tela "Baixados" (passos 15, 16 e 20): uma linha por obra, com os formatos
+/// (MXL, MIDI) dentro, em três seções: na fila, com erro e salvos. Puxar a
+/// lista para baixo recarrega. O toque longo entra no modo de seleção (só
+/// então aparecem as caixas de marcar) para compartilhar várias de uma vez.
+/// Na aba inferior ([embutida]), sem a barra do topo da tela própria.
 class TelaBaixados extends StatefulWidget {
   const TelaBaixados({super.key, required this.fila, this.embutida = false});
 
@@ -24,9 +26,41 @@ class TelaBaixados extends StatefulWidget {
   State<TelaBaixados> createState() => _TelaBaixadosState();
 }
 
+/// Uma obra numa seção: os arquivos dela que estão naquela situação.
+class _Grupo {
+  _Grupo(this.obraId, this.secao);
+
+  final int obraId;
+  final _Secao secao;
+  final List<ItemDownload> itens = [];
+
+  /// O nome da obra, tirado do nome do primeiro arquivo.
+  String get titulo => p.basenameWithoutExtension(itens.first.caminho);
+
+  ItemDownload? get mxl {
+    for (final i in itens) {
+      if (i.tipo == 'mxl') return i;
+    }
+    return null;
+  }
+
+  /// Chave do grupo para a seleção.
+  String get chave => '$obraId-${secao.name}';
+}
+
+enum _Secao { fila, erro, salvos }
+
+_Secao _secaoDe(Situacao s) => switch (s) {
+  Situacao.aguardando || Situacao.baixando => _Secao.fila,
+  Situacao.erro => _Secao.erro,
+  Situacao.ok => _Secao.salvos,
+};
+
 class _TelaBaixadosState extends State<TelaBaixados> {
   List<ItemDownload> _itens = [];
-  final Set<int> _marcados = {};
+
+  /// Grupos salvos marcados ([_Grupo.chave]). Vazio = fora do modo de seleção.
+  final Set<String> _marcados = {};
   StreamSubscription<void>? _sub;
 
   @override
@@ -48,20 +82,33 @@ class _TelaBaixadosState extends State<TelaBaixados> {
     setState(() {
       _itens = lista;
       // Só fica marcado o que ainda está salvo.
-      _marcados.removeWhere(
-        (id) => !lista.any((i) => i.id == id && i.situacao == Situacao.ok),
-      );
+      final salvos = _agrupar(lista)
+          .where((g) => g.secao == _Secao.salvos)
+          .map((g) => g.chave)
+          .toSet();
+      _marcados.removeWhere((c) => !salvos.contains(c));
     });
   }
 
-  List<ItemDownload> get _salvos =>
-      _itens.where((i) => i.situacao == Situacao.ok).toList();
+  /// Os grupos, na ordem da fila: uma obra por seção.
+  static List<_Grupo> _agrupar(List<ItemDownload> itens) {
+    final grupos = <String, _Grupo>{};
+    for (final i in itens) {
+      final secao = _secaoDe(i.situacao);
+      final g = grupos.putIfAbsent(
+        '${i.obraId}-${secao.name}',
+        () => _Grupo(i.obraId, secao),
+      );
+      g.itens.add(i);
+    }
+    return grupos.values.toList();
+  }
 
-  bool get _temErro => _itens.any((i) => i.situacao == Situacao.erro);
+  bool get _selecionando => _marcados.isNotEmpty;
 
-  void _alternar(ItemDownload item) {
+  void _alternar(_Grupo g) {
     setState(() {
-      if (!_marcados.remove(item.id)) _marcados.add(item.id);
+      if (!_marcados.remove(g.chave)) _marcados.add(g.chave);
     });
   }
 
@@ -115,13 +162,17 @@ class _TelaBaixadosState extends State<TelaBaixados> {
     }
   }
 
-  Future<void> _apagar(ItemDownload item) async {
+  Future<void> _apagar(_Grupo g) async {
     final l = AppLocalizations.of(context);
     final confirma = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l.baixadosApagarTitulo),
-        content: Text(l.baixadosApagarCorpo(p.basename(item.caminho))),
+        content: Text(
+          l.baixadosApagarCorpo(
+            g.itens.map((i) => p.basename(i.caminho)).join('\n'),
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -136,7 +187,9 @@ class _TelaBaixadosState extends State<TelaBaixados> {
     );
     if (confirma != true) return;
     try {
-      await widget.fila.remover(item.id);
+      for (final i in g.itens) {
+        await widget.fila.remover(i.id);
+      }
     } catch (e, pilha) {
       DiagLog.erro('apagar download', e, pilha);
       if (mounted) _avisar(l.apagarErro('$e'));
@@ -153,6 +206,9 @@ class _TelaBaixadosState extends State<TelaBaixados> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  static String _formato(AppLocalizations l, ItemDownload i) =>
+      i.tipo == 'mxl' ? l.formatoMxl : l.formatoMidi;
+
   static String _rotulo(AppLocalizations l, ItemDownload i) =>
       switch (i.situacao) {
         Situacao.aguardando => l.situacaoNaFila,
@@ -165,49 +221,70 @@ class _TelaBaixadosState extends State<TelaBaixados> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final marcados = _salvos.where((i) => _marcados.contains(i.id)).toList();
-    final acoes = Row(
+    final grupos = _agrupar(_itens);
+    final marcados = [
+      for (final g in grupos)
+        if (_marcados.contains(g.chave)) ...g.itens,
+    ];
+    final lista = RefreshIndicator(
+      onRefresh: _recarregar,
+      child: grupos.isEmpty
+          ? ListView(
+              // Rolável mesmo vazia, para o puxar funcionar.
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(l.baixadosVazio, textAlign: TextAlign.center),
+                ),
+              ],
+            )
+          : ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                for (final (secao, titulo) in [
+                  (_Secao.fila, l.baixadosSecaoFila),
+                  (_Secao.erro, l.baixadosSecaoErro),
+                  (_Secao.salvos, l.baixadosSecaoSalvos),
+                ])
+                  if (grupos.any((g) => g.secao == secao)) ...[
+                    _cabecalho(titulo),
+                    for (final g in grupos)
+                      if (g.secao == secao) _linha(l, g),
+                  ],
+              ],
+            ),
+    );
+    final barraSelecao = Row(
       children: [
+        IconButton(
+          tooltip: l.cancelarSelecao,
+          icon: const Icon(Icons.close),
+          onPressed: () => setState(_marcados.clear),
+        ),
         Expanded(
           child: Text(
-            _marcados.isEmpty ? '' : l.selecionadas(_marcados.length),
+            l.selecionadas(_marcados.length),
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
-        if (_marcados.isNotEmpty)
-          IconButton(
-            tooltip: l.baixadosCompartilharSel,
-            icon: const Icon(Icons.share),
-            onPressed: () => _compartilhar(marcados),
-          ),
-        if (_temErro)
-          IconButton(
-            tooltip: l.baixadosTentarNovo,
-            icon: const Icon(Icons.refresh),
-            onPressed: _tentarDeNovo,
-          ),
+        IconButton(
+          tooltip: l.baixadosCompartilharSel,
+          icon: const Icon(Icons.share),
+          onPressed: () => _compartilhar(marcados),
+        ),
       ],
     );
-    final lista = _itens.isEmpty
-        ? Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(l.baixadosVazio, textAlign: TextAlign.center),
-            ),
-          )
-        : ListView.builder(
-            itemCount: _itens.length,
-            itemBuilder: (_, n) => _linha(l, _itens[n]),
-          );
     if (widget.embutida) {
       return SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
-              child: acoes,
-            ),
+            if (_selecionando)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                child: barraSelecao,
+              ),
             Expanded(child: lista),
           ],
         ),
@@ -216,20 +293,14 @@ class _TelaBaixadosState extends State<TelaBaixados> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          _marcados.isEmpty ? l.navDownloads : l.selecionadas(_marcados.length),
+          _selecionando ? l.selecionadas(_marcados.length) : l.navDownloads,
         ),
         actions: [
-          if (_marcados.isNotEmpty)
+          if (_selecionando)
             IconButton(
               tooltip: l.baixadosCompartilharSel,
               icon: const Icon(Icons.share),
               onPressed: () => _compartilhar(marcados),
-            ),
-          if (_temErro)
-            IconButton(
-              tooltip: l.baixadosTentarNovo,
-              icon: const Icon(Icons.refresh),
-              onPressed: _tentarDeNovo,
             ),
         ],
       ),
@@ -237,73 +308,137 @@ class _TelaBaixadosState extends State<TelaBaixados> {
     );
   }
 
-  Widget _linha(AppLocalizations l, ItemDownload item) {
-    final salvo = item.situacao == Situacao.ok;
-    return ListTile(
-      leading: salvo
-          ? Checkbox(
-              value: _marcados.contains(item.id),
-              onChanged: (_) => _alternar(item),
-            )
-          : Icon(
-              item.situacao == Situacao.erro
-                  ? Icons.error_outline
-                  : Icons.hourglass_empty,
-              color: item.situacao == Situacao.erro
-                  ? Theme.of(context).colorScheme.error
-                  : null,
+  Widget _cabecalho(String titulo) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+    child: Text(
+      titulo,
+      style: Theme.of(context).textTheme.titleSmall
+          ?.copyWith(color: Theme.of(context).colorScheme.primary),
+    ),
+  );
+
+  /// Os formatos do grupo, cada um num selo, e a situação do primeiro.
+  Widget _subtitulo(AppLocalizations l, _Grupo g) {
+    final tema = Theme.of(context);
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final i in g.itens)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(
+              color: tema.colorScheme.secondaryContainer,
+              borderRadius: BorderRadius.circular(6),
             ),
-      title: Text(
-        p.basenameWithoutExtension(item.caminho),
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Text(
-        '${item.tipo == 'mxl' ? l.formatoMxl : l.formatoMidi} • ${_rotulo(l, item)}',
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 12),
-      ),
-      onTap: salvo ? () => _alternar(item) : null,
-      trailing: salvo
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (item.tipo == 'mxl')
-                  IconButton(
-                    tooltip: l.verPlay,
-                    icon: const Icon(Icons.play_arrow),
-                    onPressed: () => _verPartitura(item, tocar: true),
-                  ),
-                PopupMenuButton<String>(
-                  tooltip: l.baixadosAcoes,
-                  onSelected: (acao) => switch (acao) {
-                    'abrir' => _abrirCom(item),
-                    'ver' => Future<void>(() => _verPartitura(item)),
-                    'compartilhar' => _compartilhar([item]),
-                    _ => _apagar(item),
-                  },
-                  itemBuilder: (_) => [
-                    if (item.tipo == 'mxl')
-                      PopupMenuItem(
-                        value: 'ver',
-                        child: Text(l.baixadosVerPartitura),
+            child: Text(
+              _formato(l, i),
+              style: tema.textTheme.labelSmall?.copyWith(
+                color: tema.colorScheme.onSecondaryContainer,
+              ),
+            ),
+          ),
+        Text(
+          _rotulo(l, g.itens.first),
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 12),
+        ),
+      ],
+    );
+  }
+
+  Widget _linha(AppLocalizations l, _Grupo g) {
+    final tema = Theme.of(context);
+    final titulo = Text(g.titulo, overflow: TextOverflow.ellipsis);
+    switch (g.secao) {
+      case _Secao.fila:
+        return ListTile(
+          leading: const Icon(Icons.hourglass_empty),
+          title: titulo,
+          subtitle: _subtitulo(l, g),
+        );
+      case _Secao.erro:
+        return ListTile(
+          leading: Icon(Icons.error_outline, color: tema.colorScheme.error),
+          title: titulo,
+          subtitle: _subtitulo(l, g),
+          trailing: TextButton(
+            onPressed: _tentarDeNovo,
+            child: Text(l.tentarDeNovo),
+          ),
+        );
+      case _Secao.salvos:
+        final mxl = g.mxl;
+        final marcado = _marcados.contains(g.chave);
+        return ListTile(
+          selected: marcado,
+          leading: _selecionando
+              ? Checkbox(value: marcado, onChanged: (_) => _alternar(g))
+              : const Icon(Icons.description_outlined),
+          title: titulo,
+          subtitle: _subtitulo(l, g),
+          onLongPress: () => _alternar(g),
+          onTap: () {
+            if (_selecionando) {
+              _alternar(g);
+            } else if (mxl != null) {
+              _verPartitura(mxl);
+            } else {
+              _abrirCom(g.itens.first);
+            }
+          },
+          trailing: _selecionando
+              ? null
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (mxl != null)
+                      IconButton(
+                        tooltip: l.verPlay,
+                        icon: const Icon(Icons.play_arrow),
+                        onPressed: () => _verPartitura(mxl, tocar: true),
                       ),
-                    PopupMenuItem(
-                      value: 'abrir',
-                      child: Text(l.baixadosAbrirCom),
-                    ),
-                    PopupMenuItem(
-                      value: 'compartilhar',
-                      child: Text(l.baixadosCompartilhar),
-                    ),
-                    PopupMenuItem(
-                      value: 'apagar',
-                      child: Text(l.baixadosApagar),
+                    PopupMenuButton<String>(
+                      tooltip: l.baixadosAcoes,
+                      onSelected: (acao) {
+                        if (acao == 'ver' && mxl != null) {
+                          _verPartitura(mxl);
+                        } else if (acao == 'compartilhar') {
+                          _compartilhar(g.itens);
+                        } else if (acao == 'apagar') {
+                          _apagar(g);
+                        } else if (acao.startsWith('abrir:')) {
+                          final id = int.parse(acao.substring(6));
+                          _abrirCom(g.itens.firstWhere((i) => i.id == id));
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        if (mxl != null)
+                          PopupMenuItem(
+                            value: 'ver',
+                            child: Text(l.baixadosVerPartitura),
+                          ),
+                        for (final i in g.itens)
+                          PopupMenuItem(
+                            value: 'abrir:${i.id}',
+                            child: Text(
+                              '${l.baixadosAbrirCom} (${_formato(l, i)})',
+                            ),
+                          ),
+                        PopupMenuItem(
+                          value: 'compartilhar',
+                          child: Text(l.baixadosCompartilhar),
+                        ),
+                        PopupMenuItem(
+                          value: 'apagar',
+                          child: Text(l.baixadosApagar),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            )
-          : null,
-    );
+        );
+    }
   }
 }
