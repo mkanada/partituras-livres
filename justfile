@@ -63,20 +63,24 @@ bundle:
     cd {{ app }} && flutter build appbundle --release
     @ls -lh {{ app }}/build/app/outputs/bundle/release/*.aab
 
-# Gera as capturas de TODAS as telas do app, em pé e deitado.
+# Gera as capturas de TODAS as telas do app, em pé e deitado, nos temas
+# claro e escuro.
 #
 # Celular em pé (360×800 dp) e deitado (800×360 dp), a 3 px por dp (1080×2400 e
-# 2400×1080). Saem em dist/telas/<idioma>/<vertical|horizontal>/NN-nome.png,
+# 2400×1080). Saem em dist/telas/<idioma>/<tema>/<vertical|horizontal>/NN-nome.png,
 # fora do git. Parâmetros: idiomas ("pt,en", "pt" ou "en"), indice (index.sqlite;
-# por padrão dist/index.sqlite, ou o índice de teste de 12 obras se não existir)
-# e saida. Exemplos:  just telas  |  just telas pt  |  just telas pt,en dist/index.sqlite /tmp/telas
+# por padrão dist/index.sqlite, ou o índice de teste de 12 obras se não existir),
+# saida e temas ("claro,escuro", "claro" ou "escuro"). Cada rodada apaga só as
+# pastas dos idiomas e temas que gera.
+# Exemplos:  just telas  |  just telas pt  |  just telas pt "" "" escuro
 
-[doc('Gera as capturas de TODAS as telas, em pé e deitado, em pt e en (dist/telas)')]
-telas idiomas="pt,en" indice="" saida="":
+[doc('Gera as capturas de TODAS as telas, em pé e deitado, pt e en, claro e escuro (dist/telas)')]
+telas idiomas="pt,en" indice="" saida="" temas="claro,escuro":
     #!/usr/bin/env bash
     set -euo pipefail
     cd {{ app }}
     export TELAS_IDIOMAS="{{ idiomas }}"
+    export TELAS_TEMAS="{{ temas }}"
     [[ -n "{{ indice }}" ]] && export TELAS_INDICE="$(realpath "{{ indice }}")"
     [[ -n "{{ saida }}" ]] && export TELAS_SAIDA="$(realpath -m "{{ saida }}")"
     if [[ -f "{{ verovio }}" ]]; then

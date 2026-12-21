@@ -49,14 +49,15 @@ O `justfile` da raiz reúne os comandos mais usados; `just` sozinho lista todos.
 | `just tudo` | análise, testes do app e testes de `tool/` (antes de um commit) |
 | `just testes` / `just analisar` / `just formatar` | cada uma sozinha |
 | `just apk` / `just bundle` | APK por arquitetura / app bundle de release |
-| `just telas` | capturas de **todas as telas**, em pé e deitado, em pt e en |
+| `just telas` | capturas de **todas as telas**, em pé e deitado, em pt e en, claro e escuro |
 | `just testes-tool` / `just testes-dart-tool` | testes de `tool/` (Python e Dart) |
 | `just amostra` | baixa amostras por `Range` da release de dados e confere |
 | `just l10n` / `just visualizador` | regera os textos / prepara o Verovio e o som |
 
-`just telas [idiomas] [indice] [saida]` grava `dist/telas/<idioma>/<vertical|horizontal>/NN-nome.png`
-(360×800 dp e 800×360 dp, a 3 px por dp; 14 telas por combinação, em torno de 1
-minuto). Usa `dist/index.sqlite` se existir, senão o índice de teste de 12 obras.
+`just telas [idiomas] [indice] [saida] [temas]` grava
+`dist/telas/<idioma>/<tema>/<vertical|horizontal>/NN-nome.png` (360×800 dp e
+800×360 dp, a 3 px por dp; umas 16 telas por combinação, em torno de 2
+minutos). Cada rodada apaga só as pastas dos idiomas e temas que gera. Usa `dist/index.sqlite` se existir, senão o índice de teste de 12 obras.
 A tela da partitura precisa do `libverovio.so` (`VEROVIO_LIBRARY_PATH`; o padrão
 do `justfile` é o caminho do fork em `~/rust_projects`).
 

@@ -46,7 +46,7 @@ PDMX no celular, com o nível de dificuldade de cada uma.
      `renderToMIDI`, `renderToTimemap`, `renderToPAE`, `getMEI`, `getHumdrum`.
 - Comandos do dia a dia no `justfile` da raiz (`just` lista): `just tudo`
   (análise + testes), `just apk`, `just telas` (capturas de todas as telas, em
-  pé e deitado, pt e en, em `dist/telas/`) etc. Prefira as receitas a montar o
+  pé e deitado, pt e en, claro e escuro, em `dist/telas/`) etc. Prefira as receitas a montar o
   comando à mão. Tela nova entra em `app/screenshots/gerar_telas_test.dart`.
 - Dados grandes (`PDMX.csv`, `*.tar.gz`, `dist/`) não vão para o git.
 - Não colocar dados pessoais (ex.: destino do Hermes) nos arquivos do projeto.
