@@ -246,7 +246,7 @@ def test_meta_tem_versao_contagens_e_credito(entrada):
     src, out = entrada
     _rodar(src, out, "--base-url", "http://localhost:8080/")
     meta = dict(_banco(out).execute("SELECT key, value FROM meta").fetchall())
-    assert meta["dataset_version"] == "pdmx-v9-piano-1"
+    assert meta["dataset_version"] == "pdmx-v9-piano-2"
     assert meta["works"] == "3"
     assert meta["works_mxl"] == "2"
     assert meta["works_mid"] == "3"
@@ -263,7 +263,7 @@ def test_gz_e_manifest_batem_com_o_banco(entrada):
     assert banco.startswith(b"SQLite format 3\x00")
 
     manifesto = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
-    assert manifesto["dataset_version"] == "pdmx-v9-piano-1"
+    assert manifesto["dataset_version"] == "pdmx-v9-piano-2"
     assert manifesto["index"] == {
         "url": "index.sqlite.gz",
         "sha256": hashlib.sha256(gz.read_bytes()).hexdigest(),
@@ -450,8 +450,12 @@ def test_indice_real_tem_so_as_obras_de_piano():
     con = sqlite3.connect(REAL)
     with open(PIANO, newline="", encoding="utf-8") as f:
         piano = {r["hash"] for r in csv.DictReader(f)}
-    hashes = {h for (h,) in con.execute("SELECT hash FROM works")}
+    hashes = {h for (h,) in con.execute("SELECT hash FROM works WHERE source = 'PDMX'")}
     assert hashes == piano
+    # as do Mutopia (passo 19) vêm de mutopia-piano.csv
+    with open(PIANO.parent / "mutopia-piano.csv", newline="", encoding="utf-8") as f:
+        mutopia = {r["hash"] for r in csv.DictReader(f)}
+    assert {h for (h,) in con.execute("SELECT hash FROM works WHERE source != 'PDMX'")} == mutopia
     assert con.execute("SELECT count(*) FROM works WHERE mxl_shard IS NULL").fetchone()[0] == 0
 
 
@@ -459,7 +463,7 @@ def test_indice_real_tem_so_as_obras_de_piano():
 def test_indice_real_niveis_e_meta():
     con = sqlite3.connect(REAL)
     meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
-    assert meta["dataset_version"] == "pdmx-v9-piano-1"
+    assert meta["dataset_version"] == "pdmx-v9-piano-2"
     assert meta["schema_version"] == "3"
     assert meta["level_criterion"].startswith("D16")
     fora = con.execute(

@@ -247,9 +247,8 @@ com pouca coisa hoje: Burgmüller (19 lá, 5 aqui), Dussek (6 e 1), Kuhlau (3 e 
 
 1. **Vale o esforço por até ~600 peças?** Recomendação: fazer a tarefa 1, que é
    barata, e decidir com o número na mão.
-2. **Quais licenças?** Recomendação: começar pelas 386 em domínio público. As
-   CC BY e BY-SA entram quando a ficha mostrar o crédito. Hoje o catálogo só tem
-   CC0 e domínio público.
+2. **Quais licenças?** **Todas** (decidido em 2026-12-20): domínio público, CC BY
+   e CC BY-SA. A ficha mostra licença e crédito, e o MusicXML os leva embutidos.
 3. **Licença do `ly2mxml`:** o repositório é público e não tem `LICENSE`.
    Sugestão: MIT, como este (D9). Não impede o uso aqui, já que nada dele vai no
    app.
