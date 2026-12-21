@@ -1,7 +1,13 @@
-// Tela "Ver partitura" (passo 16b): a gravura do MXL baixado, com as setas de
-// página e a barra de tocar. A cola está em `VisualizadorCubit`; aqui só a
-// montagem. A caixa da partitura é a área da tela, medida no `build` (como no
-// zywny): girar o aparelho regrava a partitura na caixa nova.
+// Tela "Ver partitura" (passos 16b e 20): a gravura do MXL baixado, no mesmo
+// desenho do zywny. A partitura ocupa quase tudo; em cima, uma faixa fina com
+// o ✕ e o título; à direita, a coluna de controles (tocar, voltar ao início,
+// página e velocidade), em pé e deitado. Os botões de página são os quartos
+// de círculo do zywny-comum (`ScorePager`), nos cantos de baixo da partitura,
+// e somem enquanto toca (a haste vira a página).
+//
+// A cola está em `VisualizadorCubit`; aqui só a montagem. A caixa da
+// partitura é a área livre, medida no `build` (como no zywny): girar o
+// aparelho regrava a partitura na caixa nova.
 
 import 'package:flutter/material.dart';
 import 'package:score_bridge/score_bridge.dart';
@@ -11,6 +17,12 @@ import 'package:zywny_comum/ui/score_paging.dart';
 import '../l10n/gerado/app_localizations.dart';
 import 'visualizador_cubit.dart';
 import 'visualizador_estado.dart';
+
+/// Largura da coluna de controles, à direita.
+const larguraColunaControles = 88.0;
+
+/// Altura da faixa do topo (✕ e título).
+const alturaFaixaPartitura = 48.0;
 
 class TelaPartitura extends StatelessWidget {
   const TelaPartitura({
@@ -24,7 +36,7 @@ class TelaPartitura extends StatelessWidget {
   /// O MXL baixado (cópia do app).
   final String caminho;
 
-  /// Nome que aparece na barra do topo.
+  /// Nome que aparece na faixa do topo.
   final String titulo;
 
   /// Começa a tocar ao abrir (ver `VisualizadorCubit.tocarAoAbrir`).
@@ -38,9 +50,23 @@ class TelaPartitura extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final filho = Scaffold(
-      appBar: AppBar(title: Text(titulo, overflow: TextOverflow.ellipsis)),
-      body: const _Corpo(),
-      bottomNavigationBar: const _BarraTocar(),
+      body: SafeArea(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Faixa(titulo: titulo),
+                  const Expanded(child: _Corpo()),
+                ],
+              ),
+            ),
+            const _ColunaControles(),
+          ],
+        ),
+      ),
     );
     final pronto = cubit;
     if (pronto != null) {
@@ -50,6 +76,43 @@ class TelaPartitura extends StatelessWidget {
       create: (_) =>
           VisualizadorCubit(caminho: caminho, tocarAoAbrir: tocarAoAbrir),
       child: filho,
+    );
+  }
+}
+
+/// A faixa fina do topo: ✕ e o título.
+class _Faixa extends StatelessWidget {
+  const _Faixa({required this.titulo});
+
+  final String titulo;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Material(
+      color: tema.colorScheme.surfaceContainerLow,
+      child: SizedBox(
+        height: alturaFaixaPartitura,
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: AppLocalizations.of(context).verFechar,
+              icon: const Icon(Icons.close),
+              onPressed: () => Navigator.maybePop(context),
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                titulo,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: tema.textTheme.titleMedium,
+              ),
+            ),
+            const SizedBox(width: 12),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -127,161 +190,127 @@ class _Partitura extends StatelessWidget {
     final virada = ScorePageTurn.of(documento);
     return Stack(
       children: [
-        ScoreView(
-          document: documento,
-          controller: cubit.scoreCubit,
-          viewController: cubit.viewCubit,
-          initialPage: paginaInicial,
-          backgroundColor: Colors.white,
-          onPageChanged: cubit.paginaMudou,
-          curtain: cubit.cortina,
-          barWidth: virada.barWidth,
-          revealBlurSigma: virada.revealBlurSigma,
-          maxSweepDuration: virada.maxSweepDuration,
+        Positioned.fill(
+          child: ScoreView(
+            document: documento,
+            controller: cubit.scoreCubit,
+            viewController: cubit.viewCubit,
+            initialPage: paginaInicial,
+            backgroundColor: Colors.white,
+            onPageChanged: cubit.paginaMudou,
+            curtain: cubit.cortina,
+            barWidth: virada.barWidth,
+            revealBlurSigma: virada.revealBlurSigma,
+            maxSweepDuration: virada.maxSweepDuration,
+          ),
         ),
-        // As setas de página só aparecem parado e com mais de uma página
-        // (como no zywny): tocando, a própria música vira as páginas, com a
-        // haste animada. As setas, essas, viram sem animação.
-        BlocBuilder<VisualizadorCubit, VisualizadorEstado>(
-          buildWhen: (a, b) =>
-              a.pagina != b.pagina ||
-              a.paginas != b.paginas ||
-              a.tocando != b.tocando,
-          builder: (context, estado) {
-            if (estado.tocando || estado.paginas < 2) {
-              return const SizedBox.shrink();
-            }
-            return Stack(
-              children: [
-                Positioned(
-                  left: 0,
-                  bottom: 0,
-                  child: _SetaPagina(
-                    icone: Icons.chevron_left,
-                    dica: AppLocalizations.of(context).verPaginaAnterior,
-                    onPressed: estado.pagina > 0 ? cubit.paginaAnterior : null,
-                  ),
-                ),
-                Positioned(
-                  right: 0,
-                  bottom: 0,
-                  child: _SetaPagina(
-                    icone: Icons.chevron_right,
-                    dica: AppLocalizations.of(context).verProximaPagina,
-                    onPressed: estado.pagina < estado.paginas - 1
-                        ? cubit.proximaPagina
-                        : null,
-                  ),
-                ),
-              ],
-            );
-          },
+        // Os quartos de círculo do zywny, nos cantos de baixo. Somem tocando
+        // (a haste vira a página) e com uma página só. Viram sem animação.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: BlocBuilder<VisualizadorCubit, VisualizadorEstado>(
+            buildWhen: (a, b) =>
+                a.paginas != b.paginas || a.tocando != b.tocando,
+            builder: (context, estado) => ScorePager(
+              controller: cubit.viewCubit,
+              pageCount: estado.paginas,
+              animated: estado.tocando,
+            ),
+          ),
         ),
       ],
     );
   }
 }
 
-class _SetaPagina extends StatelessWidget {
-  const _SetaPagina({
-    required this.icone,
-    required this.dica,
-    required this.onPressed,
-  });
-
-  final IconData icone;
-  final String dica;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.9),
-      shape: const CircleBorder(),
-      elevation: 2,
-      child: IconButton(tooltip: dica, icon: Icon(icone), onPressed: onPressed),
-    );
-  }
-}
-
-/// Altura da linha de botões da barra de tocar.
-const _alturaBotoes = 64.0;
-
-/// Tocar, voltar ao início e velocidade, e a página. Desligada enquanto a
-/// partitura não está pronta ou quando ela não tem música para tocar.
-class _BarraTocar extends StatelessWidget {
-  const _BarraTocar();
+/// A coluna da direita: tocar, voltar ao início, página e velocidade.
+/// Desligada enquanto a partitura não está pronta ou quando ela não tem
+/// música para tocar.
+class _ColunaControles extends StatelessWidget {
+  const _ColunaControles();
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final tema = Theme.of(context);
     final cubit = context.read<VisualizadorCubit>();
-    return SafeArea(
-      child: BlocBuilder<VisualizadorCubit, VisualizadorEstado>(
-        builder: (context, estado) {
-          final podeTocar =
-              estado.situacao == SituacaoVisualizador.pronta &&
-              estado.temMusica;
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (estado.paginas > 1)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    l.verPagina('${estado.pagina + 1}', '${estado.paginas}'),
-                    style: Theme.of(context).textTheme.bodySmall,
+    return Material(
+      key: const Key('coluna-controles'),
+      color: tema.colorScheme.surfaceContainerLow,
+      child: SizedBox(
+        width: larguraColunaControles,
+        child: BlocBuilder<VisualizadorCubit, VisualizadorEstado>(
+          builder: (context, estado) {
+            final podeTocar =
+                estado.situacao == SituacaoVisualizador.pronta &&
+                estado.temMusica;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                children: [
+                  IconButton.filled(
+                    tooltip: estado.tocando ? l.verPausa : l.verPlay,
+                    iconSize: 32,
+                    icon: Icon(estado.tocando ? Icons.pause : Icons.play_arrow),
+                    onPressed: podeTocar ? cubit.alternarTocar : null,
                   ),
-                ),
-              if (estado.semSom)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    l.verSemSom,
-                    style: Theme.of(context).textTheme.bodySmall,
-                    textAlign: TextAlign.center,
+                  const SizedBox(height: 16),
+                  IconButton(
+                    tooltip: l.verVoltarInicio,
+                    icon: const Icon(Icons.first_page),
+                    onPressed: podeTocar ? cubit.voltarAoInicio : null,
                   ),
-                ),
-              SizedBox(
-                height: _alturaBotoes,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    IconButton(
-                      tooltip: l.verVoltarInicio,
-                      icon: const Icon(Icons.first_page),
-                      onPressed: podeTocar ? cubit.voltarAoInicio : null,
-                    ),
-                    IconButton.filled(
-                      tooltip: estado.tocando ? l.verPausa : l.verPlay,
-                      iconSize: 32,
-                      icon: Icon(
-                        estado.tocando ? Icons.pause : Icons.play_arrow,
+                  if (estado.paginas > 1) ...[
+                    const SizedBox(height: 16),
+                    Tooltip(
+                      message: l.verPagina(
+                        '${estado.pagina + 1}',
+                        '${estado.paginas}',
                       ),
-                      onPressed: podeTocar ? cubit.alternarTocar : null,
-                    ),
-                    PopupMenuButton<double>(
-                      tooltip: l.verVelocidade,
-                      enabled: podeTocar,
-                      onSelected: cubit.mudarVelocidade,
-                      itemBuilder: (_) => [
-                        for (final v in kVelocidades)
-                          PopupMenuItem(
-                            value: v,
-                            child: Text(_rotuloVelocidade(v)),
-                          ),
-                      ],
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(_rotuloVelocidade(estado.velocidade)),
+                      child: Text(
+                        '${estado.pagina + 1} / ${estado.paginas}',
+                        style: tema.textTheme.titleMedium,
                       ),
                     ),
                   ],
-                ),
+                  const SizedBox(height: 16),
+                  PopupMenuButton<double>(
+                    tooltip: l.verVelocidade,
+                    enabled: podeTocar,
+                    onSelected: cubit.mudarVelocidade,
+                    itemBuilder: (_) => [
+                      for (final v in kVelocidades)
+                        PopupMenuItem(
+                          value: v,
+                          child: Text(_rotuloVelocidade(v)),
+                        ),
+                    ],
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(
+                        _rotuloVelocidade(estado.velocidade),
+                        style: tema.textTheme.titleMedium,
+                      ),
+                    ),
+                  ),
+                  if (estado.semSom) ...[
+                    const SizedBox(height: 16),
+                    Tooltip(
+                      message: l.verSemSom,
+                      triggerMode: TooltipTriggerMode.tap,
+                      child: Icon(
+                        Icons.volume_off,
+                        color: tema.colorScheme.error,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
