@@ -1,12 +1,12 @@
 {
-  "dataset_version": "pdmx-v9-piano-1",
+  "dataset_version": "pdmx-v9-piano-2",
   "index": {
     "url": "index.sqlite.gz",
-    "sha256": "a22f78f700a8f102e6c01bfb4e95bbebbc4ba799e0e6fb081a891f14a936eb88",
-    "size": 1359308
+    "sha256": "b7f9b343c63b865238920df8e7e3ae18580eb76640929e7b7d87bd6a54973880",
+    "size": 1423499
   },
   "base_urls": [
-    "https://github.com/mkanada/partituras-livres/releases/download/dados-v1/"
+    "https://github.com/mkanada/partituras-livres/releases/download/dados-v2/"
   ],
   "shards": {
     "mxl": [
