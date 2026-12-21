@@ -1,7 +1,7 @@
 """Lê um MIDI de partitura (já na grade) e devolve as notas em ticks inteiros.
 
-Passos 01 e 02 do plano 22: leitura e `limpar` (grade, legato, durações, acordes). Pausas,
-vozes e MusicXML vêm nos passos 03 a 05.
+Passos 01 a 03 do plano 22: leitura, `limpar` (grade, legato, durações, acordes) e `atribuir`
+(mãos, vozes, pausas e compassos). Clave, armadura e MusicXML vêm nos passos 04 e 05.
 
 Regras:
   - Nota: note_on com velocity > 0 e o note_off (ou note_on de velocity 0) de mesma faixa,
@@ -16,7 +16,12 @@ Uso: python midi_partitura.py <arquivo.mid>
 """
 
 import argparse
+import bisect
+import difflib
+import heapq
+import itertools
 import math
+import re
 import sys
 from dataclasses import dataclass
 from fractions import Fraction
@@ -213,6 +218,349 @@ def limpar(midi: Midi) -> list[NotaLimpa]:
              for (ini, faixa, dur), alturas in acordes.items()]
     saida.sort(key=lambda n: (n.inicio, n.faixa, n.alturas))
     return saida
+
+
+# --- Passo 03: mãos, vozes e pausas -------------------------------------------------------
+
+MAOS = ("direita", "esquerda")
+# 5 semitons ao redor do 60: nessa zona a nota fica na mão da nota anterior.
+ZONA_MAO = range(58, 63)
+
+
+@dataclass
+class Som:
+    """Nota ou acorde de uma voz. Início e duração em semínimas."""
+    alturas: tuple[int, ...]
+    inicio: Fraction
+    duracao: Fraction
+    ligada_antes: bool = False  # começa no compasso porque continua do anterior
+    ligada_depois: bool = False  # acaba na barra porque continua no seguinte
+
+    @property
+    def fim(self) -> Fraction:
+        return self.inicio + self.duracao
+
+
+@dataclass
+class Pausa:
+    inicio: Fraction
+    duracao: Fraction
+    compasso_inteiro: bool = False
+
+    @property
+    def fim(self) -> Fraction:
+        return self.inicio + self.duracao
+
+
+@dataclass
+class Voz:
+    numero: int
+    eventos: list  # Som | Pausa, em ordem de início
+
+
+@dataclass
+class Compasso:
+    inicio: Fraction
+    fim: Fraction  # no último compasso de uma fórmula pode ser menor que a fórmula
+    numerador: int
+    denominador: int
+
+    @property
+    def duracao(self) -> Fraction:
+        return self.fim - self.inicio
+
+    @property
+    def formula(self) -> str:
+        return f"{self.numerador}/{self.denominador}"
+
+
+@dataclass
+class Pauta:
+    nome: str
+    vozes_por_compasso: list[list[Voz]]  # mesmo índice de Partitura.compassos
+
+    def vozes_max(self) -> int:
+        return max((len(vozes) for vozes in self.vozes_por_compasso), default=0)
+
+
+@dataclass
+class Partitura:
+    compassos: list[Compasso]
+    direita: Pauta
+    esquerda: Pauta
+
+    def vozes_max(self) -> tuple[int, int]:
+        """(máximo de vozes na direita, na esquerda)."""
+        return (self.direita.vozes_max(), self.esquerda.vozes_max())
+
+
+def _mao_pelo_nome(nome: str) -> str | None:
+    """'right' ou 'left' no nome da faixa, tolerando erro de digitação (ex.: 'rigth')."""
+    for palavra in re.findall(r"[^\W\d_]+", nome.lower()):
+        for mao, alvo in (("direita", "right"), ("esquerda", "left")):
+            if difflib.SequenceMatcher(None, palavra, alvo).ratio() >= 0.8:
+                return mao
+    return None
+
+
+def _mao_por_faixa(midi: Midi, notas) -> dict[int, str] | None:
+    """Mão de cada faixa quando o arquivo tem exatamente 2 faixas; None = dividir por altura."""
+    if len(midi.faixas) != 2:
+        return None
+    nomes = [_mao_pelo_nome(nome) for nome in midi.faixas]
+    if None not in nomes and nomes[0] != nomes[1]:
+        return {0: nomes[0], 1: nomes[1]}
+    medias = []
+    for faixa in (0, 1):
+        alturas = [a for n in notas if n.faixa == faixa for a in n.alturas]
+        medias.append(sum(alturas) / len(alturas) if alturas else 0.0)
+    direita = 0 if medias[0] >= medias[1] else 1
+    return {direita: "direita", 1 - direita: "esquerda"}
+
+
+def _mao_da_altura(altura: int, anterior: str) -> str:
+    """Nota ≥ 60 vai para a direita, senão para a esquerda; dentro da ZONA_MAO vale a anterior."""
+    if altura > ZONA_MAO[-1]:
+        return "direita"
+    if altura < ZONA_MAO[0]:
+        return "esquerda"
+    return anterior
+
+
+def _juntar_mesma_nota(lista):
+    """Alturas da mesma mão com mesmo início e duração viram um acorde."""
+    grupos = {}
+    for alturas, inicio, duracao in lista:
+        grupos.setdefault((inicio, duracao), set()).update(alturas)
+    return [(tuple(sorted(alt)), ini, dur) for (ini, dur), alt in sorted(grupos.items())]
+
+
+def _eventos_por_mao(notas, midi: Midi):
+    """{mão: [(alturas, início, duração)]}, em semínimas, sem sobreposição de mesma altura."""
+    por_faixa = _mao_por_faixa(midi, notas)
+    brutos = {mao: [] for mao in MAOS}
+    if por_faixa is not None:
+        for n in notas:
+            brutos[por_faixa[n.faixa]].append((n.alturas, n.inicio, n.duracao))
+    else:
+        anterior = "direita"
+        for _, grupo in itertools.groupby(notas, key=lambda n: n.inicio):
+            mais_aguda = None  # (altura, mão): a mão do acorde anterior é a da nota mais aguda
+            for n in grupo:
+                divididas = {mao: [] for mao in MAOS}
+                for altura in n.alturas:
+                    mao = _mao_da_altura(altura, anterior)
+                    divididas[mao].append(altura)
+                    if mais_aguda is None or altura > mais_aguda[0]:
+                        mais_aguda = (altura, mao)
+                for mao, alturas in divididas.items():
+                    if alturas:
+                        brutos[mao].append((tuple(alturas), n.inicio, n.duracao))
+            if mais_aguda is not None:
+                anterior = mais_aguda[1]
+    return {mao: _juntar_mesma_nota(brutos[mao]) for mao in MAOS}
+
+
+def _compassos(midi: Midi, fim: Fraction) -> list[Compasso]:
+    """Compassos do arquivo, até cobrir `fim`. Cada troca de fórmula começa a grade no seu tick."""
+    marcas = midi.compassos
+    saida = []
+    for i, (tick, num, den) in enumerate(marcas):
+        ultimo = i + 1 == len(marcas)
+        inicio = Fraction(tick, midi.ppq)
+        limite = fim if ultimo else Fraction(marcas[i + 1][0], midi.ppq)
+        duracao = Fraction(4 * num, den)
+        t = inicio
+        while t < limite:
+            f = t + duracao if ultimo else min(t + duracao, limite)
+            saida.append(Compasso(t, f, num, den))
+            t = f
+    return saida
+
+
+def _recortar(eventos, compassos: list[Compasso]) -> list[list[Som]]:
+    """Corta cada som nas barras; a parte que continua de um compasso para o outro fica ligada."""
+    inicios = [c.inicio for c in compassos]
+    saida = [[] for _ in compassos]
+    for alturas, ini, dur in eventos:
+        fim = ini + dur
+        k = max(0, bisect.bisect_right(inicios, ini) - 1)
+        while k < len(compassos) and compassos[k].inicio < fim:
+            c = compassos[k]
+            a, b = max(ini, c.inicio), min(fim, c.fim)
+            if b > a:
+                saida[k].append(Som(alturas, a, b - a, ini < c.inicio, fim > c.fim))
+            k += 1
+    return saida
+
+
+def _batida(c: Compasso) -> Fraction:
+    """Grupo de batidas (em semínimas): a pausa não atravessa a fronteira desse grupo."""
+    b = Fraction(4, c.denominador)
+    if c.denominador == 8 and c.numerador % 3 == 0 and c.numerador > 3:
+        return 3 * b  # composto: grupos de três colcheias
+    if c.denominador == 4 and c.numerador % 2 == 0 and c.numerador >= 4:
+        return 2 * b  # 4/4, 10/4: grupos de duas semínimas
+    return b
+
+
+def _cortar_pausa(a: Fraction, b: Fraction, origem: Fraction, grupo: Fraction) -> list[Pausa]:
+    pontos = [a]
+    p = origem + ((a - origem) // grupo + 1) * grupo
+    while p < b:
+        pontos.append(p)
+        p += grupo
+    pontos.append(b)
+    return [Pausa(x, y - x) for x, y in zip(pontos, pontos[1:])]
+
+
+def _pausas(sons, c: Compasso) -> list:
+    """Buracos de uma voz no compasso, cortados nas batidas. Voz vazia = pausa do compasso todo."""
+    if not sons:
+        return [Pausa(c.inicio, c.duracao, compasso_inteiro=True)]
+    grupo = _batida(c)
+    saida, cursor = [], c.inicio
+    for s in sons:
+        if s.inicio > cursor:
+            saida.extend(_cortar_pausa(cursor, s.inicio, c.inicio, grupo))
+        cursor = max(cursor, s.fim)
+    if c.fim > cursor:
+        saida.extend(_cortar_pausa(cursor, c.fim, c.inicio, grupo))
+    return saida
+
+
+def _contar_figuras(duracao: Fraction) -> int:
+    """Figuras escritas para uma duração (com ligaduras): decomposição gulosa."""
+    n = 0
+    while duracao > 0:
+        n += 1
+        if duracao < FIGURAS[0]:
+            break
+        duracao -= _figura_ate(duracao)
+    return n
+
+
+def _figuras_das_vozes(vozes, c: Compasso) -> int:
+    total = 0
+    for voz in vozes:
+        total += sum(_contar_figuras(s.duracao) for s in voz)
+        total += sum(1 if p.compasso_inteiro else _contar_figuras(p.duracao)
+                     for p in _pausas(voz, c))
+    return total
+
+
+def _sobrepoe(a: Som, b: Som) -> bool:
+    return a.inicio < b.fim and b.inicio < a.fim
+
+
+def _ha_sobreposicao(sons) -> bool:
+    """`sons` em ordem de início."""
+    fim = None
+    for s in sons:
+        if fim is not None and s.inicio < fim:
+            return True
+        fim = s.fim if fim is None else max(fim, s.fim)
+    return False
+
+
+def _dividir_em_duas(sons):
+    """Duas vozes sem sobreposição, com a mais aguda na voz 1; None se três sons se sobrepõem."""
+    n = len(sons)
+    vizinhos = [[j for j in range(n) if j != i and _sobrepoe(sons[i], sons[j])]
+                for i in range(n)]
+    cor = [None] * n
+    componentes = []
+    for i in range(n):
+        if cor[i] is not None:
+            continue
+        cor[i] = 0
+        comp, pilha = [i], [i]
+        while pilha:
+            a = pilha.pop()
+            for b in vizinhos[a]:
+                if cor[b] is None:
+                    cor[b] = 1 - cor[a]
+                    comp.append(b)
+                    pilha.append(b)
+                elif cor[b] == cor[a]:
+                    return None  # triângulo de sobreposição: não cabe em duas vozes
+        componentes.append(comp)
+    for comp in componentes:
+        agudas = [max(sons[i].alturas) for i in comp if cor[i] == 0]
+        graves = [max(sons[i].alturas) for i in comp if cor[i] == 1]
+        if agudas and graves and sum(graves) / len(graves) > sum(agudas) / len(agudas):
+            for i in comp:
+                cor[i] = 1 - cor[i]
+    vozes = [[], []]
+    for i in sorted(range(n), key=lambda i: (sons[i].inicio, sons[i].fim)):
+        vozes[cor[i]].append(sons[i])
+    return [v for v in vozes if v]
+
+
+def _legato(sons, c: Compasso) -> list[Som]:
+    """Uma voz só. Onde dois sons se sobrepõem, o primeiro corta no ataque do seguinte; a parte
+    em que os dois soam junta vira acorde, e o resto da nota mais longa segue depois."""
+    pend = [(s.inicio, s.fim, s.alturas, s.ligada_antes, s.ligada_depois) for s in sons]
+    heapq.heapify(pend)
+    saida = []  # tuplas (início, fim, alturas, ligada_antes, ligada_depois), sem sobreposição
+    while pend:
+        ini, fim, alt, li, lf = heapq.heappop(pend)
+        if not saida or saida[-1][1] <= ini:
+            saida.append((ini, fim, alt, li, lf))
+            continue
+        p_ini, p_fim, p_alt, p_li, p_lf = saida.pop()
+        if p_ini < ini:
+            saida.append((p_ini, ini, p_alt, p_li, False))
+        corte = min(p_fim, fim)
+        acorde = tuple(sorted(set(p_alt) | set(alt)))
+        saida.append((ini, corte, acorde,
+                      ini == c.inicio and (p_li or li),
+                      corte == c.fim and ((p_lf and p_fim == corte) or (lf and fim == corte))))
+        if p_fim > corte:
+            heapq.heappush(pend, (corte, p_fim, p_alt, False, p_lf))
+        if fim > corte:
+            heapq.heappush(pend, (corte, fim, alt, False, lf))
+    return [Som(alt, ini, fim - ini, li, lf) for ini, fim, alt, li, lf in saida]
+
+
+def _vozes_do_compasso(sons, c: Compasso) -> list[list[Som]]:
+    """Vozes de uma mão num compasso (no máximo 2). Divide só se isso reduz as figuras escritas."""
+    if not sons:
+        return [[]]
+    sons = sorted(sons, key=lambda s: (s.inicio, s.fim))
+    if not _ha_sobreposicao(sons):
+        return [sons]
+    una = [_legato(sons, c)]
+    dividida = _dividir_em_duas(sons)
+    if dividida is not None and _figuras_das_vozes(dividida, c) < _figuras_das_vozes(una, c):
+        return dividida
+    return una
+
+
+def _voz(numero: int, sons, c: Compasso) -> Voz:
+    eventos = sorted(list(sons) + _pausas(sons, c), key=lambda e: e.inicio)
+    return Voz(numero, eventos)
+
+
+def atribuir(notas, midi: Midi) -> Partitura:
+    """Mãos, vozes e pausas. `notas` é a saída de `limpar(midi)`.
+
+    Duas faixas com "right" e "left" no nome (ou, sem nome, a de média mais aguda é a direita)
+    dividem as mãos por faixa. Outros casos dividem por altura: acima de 62 direita, abaixo de
+    58 esquerda, e de 58 a 62 segue a mão da nota anterior.
+    """
+    fim = max((n.inicio + n.duracao for n in notas), default=Fraction(0))
+    compassos = _compassos(midi, fim)
+    eventos = _eventos_por_mao(notas, midi)
+    pautas = {}
+    for mao in MAOS:
+        por_compasso = _recortar(eventos[mao], compassos)
+        vozes_por_compasso = []
+        for c, sons in zip(compassos, por_compasso):
+            vozes = _vozes_do_compasso(sons, c)
+            vozes_por_compasso.append([_voz(k + 1, v, c) for k, v in enumerate(vozes)])
+        pautas[mao] = Pauta(mao, vozes_por_compasso)
+    return Partitura(compassos, pautas["direita"], pautas["esquerda"])
 
 
 def main(argv=None) -> int:

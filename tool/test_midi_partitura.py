@@ -1,4 +1,4 @@
-"""Testes de tool/midi_partitura.py (passos 01 e 02 do plano 22).
+"""Testes de tool/midi_partitura.py (passos 01 a 03 do plano 22).
 
 Rodar com: cd tool && python -m unittest test_midi_partitura -v
 (ou pytest tool/; sem mido, o arquivo é pulado)
@@ -173,6 +173,88 @@ class LimparTest(unittest.TestCase):
 
     def test_vazio(self):
         self.assertEqual(m.limpar(midi()), [])
+
+
+def nl(alturas, inicio, duracao, faixa=0):
+    """NotaLimpa em semínimas, como sai de limpar()."""
+    return m.NotaLimpa(tuple(alturas), F(inicio), F(duracao), faixa)
+
+
+def mi(faixas=("Piano right", "Piano left"), compassos=((0, 4, 4),), ppq=480):
+    return m.Midi(ppq=ppq, notas=[], compassos=list(compassos), armadura=None,
+                  faixas=list(faixas))
+
+
+def sons(pauta):
+    return [(e.alturas, e.inicio, e.duracao) for c in pauta.vozes_por_compasso
+            for voz in c for e in voz.eventos if isinstance(e, m.Som)]
+
+
+def pausas(pauta, compasso):
+    return [(e.inicio, e.duracao) for voz in pauta.vozes_por_compasso[compasso]
+            for e in voz.eventos if isinstance(e, m.Pausa)]
+
+
+class AtribuirTest(unittest.TestCase):
+    def test_duas_faixas_com_right_e_left(self):
+        p = m.atribuir([nl((60,), 0, 1, 0), nl((48,), 0, 1, 1)], mi())
+        self.assertEqual(sons(p.direita), [((60,), F(0), F(1))])
+        self.assertEqual(sons(p.esquerda), [((48,), F(0), F(1))])
+
+    def test_nome_com_erro_de_digitacao(self):
+        p = m.atribuir([nl((60,), 0, 1, 0), nl((48,), 0, 1, 1)],
+                       mi(faixas=("piaro rigth", "Piano lft")))
+        self.assertEqual(sons(p.direita), [((60,), F(0), F(1))])
+        p = m.atribuir([nl((60,), 0, 1, 0), nl((48,), 0, 1, 1)],
+                       mi(faixas=("Piano lft", "piaro rigth")))
+        self.assertEqual(sons(p.direita), [((48,), F(0), F(1))])
+
+    def test_duas_faixas_sem_nome_a_mais_aguda_e_direita(self):
+        p = m.atribuir([nl((48,), 0, 1, 0), nl((72,), 0, 1, 1)], mi(faixas=("", "")))
+        self.assertEqual(sons(p.direita), [((72,), F(0), F(1))])
+        self.assertEqual(sons(p.esquerda), [((48,), F(0), F(1))])
+
+    def test_uma_faixa_dividida_em_60_com_zona_na_mao_anterior(self):
+        notas = [nl((65,), 0, 1), nl((50,), 1, 1), nl((60,), 2, 1), nl((62,), 3, 1),
+                 nl((63,), 4, 1), nl((58,), 5, 1)]
+        p = m.atribuir(notas, mi(faixas=("Piano",)))
+        self.assertEqual([s[0][0] for s in sons(p.direita)], [65, 63, 58])
+        self.assertEqual([s[0][0] for s in sons(p.esquerda)], [50, 60, 62])
+
+    def test_compasso_vazio_vira_pausa_inteira(self):
+        p = m.atribuir([nl((60,), 0, 1, 0), nl((60,), 9, 1, 0)], mi())
+        self.assertEqual(p.compassos[1].inicio, 4)
+        self.assertEqual(p.esquerda.vozes_por_compasso[1],
+                         [m.Voz(1, [m.Pausa(F(4), F(4), compasso_inteiro=True)])])
+
+    def test_tres_sons_sobrepostos_nunca_dao_tres_vozes(self):
+        p = m.atribuir([nl((48,), 0, 4, 0), nl((60,), 1, 2, 0), nl((64,), 2, 2, 0)], mi())
+        self.assertLessEqual(p.direita.vozes_max(), 2)
+        notas_soando = {a for s in sons(p.direita) for a in s[0]}
+        self.assertEqual(notas_soando, {48, 60, 64})
+
+    def test_nao_divide_quando_nao_reduz_figuras(self):
+        # L (48) de 0 a 4 com M (60) de 1 a 2: uma voz (3 figuras) é menos que duas (4).
+        p = m.atribuir([nl((48,), 0, 4, 0), nl((60,), 1, 1, 0)], mi())
+        self.assertEqual(p.direita.vozes_max(), 1)
+
+    def test_troca_de_formula_no_meio(self):
+        p = m.atribuir([nl((60,), 0, 1, 0), nl((60,), 4, 1, 0)],
+                       mi(compassos=((0, 4, 4), (1920, 3, 4))))
+        self.assertEqual([c.formula for c in p.compassos], ["4/4", "3/4"])
+        self.assertEqual((p.compassos[1].inicio, p.compassos[1].duracao), (4, 3))
+
+    def test_pausa_nao_cruza_a_batida_forte(self):
+        p = m.atribuir([nl((60,), 0, 1, 0), nl((60,), 3, 1, 0)], mi())
+        self.assertEqual(pausas(p.direita, 0), [(F(1), F(1)), (F(2), F(1))])
+
+    def test_nota_que_cruza_a_barra_fica_ligada(self):
+        p = m.atribuir([nl((60,), 3, 2, 0)], mi())
+        self.assertEqual(sons(p.direita), [((60,), F(3), F(1)), ((60,), F(4), F(1))])
+        sons_por_compasso = [[e for e in p.direita.vozes_por_compasso[i][0].eventos
+                              if isinstance(e, m.Som)][0] for i in (0, 1)]
+        self.assertTrue(sons_por_compasso[0].ligada_depois)
+        self.assertTrue(sons_por_compasso[1].ligada_antes)
 
 
 if __name__ == "__main__":
