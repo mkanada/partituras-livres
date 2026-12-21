@@ -1,6 +1,7 @@
 # Passo 21 — Piloto: de MIDI de execução para partitura
 
-**Estado: proposto (nada feito).** Depende da D18 (fontes CC BY-NC-SA aceitas
+**Estado: feito (2026-12-21), com uma tarefa não cumprida (a 6). Resultado: DESCARTAR
+esta via (D19).** Depende da D18 (fontes CC BY-NC-SA aceitas
 enquanto o app for gratuito e sem anúncios).
 
 **Objetivo:** descobrir, com uma amostra pequena e com gabarito, se dá para
@@ -56,19 +57,19 @@ nota ≥ 0,85, compassos ≥ 0,9, diferença de nível ≤ 5 e renderiza.
 
 ## Tarefas
 
-- [ ] 1. Ler as licenças de PianoCoRe, ASAP e piano-midi.de nas páginas
+- [x] 1. Ler as licenças de PianoCoRe, ASAP e piano-midi.de nas páginas
   originais; fixar o critério de "boa" acima; anotar tudo neste arquivo.
-- [ ] 2. Ambiente isolado (`venv`) com `partitura` e PM2S; nada instalado no
+- [x] 2. Ambiente isolado (`venv`) com `partitura` e PM2S; nada instalado no
   sistema. Anotar versões.
-- [ ] 3. Amostra de **60 peças de piano** do PianoCoRe-A (variando compositor,
+- [x] 3. Amostra de **60 peças de piano** do PianoCoRe-A (variando compositor,
   época e dificuldade), baixadas em pasta nova e vazia, lidas só como dados.
-- [ ] 4. Escrever o conversor de cada método (MIDI → MXL) e rodar nas 60.
-- [ ] 5. Escrever o comparador com as seis medidas e rodar nos dois métodos.
+- [x] 4. Escrever o conversor de cada método (MIDI → MXL) e rodar nas 60.
+- [x] 5. Escrever o comparador com as seis medidas e rodar nos dois métodos.
   Testar o comparador antes com a própria partitura contra ela mesma (tem de
   dar 1,0).
-- [ ] 6. Rodar 20 peças do piano-midi.de (sem gabarito): só as medidas 3, 4 e 6
+- [ ] 6. **(não feita: o piano-midi.de recusa downloads automáticos, resposta 418)** Rodar 20 peças do piano-midi.de (sem gabarito): só as medidas 3, 4 e 6
   e o nível; ver 5 delas no app e anotar o que está errado.
-- [ ] 7. Tabela de resultados neste arquivo: fração de peças boas por método e
+- [x] 7. Tabela de resultados neste arquivo: fração de peças boas por método e
   por compositor; piores casos e causa provável (voz, tuplas, rubato).
 
 ## Critério de decisão
@@ -88,3 +89,59 @@ nota ≥ 0,85, compassos ≥ 0,9, diferença de nível ≤ 5 e renderiza.
 - **Domínio público:** a licença do conjunto não vale para a obra. Só entram
   compositores mortos há mais de 70 anos (D14).
 - **Peso:** modelos e dados ocupam GB; ficam fora do git (`dist/`).
+
+## Resultado (2026-12-21)
+
+**Licenças conferidas (tarefa 1):** PianoCoRe (Zenodo 19186016) e ASAP: CC BY-NC-SA 4.0
+(a página do Zenodo confirma NC-SA; a versão "BY" do cabeçalho do artigo estava
+errada). Pesos do PM2S (Zenodo 10520196): CC BY 4.0; código MIT. piano-midi.de:
+"cc-by-sa Germany" (sem NC), segundo a nota de copyright (lida pelo Wayback
+Machine, porque o site responde 418 a clientes automáticos).
+
+**Montagem:** `venv` em `dist/piloto-midi/` (`partitura` 1.9.1, `torch` 2.16 CPU,
+`music21`, `verovio`; PM2S clonado ao lado, com os 4 pesos). Código em
+`tool/piloto_midi/` (`zip_http.py` lê arquivos do ZIP de 3,4 GB do Zenodo com
+HTTP Range; `amostra.py`, `converter.py`, `avaliar.py` com testes,
+`rodar.py`, `reavaliar.py`, `resumo.py`). Amostra: **60 peças de 58
+compositores**, uma execução por obra, só "high quality", sem as transcrições do
+Aria-MIDI (semente fixa).
+
+**Como o gabarito é lido:** com as notas da execução e da partitura ordenadas por
+(início, altura), a altura bate em 100% (`perf_idx` do `align.npz`). Cada nota
+da execução recebe a posição e a duração certas em semínimas.
+
+| Medida (60 peças) | Linha de base (grade 1/16, tempo fixo) | PM2S |
+|---|---|---|
+| Converteu | 60 | **41** (19 falhas dentro do próprio PM2S: 16 "Time value is not in the interval", 2 "Tempo is out of range", 1 `KeyError`) |
+| Início das notas, F1 (mediana) | 0,019 | **0,045** |
+| Início certo dentro da batida (mediana) | 0,49 | 0,55 |
+| Duração certa (mediana) | 0,28 | 0,25 |
+| Fôrma de compasso certa | 24 de 60 | 13 de 41 |
+| Renderiza no Verovio | 60 de 60 | 41 de 41 |
+| **Peças "boas"** (critério acima) | **0 de 60** | **0 de 60** |
+| Início F1 ≥ 0,5 | 1 | 3 |
+
+**Veredicto (< 50%): descartar esta via** (D19). Nenhuma das 60 peças chegou ao
+critério, e o PM2S falha em 32% delas. As melhores (início F1 0,93 e 0,88) são
+peças simples e regulares (uma abertura de ópera e uma marcha de Czerny).
+
+**Por que isso importa:** o rastreador de batidas acerta as batidas (F1 de 0,4 a
+0,85 nas 8 peças testadas), mas a quantização das figuras dentro e entre as
+batidas não fecha, e o MusicXML que o `partitura` monta de um MIDI quantizado traz
+semicolcheias, fusas, ligaduras e vozes em excesso: o próprio **gabarito** passado
+pelo mesmo caminho dá nível 100 em 29 de 57 peças. A medida de nível não separa os
+métodos por causa disso e **não vale como evidência** aqui.
+
+**Limites deste piloto (não é a palavra final sobre o assunto):**
+- Só um modelo foi testado (PM2S com os pesos publicados) e a linha de base é
+  ingênua. O transformer de 2025 não foi testado (não há código nem pesos abertos
+  que eu tenha achado). Modelos que escrevem MusicXML direto também não.
+- O critério de "peça boa" é rígido (início exato a 0,05 semínima). Uma peça
+  com poucos erros de ritmo ainda pode ser legível, mas nenhuma peça chegou perto.
+- Não foi medida a grafia (Dó# contra Réb): os MIDIs de partitura do PianoCoRe
+  não trazem a tonalidade.
+- **Tarefa 6 não cumprida:** nenhum MIDI do piano-midi.de foi convertido. O site
+  bloqueia clientes automáticos e eu não contornei o bloqueio. Se quiser testar
+  esse acervo, baixe os arquivos à mão (a licença permite) e rode
+  `converter.py` e `resumo.py` neles.
+- Peças de gabarito com ritmo irregular (rubato forte) pesam mais nos erros.

@@ -278,6 +278,21 @@ cobrará pelas partituras**.
 
 ---
 
+## D19 — Não gerar partituras a partir de MIDI de execução (2026-12-21)
+
+O piloto do passo 21 (60 peças do PianoCoRe-A, com gabarito) deu **0 peças
+boas de 60** na linha de base e no PM2S, e o PM2S falhou em 32% delas. Com os
+métodos abertos de hoje, a partitura saída de um MIDI de execução não serve ao
+app. **Fica de fora do acervo**; a D18 continua valendo para o caso de uma fonte
+NC-SA trazer a partitura pronta (MusicXML), não MIDI de execução.
+
+- Detalhes, números e limites: `docs/plano/21-piloto-midi-partitura.md`.
+- Reabrir só se houver um modelo MIDI para MusicXML com código e pesos abertos
+  que supere o critério do passo 21 numa amostra nova.
+- MIDI de partitura (como o do Mutopia, já na grade) não é afetado.
+
+---
+
 ## Licença dos dados
 
 O pacote PDMX é distribuído sob **CC-BY 4.0**: redistribuir é permitido
