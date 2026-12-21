@@ -1,6 +1,10 @@
 import unittest
 
-import avaliar as a
+import pytest
+
+pytest.importorskip("mido")
+
+import avaliar as a  # noqa: E402
 
 
 class PontuarTest(unittest.TestCase):
