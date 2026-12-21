@@ -209,3 +209,52 @@ escrita nos ticks (99,4% na grade de 1/24 de semínima) e a fórmula de compasso
 Ler os ticks direto dá, por construção, o ritmo certo em todas as peças, e o
 problema que resta é só a notação (vozes, ligaduras, grafia), como no Mutopia.
 O PM2S só seria útil para um MIDI sem grade.
+
+## piano-midi.de direto dos ticks (2026-12-21)
+
+340 peças, sem PM2S: o ritmo é lido dos ticks do arquivo (`tool/piloto_midi/ticks.py`,
+com `snap.py`). Dois conversores de MIDI para MusicXML, e o resultado é o
+**inverso do esperado: as notas saem certas, a notação não**.
+
+**Notas (fidelidade ao MIDI, altura + início + duração):**
+
+| Conversor | Converteu | Início certo (mediana) | Início ≥ 0,99 | Duração ≥ 0,95 |
+|---|---|---|---|---|
+| music21 (`quantizePost`) | 340 | 0,62 | 38 | 42 |
+| `partitura` | 340 | 0,988 | 163 | 242 |
+| `partitura` com `snap.py` | 340 | 0,983 | — (277 ≥ 0,95) | 238 |
+
+O music21 perde ou desloca a maioria das notas e fica de fora. O `snap.py`
+arredonda início e fim das notas à grade mais grossa em que 97% dos inícios já
+caem (116 peças em semicolcheia, 22 em tercina de semicolcheia, 56 em fusa, 45 em
+tercina de colcheia, 101 em 1/24).
+
+**Legibilidade (do XML), `partitura`:**
+
+| | sem `snap` (mediana) | com `snap` (mediana) |
+|---|---|---|
+| Tercinas por peça | 198 | **19** |
+| Figuras menores que semicolcheia | 88 | **16** |
+| Vozes por pauta | 5 | 4 |
+
+Só **34 de 340** peças ficam sem tercina, sem fusa e com no máximo 2 vozes por pauta.
+
+**Defeitos vistos nas imagens (4 peças, Verovio) e no XML:**
+- **Nenhuma das 340 tem uma única pausa.** O `partitura` não escreve pausas ao ler
+  MIDI: compassos aparecem vazios, e a leitura fica impossível.
+- A pauta da mão esquerda sai em clave de sol em 46 peças (de sol/sol), com
+  linhas suplementares demais.
+- A armadura de clave às vezes é absurda (6 a 7 sustenidos em `muss_4`).
+- Sem barras de colcheia ligadas e com ligaduras de prolongamento dispensáveis.
+- As vozes crescem por causa dos fins de nota que não se encontram (legato): 291
+  das 340 peças têm mais de 2 vozes por pauta no resultado sem `snap`.
+
+**Leitura:** ler os ticks resolve o ritmo, e é por isso que dá para usar esses
+arquivos. Mas a notação gerada hoje não serve ao app: sem pausas, com clave e
+armadura erradas. Nada disso é limite dos dados; é a camada de notação que falta.
+
+**Para ficar utilizável** (não feito): (1) inserir pausas (preenchendo os
+compassos) e juntar notas em acordes e vozes; (2) clave por tessitura de cada
+pauta (fá abaixo do dó central); (3) armadura pela tonalidade (meta do MIDI, ou
+estimada); (4) vozes por pauta, no máximo 2 (legato vira prolongamento, não
+nova voz); (5) comparar com as mesmas obras já escritas no PDMX e no Mutopia.
