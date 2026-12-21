@@ -47,7 +47,7 @@ em `dist/pianomidi/` com um CSV, no mesmo estilo do Mutopia.
 |---|---|---|---|
 | 1 | `cd tool && ../dist/piloto-midi/venv/bin/python -m unittest test_pianomidi -v` | passam, ≥ 6 | falha |
 | 2 | `dist/piloto-midi/venv/bin/python tool/pianomidi.py lista --src /home/mauricio/dados/piano-midi.de/midis --out dist/pianomidi && wc -l dist/pianomidi/lista.csv` | `336` (335 + cabeçalho) | falha |
-| 3 | `dist/piloto-midi/venv/bin/python tool/pianomidi.py converter --out dist/pianomidi && dist/piloto-midi/venv/bin/python tool/pianomidi.py admitir --out dist/pianomidi && wc -l dist/pianomidi.csv` | ≥ 235 (70% de 335 + cabeçalho) | falha |
+| 3 | `dist/piloto-midi/venv/bin/python tool/pianomidi.py converter --out dist/pianomidi && dist/piloto-midi/venv/bin/python tool/pianomidi.py admitir --out dist/pianomidi && wc -l dist/pianomidi.csv` | ≥ 236 (70% de 335 + cabeçalho) | falha |
 | 4 | `dist/piloto-midi/venv/bin/python docs/plano/22-midi-como-fonte/regua/medir.py` | `aceitas` ≥ 70% de 335; `convertidas` ≥ 330 | falha |
 | 5 | `just testes-tool` | passa | falha |
 
