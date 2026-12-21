@@ -57,3 +57,13 @@ fusas 221 e tercinas 315. Fica valendo (substitui o critério 3 e o fim da seç�
   juntos e commitados num só commit "passo 05b".
 - Passo 07: a admissão exclui peças de execução humana (rav_ondi: inícios fora da grade,
   6674 fusas), por exemplo as que passam de 1000 fusas.
+
+## Decisão final do arquiteto (após as tentativas 3 e 4)
+
+Arredondar o fim das notas não baixa fusas e tercinas (medido); o excesso vem da divisão das
+notas em partes e de durações fora de figura, e custa fidelidade para reduzir. O código da
+tentativa 3 (no disco) vale. O critério 3 passa a ser: convertidas ≥ 332; fidelidade_mediana
+≥ 0,97; fidelidade_p10 ≥ 0,95; aceitas ≥ 300; compassos_fechados, clave_ok, vozes_max_2 e
+armadura_igual_meta = convertidas. Fusas e tercinas por peça são só indicadores: relate, não
+bloqueie (valores da tentativa 3: 187 e 202). Não rode o executor de novo: só validador e medidor,
+e commit "passo 05b". Fusas e tercinas ficam como limitação conhecida para o relatório final.

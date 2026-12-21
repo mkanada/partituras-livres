@@ -8,6 +8,8 @@
 | 05 | 1 | BLOQUEADO | não roda | não roda | fidelidade_mediana=0.9089 (base 0.9754; tolerância 0.005), fidelidade_p10=0.7377, fusas_por_peca_mediana=87, tercinas_por_peca_mediana=73.5, pares_notas_iguais_mediana=0.399, aceitas=97; compassos_fechados=332, clave_ok=332, vozes_max_2=332 (números do executor, não do medidor) | PARADA: a régua piorou (fidelidade, fusas e tercinas) e 3 peças não são lidas (chpn-p2, chpn-p3, rav_ondi). Causas nos passos 02 e 03 (ver Parada no passo 05) |
 | 05 | 2 (só validador e medidor; código já commitado em 04b5200) | não refeito | APROVADO | DESVIOU | pecas=335 convertidas=332 compassos_fechados=332 clave_ok=332 armadura_igual_meta=332 vozes_max_2=332 fidelidade_mediana=0.9089 fidelidade_p10=0.7377 fusas_por_peca_mediana=87 tercinas_por_peca_mediana=73.5 pares_notas_iguais_mediana=0.3992 pares_medidos=7 aceitas=97 | medido com `--xml dist/piloto-midi/passo05_xml --pares regua/pares_linha_de_base.csv` (apontamento do coordenador, pela nota do passo 05). Pela regra do 00-objetivo é DESVIOU: convertidas 335 -> 332 e armadura_igual_meta 335 -> 332, tolerância de piora 0 (são as 3 peças que não leem: chpn-p2, chpn-p3, rav_ondi). A nota do passo 05 só isenta fidelidade, fusas e tercinas. O medidor deu NO_RUMO porque o apontamento do coordenador estreitou a regra a compassos, clave e vozes: erro do coordenador. Nova tentativa do executor do 05 não foi feita: o usuário pediu só validador e medidor e seguir para o 05b (que trata as 3 peças). Decisão para o usuário/arquiteto. |
 | 05b | 1 | BLOQUEADO | não roda | não roda | pecas=335 convertidas=335 fidelidade_mediana=0.9884 fidelidade_p10=0.9689 fusas_por_peca_mediana=221 tercinas_por_peca_mediana=315 pares_notas_iguais_mediana=0.3992 pares_medidos=7 aceitas=326 (números do executor, não do medidor; tentativa 1 do executor) | PARADA: critério 3 falhou (fusas 221 > 40; tercinas 315 > 30). Os critérios 1, 2 e 4 passaram. Duas tentativas, o máximo do passo. Arquivos do 05b ficaram no disco, sem commit (`tool/midi_partitura.py`, `tool/test_midi_partitura.py`). Ver Parada no passo 05b |
+| 05b | 3 | BLOQUEADO | não roda | não roda | convertidas=335 fidelidade_mediana=0.9871 fidelidade_p10=0.9641 fusas_por_peca_mediana=187 tercinas_por_peca_mediana=202 aceitas=317 compassos_fechados=335 clave_ok=335 vozes_max_2=335 (números do executor, não do medidor) | BLOQUEADO pelos critérios 3e (fusas 187, meta ≤ 110) e 3f (tercinas 202, meta ≤ 157). O executor parou pela regra antiga de duas tentativas, mas a Revisão do arquiteto autoriza a tentativa 4 ("Tentativa 3 (e, se precisar, 4)"); o coordenador roda a 4 com a falha copiada. Critérios 1, 2, 3a a 3d, 4 e os do 05 passaram. Mudanças: fim da nota à grade de 1/12 (_fim_em_passos), figura comum em peças sem tercina (_figura_para), excesso na barra (_fim_na_barra). Sem commit. |
+| 05b | 4 | BLOQUEADO | não roda | não roda | convertidas=335 fidelidade_mediana=0.9871 fidelidade_p10=0.9641 fusas_por_peca_mediana=187 tercinas_por_peca_mediana=202 aceitas=317 compassos_fechados=335 clave_ok=335 vozes_max_2=335 armadura_igual_meta=335 (números do executor, não do medidor; código igual ao da tentativa 3) | BLOQUEADO pelos critérios 3e e 3f pela segunda vez. A tentativa 4 é a última que a Revisão do arquiteto autoriza. O executor testou uma tolerância de 15% (não é a do plano): fusas não caem (187), tercinas caem para 184, fidelidade igual. Não é adotada. Pasta de experimento dist/piloto-midi/passo05b_var15_xml/ (670 arquivos, 413 MB, fora do git) criada pelo executor. Sem commit. Decisão para o arquiteto (ver Parada no passo 05b, segunda parada). |
 
 Obs.: o código do passo 05 está commitado em 04b5200 (junto com o 05b, os textos da nota e a ordem); os números acima são de hoje.
 
@@ -199,3 +201,57 @@ OPÇÕES PARA DECIDIR (não testadas, só anotadas):
 
 Arquivos de apoio (fora do git): scratchpad do passo05b (regua_1.json, regua_por_peca.json, conversao.log, contagem_tipos.json).
 ```
+
+## Parada no passo 05b (segunda parada: tentativas 3 e 4)
+
+Motivo: o executor devolveu BLOQUEADO na tentativa 3 e de novo na tentativa 4, a última que a Revisão do arquiteto autoriza ("Tentativa 3 (e, se precisar, 4)"). Os critérios 3e (fusas por peça 187, meta ≤ 110) e 3f (tercinas por peça 202, meta ≤ 157) não chegam com fidelidade ≥ 0,97 e os testes atuais. Pela tabela, BLOQUEADO para o coordenador: validador e medidor não rodaram neste passo. Nada foi commitado; o par 05 + 05b, e os passos 06 a 11, não foram iniciados. Os arquivos ficam no disco: `tool/midi_partitura.py` e `tool/test_midi_partitura.py` (código da tentativa 3).
+
+Decisão para o arquiteto (opções que o executor da tentativa 4 deu):
+(a) rever as metas de fusas e tercinas do 05b (187 e 202 são o que a regra atual entrega);
+(b) passo novo que escolha as vozes por um custo que conte fusas e tercinas (não testado);
+(c) parar o 05b aqui e seguir com o código da tentativa 3.
+
+Pasta de experimento: `dist/piloto-midi/passo05b_var15_xml/` (670 arquivos, 413 MB, fora do git; pode apagar). Scratch do executor: `/tmp/claude-1000/-home-mauricio-IdeaProjects-musescore-browser/6d074898-c3ad-4586-a91f-257ea3b6b491/scratchpad/passo05b_t4/`.
+
+Resposta completa do executor (tentativa 4, a última):
+
+```
+RESULTADO: BLOQUEADO (tentativa 4 do passo 05b, a última autorizada)
+
+ARQUIVOS: nenhum alterado nesta tentativa. O código no disco continua o da tentativa 3 (tool/midi_partitura.py, tool/test_midi_partitura.py, sem commit). Não rodei commit. Criado, para experimento: dist/piloto-midi/passo05b_var15_xml/ (670 arquivos, 413 MB; pode apagar). Análises e variante em /tmp/claude-1000/-home-mauricio-IdeaProjects-musescore-browser/6d074898-c3ad-4586-a91f-257ea3b6b491/scratchpad/passo05b_t4/ (variante/midi_partitura.py é a versão com tolerância de 15%; pecas_t3.json tem as medidas por peça da tentativa 3).
+
+CRITERIOS (código do disco, medido de novo):
+1: passou (unittest test_midi_partitura: 66 OK)
+2: passou (just testes-tool: 180 passed, 2 skipped)
+3a: passou (convertidas 335 ≥ 332)
+3b: passou (fidelidade_mediana 0,9871 ≥ 0,97)
+3c: passou (fidelidade_p10 0,9641 ≥ 0,95)
+3d: passou (aceitas 317 ≥ 300)
+3e: FALHOU (fusas_por_peca_mediana 187; meta ≤ 110)
+3f: FALHOU (tercinas_por_peca_mediana 202; meta ≤ 157)
+4: passou (compassos_fechados, clave_ok, vozes_max_2 e armadura_igual_meta = 335 cada)
+05 (critérios de 05-escrever-musicxml.md): não rodei de novo; o código não mudou desde a medição do executor anterior, que passou.
+
+MOTIVO: esperava fusas ≤ 110 e tercinas ≤ 157 com fidelidade ≥ 0,97. Encontrei:
+
+1. Arredondar o fim das notas não baixa mais as fusas. Testei a tolerância real da régua, max(1/12; 15% da duração), no fim das notas e na sobra de barra. Resultado: fidelidade igual (0,9871), fusas 187 (igual), tercinas 184 (de 202). O texto do 05b fixa 1/12 absoluto, então isso não está no plano; registro só como medida.
+
+2. De onde vem o excesso (mediana por peça, XML contra um piso estimado a partir da duração das notas do MIDI; o piso não conta as sobras de barra):
+   - grade 1/4 (115 peças): fusas 38 (piso 4), tercinas 22 (piso 0). Já abaixo das metas.
+   - grade 1/6 (22): tercinas 1224 (piso ~690).
+   - grade 1/8 (56): fusas 340 (piso ~145).
+   - grade 1/12 (45): fusas 181 (piso ~41), tercinas 1109 (piso ~286).
+   - grade 1/24 (97): fusas 509 (piso ~155), tercinas 559 (piso ~127).
+   - Partes ligadas (de uma mesma nota dividida): fusas 58 e tercinas 87 por peça (mediana). Confirmei que o partitura junta as ligadas num nó só (chpn-p13: 1093 notas no XML, 189 inícios de ligadura, 904 notas no partitura), então a fidelidade mede o total, mas a régua conta cada parte. Pausas: fusas 16 e tercinas 6 (mediana).
+   - O piso só pelas notas do MIDI é 46 fusas (notas abaixo de 1/6) por peça, mediana.
+
+3. Conclusão: a meta de fusas e tercinas não se cumpre por arredondamento. O excesso vem da divisão das notas em partes (sobra de barra e cortes de legato pelas vozes) e de durações fora de figura. Cortar isso exige mudar a escolha de vozes (hoje só se divide se reduz figuras, e o 00-objetivo manda "vozes só se reduzem símbolos") ou o modo de ligar notas sustentadas. Isso muda a regra do plano; não fiz.
+
+Decisão para o arquiteto:
+(a) Rever as metas de fusas e tercinas do 05b (os valores de hoje, 187 e 202, são o que a regra atual entrega), ou
+(b) Passo novo que escolha as vozes por um custo que conte fusas e tercinas (não testado), ou
+(c) Parar o 05b aqui e seguir com a tentativa 3 do código.
+
+Obs.: o 05b não tem as seções "Antes de começar" e "Arquivos" (já notado pelo executor anterior).
+```
+
