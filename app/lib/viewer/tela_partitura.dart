@@ -18,6 +18,7 @@ class TelaPartitura extends StatelessWidget {
     required this.caminho,
     required this.titulo,
     this.tocarAoAbrir = false,
+    this.cubit,
   });
 
   /// O MXL baixado (cópia do app).
@@ -29,16 +30,26 @@ class TelaPartitura extends StatelessWidget {
   /// Começa a tocar ao abrir (ver `VisualizadorCubit.tocarAoAbrir`).
   final bool tocarAoAbrir;
 
+  /// Um Cubit já montado (e que o chamador fecha), em vez de criar um novo.
+  /// Só para testes e para o gerador de telas, que gravam a partitura fora do
+  /// relógio simulado do `testWidgets`.
+  final VisualizadorCubit? cubit;
+
   @override
   Widget build(BuildContext context) {
+    final filho = Scaffold(
+      appBar: AppBar(title: Text(titulo, overflow: TextOverflow.ellipsis)),
+      body: const _Corpo(),
+      bottomNavigationBar: const _BarraTocar(),
+    );
+    final pronto = cubit;
+    if (pronto != null) {
+      return BlocProvider<VisualizadorCubit>.value(value: pronto, child: filho);
+    }
     return BlocProvider<VisualizadorCubit>(
       create: (_) =>
           VisualizadorCubit(caminho: caminho, tocarAoAbrir: tocarAoAbrir),
-      child: Scaffold(
-        appBar: AppBar(title: Text(titulo, overflow: TextOverflow.ellipsis)),
-        body: const _Corpo(),
-        bottomNavigationBar: const _BarraTocar(),
-      ),
+      child: filho,
     );
   }
 }

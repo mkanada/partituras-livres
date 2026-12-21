@@ -96,6 +96,13 @@ class FiltroObras {
 /// Estado do app inteiro: catálogo, filtros, downloads e formato escolhido.
 /// As telas leem daqui e não guardam o catálogo por conta própria.
 class EstadoApp extends ChangeNotifier {
+  /// [abrirFila] troca a abertura da fila de downloads (testes e o gerador de
+  /// telas, que não usam a pasta do app); o padrão é a fila de verdade.
+  EstadoApp({Future<FilaDownload> Function()? abrirFila})
+    : _abrirFila = abrirFila ?? abrirFilaDownload;
+
+  final Future<FilaDownload> Function() _abrirFila;
+
   Catalog? catalogo;
   FaseCatalogo fase = FaseCatalogo.preparando;
 
@@ -191,7 +198,7 @@ class EstadoApp extends ChangeNotifier {
     unawaited(_gravarFormato(novo));
   }
 
-  Future<FilaDownload> fila() => _fila ??= abrirFilaDownload();
+  Future<FilaDownload> fila() => _fila ??= _abrirFila();
 
   /// Relê, da fila, quais obras (das listas na tela) já foram baixadas.
   Future<void> atualizarBaixadas(Iterable<int> ids) async {

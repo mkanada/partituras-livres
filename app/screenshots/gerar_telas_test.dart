@@ -1,0 +1,467 @@
+// Gera as capturas de todas as telas do app, para celular em pé e deitado, em
+// português e em inglês. Não faz parte de `flutter test` (fica fora de `test/`);
+// rode com `just telas` (ou `flutter test screenshots/gerar_telas_test.dart`).
+//
+// Variáveis de ambiente:
+//   TELAS_SAIDA   pasta de saída (padrão: ../dist/telas)
+//   TELAS_INDICE  index.sqlite do catálogo (padrão: ../dist/index.sqlite, se
+//                 existir; senão o índice de teste, com 12 obras inventadas)
+//   TELAS_IDIOMAS "pt,en" (padrão), "pt" ou "en"
+//   VEROVIO_LIBRARY_PATH  libverovio.so do Linux; sem ela, a tela da partitura
+//                 fica de fora (as outras não precisam)
+//
+// Cada captura é a tela inteira, em 360×800 dp (em pé) ou 800×360 dp (deitado),
+// a 3 pixels por dp: 1080×2400 e 2400×1080. As fontes (Roboto e os ícones do
+// Material) vêm do próprio SDK do Flutter, para o texto não sair como
+// retângulos, como sai em teste.
+//
+// A saída fica em <saida>/<idioma>/<vertical|horizontal>/NN-nome.png.
+
+// Este arquivo é um teste, mas mora fora de `test/` (para o `flutter test` comum
+// não o rodar); o analisador não o reconhece como teste.
+// ignore_for_file: invalid_use_of_visible_for_testing_member
+
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:partituras_livres/catalog/catalog.dart';
+import 'package:partituras_livres/download/queue.dart';
+import 'package:partituras_livres/l10n/gerado/app_localizations.dart';
+import 'package:partituras_livres/ui/casca.dart';
+import 'package:partituras_livres/ui/estado_app.dart';
+import 'package:partituras_livres/ui/linha_obra.dart';
+import 'package:partituras_livres/ui/tela_detalhe.dart';
+import 'package:partituras_livres/viewer/tela_partitura.dart';
+import 'package:partituras_livres/viewer/visualizador_cubit.dart';
+import 'package:partituras_livres/viewer/visualizador_estado.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+const _pixelsPorDp = 3.0;
+const _emPe = Size(360, 800);
+const _deitado = Size(800, 360);
+
+/// Índice usado quando não há `TELAS_INDICE` nem `../dist/index.sqlite`.
+const _indiceDeTeste = 'test/fixtures/indice_teste.sqlite';
+const _mxlDeTeste = 'test/fixtures/minueto_petzold.mxl';
+
+final _chave = GlobalKey();
+
+String _env(String nome, String padrao) {
+  final v = Platform.environment[nome];
+  return v == null || v.isEmpty ? padrao : v;
+}
+
+/// Raiz do SDK do Flutter (o `flutter test` a põe em `FLUTTER_ROOT`).
+String _raizFlutter() {
+  final env = Platform.environment['FLUTTER_ROOT'];
+  if (env != null && env.isNotEmpty) return env;
+  final flutter = Process.runSync('which', [
+    'flutter',
+  ]).stdout.toString().trim();
+  return File(flutter)
+      .resolveSymbolicLinksSync()
+      .replaceAll(RegExp(r'/bin/flutter$'), '');
+}
+
+/// Registra Roboto e os ícones do Material, que o teste não carrega sozinho.
+Future<void> _carregarFontes() async {
+  final pasta = p.join(
+    _raizFlutter(),
+    'bin',
+    'cache',
+    'artifacts',
+    'material_fonts',
+  );
+  Future<ByteData> bytes(String nome) async =>
+      ByteData.sublistView(await File(p.join(pasta, nome)).readAsBytes());
+
+  final roboto = FontLoader('Roboto');
+  for (final f in [
+    'Roboto-Regular.ttf',
+    'Roboto-Medium.ttf',
+    'Roboto-Bold.ttf',
+    'Roboto-Light.ttf',
+    'Roboto-Italic.ttf',
+  ]) {
+    roboto.addFont(bytes(f));
+  }
+  await roboto.load();
+  final icones = FontLoader('MaterialIcons')
+    ..addFont(bytes('MaterialIcons-Regular.otf'));
+  await icones.load();
+}
+
+/// O mesmo tema do app (`main.dart`), claro.
+ThemeData get _tema => ThemeData(
+  colorSchemeSeed: Colors.indigo,
+  brightness: Brightness.light,
+  useMaterial3: true,
+  fontFamily: 'Roboto',
+);
+
+Widget _app(Locale locale, Widget casa) => RepaintBoundary(
+  key: _chave,
+  child: MaterialApp(
+    debugShowCheckedModeBanner: false,
+    locale: locale,
+    supportedLocales: const [Locale('en'), Locale('pt')],
+    localizationsDelegates: const [
+      AppLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    theme: _tema,
+    home: casa,
+  ),
+);
+
+/// Espera o I/O de verdade (banco, isolate do Verovio) responder.
+Future<void> _espera(WidgetTester t, {int ms = 250}) async {
+  await t.runAsync(() => Future<void>.delayed(Duration(milliseconds: ms)));
+  await t.pump(const Duration(milliseconds: 50));
+}
+
+/// Espera até [achar] aparecer (até [segundos]); falha se não aparecer.
+Future<void> _esperaAte(
+  WidgetTester t,
+  Finder achar, {
+  int segundos = 60,
+  required String o,
+}) async {
+  final limite = DateTime.now().add(Duration(seconds: segundos));
+  while (achar.evaluate().isEmpty) {
+    if (DateTime.now().isAfter(limite)) {
+      final textos = [
+        for (final w in find.byType(Text).evaluate().map((e) => e.widget))
+          if (w is Text && (w.data ?? '').isNotEmpty) w.data,
+      ];
+      fail(
+        'não apareceu a tempo: $o. '
+        'Na tela: $textos',
+      );
+    }
+    await _espera(t, ms: 100);
+  }
+}
+
+/// Anima o que estiver animando (rolagem, folha subindo) sem esperar o fim de
+/// animações infinitas, como a barra de progresso.
+Future<void> _assentar(WidgetTester t) async {
+  for (var i = 0; i < 12; i++) {
+    await t.pump(const Duration(milliseconds: 80));
+  }
+}
+
+class _Fotos {
+  _Fotos(this.pasta);
+
+  final Directory pasta;
+  int _n = 0;
+  final List<String> feitas = [];
+
+  Future<void> tirar(WidgetTester t, String nome) async {
+    await _assentar(t);
+    _n++;
+    final arq = File(
+      p.join(pasta.path, '${_n.toString().padLeft(2, '0')}-$nome.png'),
+    );
+    await t.runAsync(() async {
+      final caixa =
+          _chave.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final ui.Image img = await caixa.toImage(pixelRatio: _pixelsPorDp);
+      final dados = await img.toByteData(format: ui.ImageByteFormat.png);
+      await arq.create(recursive: true);
+      await arq.writeAsBytes(dados!.buffer.asUint8List());
+    });
+    feitas.add(arq.path);
+  }
+}
+
+void _tela(WidgetTester t, Size dp) {
+  t.view.physicalSize = dp * _pixelsPorDp;
+  t.view.devicePixelRatio = _pixelsPorDp;
+}
+
+NavigatorState _navegador(WidgetTester t) =>
+    t.state<NavigatorState>(find.byType(Navigator).first);
+
+/// Fila de downloads de mentira, mas de verdade por dentro: um banco SQLite
+/// num diretório temporário, com arquivos baixados, um com erro e um na fila.
+Future<FilaDownload> _filaDeExemplo(Directory dir, List<Work> obras) async {
+  final destino = p.join(dir.path, 'baixados');
+  final fila = await FilaDownload.abrir(
+    caminhoBanco: p.join(dir.path, 'downloads.db'),
+    dirDestino: destino,
+  );
+  // Mesmo banco (o sqflite reaproveita a conexão): grava as linhas direto.
+  final db = await openDatabase(p.join(dir.path, 'downloads.db'));
+  final mxl = File(_mxlDeTeste).readAsBytesSync();
+  var n = 0;
+  for (final o in obras.take(5)) {
+    for (final tipo in ['mxl', 'mid']) {
+      if (tipo == 'mid' && n.isOdd) continue;
+      final nome = '${o.song.replaceAll(RegExp(r'[^\w ]'), '')}.$tipo';
+      final situacao = switch (n) {
+        3 => 'erro',
+        4 => 'aguardando',
+        _ => 'ok',
+      };
+      if (situacao == 'ok') {
+        File(p.join(destino, nome))
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(
+            tipo == 'mxl' ? mxl : Uint8List.fromList('MThd'.codeUnits),
+          );
+      }
+      await db.insert('fila', {
+        'obra_id': o.id,
+        'tipo': tipo,
+        'nome': nome,
+        'url': 'https://exemplo.invalid/$nome',
+        'inicio': 0,
+        'tamanho': 1,
+        'crc': 0,
+        'situacao': situacao,
+        'tentativas': situacao == 'erro' ? 3 : 0,
+        'erro': situacao == 'erro' ? 'HTTP 503' : null,
+      });
+      n++;
+    }
+  }
+  return fila;
+}
+
+void main() {
+  final saida = Directory(_env('TELAS_SAIDA', p.join('..', 'dist', 'telas')))
+      .absolute;
+  final indiceReal = File(p.join('..', 'dist', 'index.sqlite'));
+  final indice = File(
+    _env(
+      'TELAS_INDICE',
+      indiceReal.existsSync() ? indiceReal.path : _indiceDeTeste,
+    ),
+  ).absolute;
+  final idiomas = [
+    for (final i in _env('TELAS_IDIOMAS', 'pt,en').split(','))
+      if (i.trim().isNotEmpty) Locale(i.trim()),
+  ];
+  final temVerovio = _env('VEROVIO_LIBRARY_PATH', '').isNotEmpty;
+
+  late Catalog cat;
+  late Directory temp;
+  late List<Work> mutopia;
+  late List<Work> pdmx;
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await _carregarFontes();
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    SharedPreferences.setMockInitialValues({});
+    PackageInfo.setMockInitialValues(
+      appName: 'Partituras Livres',
+      packageName: 'io.github.mkanada.partituraslivres',
+      version: '1.0.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
+    temp = Directory.systemTemp.createTempSync('telas');
+    // O Verovio extrai as fontes de gravação para o diretório de suporte.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (_) async => temp.path,
+        );
+    cat = await Catalog.open(indice.path);
+    mutopia = await cat.worksByLevel(1, 100, origin: kOrigemMutopia, limit: 40);
+    pdmx = await cat.worksByLevel(1, 100, origin: kOrigemPdmx, limit: 40);
+    if (saida.existsSync()) saida.deleteSync(recursive: true);
+    saida.createSync(recursive: true);
+  });
+
+  tearDownAll(() async {
+    await cat.close();
+    temp.deleteSync(recursive: true);
+  });
+
+  for (final locale in idiomas) {
+    for (final (orientacao, dp) in [
+      ('vertical', _emPe),
+      ('horizontal', _deitado),
+    ]) {
+      testWidgets('${locale.languageCode} · $orientacao', (t) async {
+        addTearDown(t.view.reset);
+        _tela(t, dp);
+        final fotos = _Fotos(
+          Directory(p.join(saida.path, locale.languageCode, orientacao)),
+        );
+        final l = lookupAppLocalizations(locale);
+
+        // --- Abertura: baixando o catálogo, e o erro com "tentar de novo".
+        final abertura = EstadoApp()
+          ..fase = FaseCatalogo.baixando
+          ..recebido = 18 * 1024 * 1024
+          ..total = 41 * 1024 * 1024;
+        await t.pumpWidget(_app(locale, CascaPrincipal(estado: abertura)));
+        await fotos.tirar(t, 'abertura-baixando');
+
+        abertura
+          ..fase = FaseCatalogo.erro
+          ..erro = 'SocketException: Failed host lookup';
+        // ignore: invalid_use_of_protected_member
+        abertura.notifyListeners();
+        await t.pump();
+        await fotos.tirar(t, 'abertura-erro');
+
+        // --- Catálogo pronto: as quatro abas.
+        // Uma pasta por teste: a fila é um banco, e cada rodada recomeça vazia.
+        final pastaFila = Directory(
+          p.join(temp.path, 'fila-${locale.languageCode}-$orientacao'),
+        )..createSync(recursive: true);
+        final estado = EstadoApp(
+          abrirFila: () =>
+              _filaDeExemplo(pastaFila, [...mutopia.take(2), ...pdmx]),
+        );
+        final meta = await t.runAsync(cat.meta);
+        estado
+          ..catalogo = cat
+          ..fase = FaseCatalogo.pronto
+          ..versaoDados = meta!['dataset_version']
+          ..obras = int.tryParse(meta['works'] ?? '') ?? 0
+          ..compositores = int.tryParse(meta['composers'] ?? '') ?? 0;
+        await t.pumpWidget(_app(locale, CascaPrincipal(estado: estado)));
+        await _esperaAte(t, find.byType(ListTile), o: 'lista de compositores');
+        await fotos.tirar(t, 'compositores');
+
+        Future<void> aba(String rotulo) async {
+          await t.tap(
+            find.descendant(
+              of: find.byType(NavigationBar),
+              matching: find.text(rotulo),
+            ),
+          );
+          await _espera(t);
+        }
+
+        await aba(l.navLevels);
+        await _esperaAte(t, find.byType(Card), o: 'cartões de nível');
+        await fotos.tirar(t, 'niveis');
+
+        await aba(l.navSearch);
+        await fotos.tirar(t, 'buscar-vazia');
+        await t.enterText(find.byType(TextField), 'bach');
+        await _esperaAte(t, find.byType(LinhaObra), o: 'resultados da busca');
+        await fotos.tirar(t, 'buscar-resultados');
+
+        await aba(l.navDownloads);
+        await _esperaAte(t, find.byType(ListTile), o: 'lista de baixados');
+        await fotos.tirar(t, 'baixados');
+
+        // --- Folha de filtros (na aba de obras), com origem e nível.
+        await aba(l.navComposers);
+        await t.tap(find.byTooltip(l.filtrosTitulo));
+        await _espera(t);
+        await fotos.tirar(t, 'filtros');
+        // Em tela baixa (deitado) a folha rola: mostra também o fim dela.
+        final rolagem = find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(Scrollable),
+        );
+        if (t.state<ScrollableState>(rolagem.first).position.maxScrollExtent >
+            0) {
+          await t.drag(rolagem.first, const Offset(0, -3000));
+          await fotos.tirar(t, 'filtros-fim');
+        }
+        await t.tap(find.text(l.filtrosPronto));
+        await _espera(t);
+
+        // --- Obras de um compositor e a ficha de uma obra.
+        await t.tap(find.byType(ListTile).first);
+        await _esperaAte(t, find.byType(LinhaObra), o: 'obras do compositor');
+        await fotos.tirar(t, 'obras-do-compositor');
+
+        final nav = _navegador(t);
+        Future<void> ficha(Work w, String nome) async {
+          nav.push(
+            MaterialPageRoute<void>(
+              builder: (_) => TelaDetalhe(estado: estado, obra: w),
+            ),
+          );
+          await _espera(t);
+          await fotos.tirar(t, nome);
+          await t.runAsync(() async => nav.pop());
+          await _espera(t);
+        }
+
+        if (pdmx.isNotEmpty) await ficha(pdmx.first, 'ficha-pdmx');
+        if (mutopia.isNotEmpty) await ficha(mutopia.first, 'ficha-mutopia');
+        nav.pop(); // volta das obras do compositor
+        await _espera(t);
+
+        // --- Ajustes e Sobre, pelos botões da barra.
+        await t.tap(find.byTooltip(l.ajustesTitulo));
+        await _espera(t, ms: 400);
+        await fotos.tirar(t, 'ajustes');
+        nav.pop();
+        await _espera(t);
+
+        await t.tap(find.byTooltip(l.sobreTitulo));
+        await _espera(t, ms: 400);
+        await fotos.tirar(t, 'sobre');
+        nav.pop();
+        await _espera(t);
+
+        // --- A partitura (precisa do Verovio do Linux). O Verovio roda num
+        // isolate e não anda no relógio simulado do testWidgets: o Cubit grava
+        // a partitura aqui, no relógio de verdade, e a tela só a mostra.
+        if (temVerovio) {
+          final visualizador = VisualizadorCubit(
+            caminho: File(_mxlDeTeste).absolute.path,
+            respiro: Duration.zero,
+            abrirSom: () async => null,
+          );
+          addTearDown(visualizador.close);
+          await t.runAsync(() async {
+            visualizador.caixa(dp * _pixelsPorDp);
+            final limite = DateTime.now().add(const Duration(seconds: 90));
+            while (visualizador.state.situacao ==
+                SituacaoVisualizador.carregando) {
+              if (DateTime.now().isAfter(limite)) {
+                fail('a partitura não gravou');
+              }
+              await Future<void>.delayed(const Duration(milliseconds: 50));
+            }
+          });
+          expect(visualizador.state.situacao, SituacaoVisualizador.pronta);
+          nav.push(
+            MaterialPageRoute<void>(
+              builder: (_) => TelaPartitura(
+                caminho: File(_mxlDeTeste).absolute.path,
+                titulo: 'Minueto em Sol',
+                cubit: visualizador,
+              ),
+            ),
+          );
+          await _espera(t, ms: 400);
+          await fotos.tirar(t, 'partitura');
+        }
+
+        // Fecha tudo antes do teste acabar (timers do respiro e da gravação).
+        await t.pumpWidget(const SizedBox.shrink());
+        await t.pump(const Duration(seconds: 1));
+
+        // ignore: avoid_print
+        print('${fotos.feitas.length} telas em ${fotos.pasta.path}');
+      }, timeout: const Timeout(Duration(minutes: 10)));
+    }
+  }
+}
