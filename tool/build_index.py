@@ -48,6 +48,8 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+from nomes_catalogo import limpar_obras
+
 KINDS = ("mxl", "mid")
 NA = "NA"
 DATASET_VERSION = "pdmx-v9-piano-2"
@@ -389,6 +391,19 @@ def ler_obras_mutopia(
     return obras
 
 
+def ler_mxl(
+    out: Path, fatias: dict[str, list[str]], arquivos: dict[str, dict[str, Fatia]], h: str
+) -> bytes | None:
+    """Os bytes do MXL de [h], lidos da fatia (ZIP "store": o arquivo está
+    inteiro a partir de data_offset). Sem MXL, None."""
+    f = arquivos.get(h, {}).get("mxl")
+    if f is None:
+        return None
+    with open(out / fatias["mxl"][f.shard], "rb") as arq:
+        arq.seek(f.off)
+        return arq.read(f.len)
+
+
 def contar_compositores(obras: list[dict]) -> dict[str, int]:
     return dict(Counter(o["composer"] for o in obras if o["composer"]))
 
@@ -566,6 +581,7 @@ def main(argv: list[str] | None = None) -> int:
         csv_path, arquivos, lista, niveis, ignorar={o["hash"] for o in mutopia}
     )
     obras += mutopia
+    limpeza = limpar_obras(obras, lambda h: ler_mxl(out, fatias, arquivos, h))
     composers = contar_compositores(obras)
     print(
         f"Obras no filtro (no_license_conflict"
@@ -574,6 +590,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  sem MXL nem MIDI, ficam de fora: {contagem['sem_arquivo']}")
     if mutopia:
         print(f"  do Mutopia: {len(mutopia)}")
+    print(f"  nomes arrumados (passo 20): {limpeza}")
     print(f"  no índice: {len(obras)} (compositores distintos: {len(composers)})")
     if niveis is not None:
         com = [o["level"] for o in obras if o["level"] is not None]
