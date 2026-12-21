@@ -171,7 +171,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ajustesPasta => 'Folder for scores';
 
   @override
-  String get ajustesPastaPadrao => 'Download/Partituras PDMX (default)';
+  String get ajustesPastaPadrao => 'Download/Partituras Livres (default)';
 
   @override
   String get ajustesPastaExplica =>
@@ -584,8 +584,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sobreCodigo =>
-      'Source code (MIT): github.com/mkanada/partituras-livres';
+  String get sobreCodigo => 'Source code (MIT)';
 
   @override
   String get sobreRelatorio => 'Send diagnostic report';
@@ -651,7 +650,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get situacaoSalvoApp => 'Saved in the app';
 
   @override
-  String get situacaoSalvoDownload => 'Saved in Download/Partituras PDMX';
+  String get situacaoSalvoDownload => 'Saved in Download/Partituras Livres';
 
   @override
   String situacaoErro(Object erro) {
@@ -757,4 +756,67 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get verProximaPagina => 'Next page';
+
+  @override
+  String get sobreAbrirCodigo => 'View the code on GitHub';
+
+  @override
+  String get maisOpcoes => 'More options';
+
+  @override
+  String get verFechar => 'Close';
+
+  @override
+  String get inicioErroTitulo => 'Couldn\'t download the catalog';
+
+  @override
+  String get inicioSemRede =>
+      'No internet connection. Check Wi-Fi or mobile data and try again.';
+
+  @override
+  String get inicioErroOutro =>
+      'Something went wrong while preparing the catalog. Try again; if it keeps happening, send the report from the About screen.';
+
+  @override
+  String get detAbrirPagina => 'Open the piece\'s page';
+
+  @override
+  String chipNivel(int min, int max) {
+    return 'Level $min–$max';
+  }
+
+  @override
+  String chipAvaliacao(String nota) {
+    return 'Rating $nota+';
+  }
+
+  @override
+  String get chipComDuplicatas => 'With duplicates';
+
+  @override
+  String get buscaSugestoes => 'Try:';
+
+  @override
+  String get buscaSugestaoMinueto => 'Minuet';
+
+  @override
+  String get baixadosSecaoFila => 'To download';
+
+  @override
+  String get baixadosSecaoErro => 'Failed';
+
+  @override
+  String get baixadosSecaoSalvos => 'Saved';
+
+  @override
+  String get ajustesTema => 'Theme';
+
+  @override
+  String get ajustesTemaSistema => 'System';
+
+  @override
+  String get ajustesTemaClaro => 'Light';
+
+  @override
+  String get ajustesTemaEscuro => 'Dark';
 }

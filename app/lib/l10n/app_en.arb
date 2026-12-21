@@ -99,7 +99,7 @@
   "filtrosEstrelasDica": "Works without a rating are hidden when there is a minimum",
   "ajustesTitulo": "Settings",
   "ajustesPasta": "Folder for scores",
-  "ajustesPastaPadrao": "Download/Partituras PDMX (default)",
+  "ajustesPastaPadrao": "Download/Partituras Livres (default)",
   "ajustesPastaExplica": "Downloads are copied to this folder. Files already saved stay where they are.",
   "ajustesEscolher": "Choose",
   "ajustesUsarPadrao": "Use default",
@@ -196,9 +196,21 @@
   "licPublicDomain": "Public domain",
   "licCc0": "CC0 1.0 (public domain dedication)",
   "licCcBy": "Creative Commons Attribution {versao}",
-  "@licCcBy": {"placeholders": {"versao": {"type": "String"}}},
+  "@licCcBy": {
+    "placeholders": {
+      "versao": {
+        "type": "String"
+      }
+    }
+  },
   "licCcBySa": "Creative Commons Attribution-ShareAlike {versao}",
-  "@licCcBySa": {"placeholders": {"versao": {"type": "String"}}},
+  "@licCcBySa": {
+    "placeholders": {
+      "versao": {
+        "type": "String"
+      }
+    }
+  },
   "detOrigem": "Source",
   "detCredito": "Credit",
   "detLinkPeca": "Piece page",
@@ -279,7 +291,7 @@
   "sobreOrigem": "Origin: scores from MuseScore (PDMX) and the Mutopia Project, only with free licenses. Each work shows its license and credit.",
   "sobreVersaoDados": "Dataset version: {versao}",
   "sobreVersaoApp": "App version: {versao}",
-  "sobreCodigo": "Source code (MIT): github.com/mkanada/partituras-livres",
+  "sobreCodigo": "Source code (MIT)",
   "sobreRelatorio": "Send diagnostic report",
   "relTitulo": "Send report",
   "relCorpo": "The report has opening times, recent errors and the state of the screen. You choose who to send it to.",
@@ -299,7 +311,7 @@
   "situacaoNaFila": "Queued",
   "situacaoBaixando": "Downloading…",
   "situacaoSalvoApp": "Saved in the app",
-  "situacaoSalvoDownload": "Saved in Download/Partituras PDMX",
+  "situacaoSalvoDownload": "Saved in Download/Partituras Livres",
   "situacaoErro": "Error: {erro}",
   "erroDesconhecido": "unknown",
   "abrirNenhumApp": "No installed app opens this file. Install MuseScore or another editor.",
@@ -328,5 +340,41 @@
   "sobreMutopia": "Scores from the Mutopia Project, with the license and credit of each work.",
   "verPagina": "Page {atual} of {total}",
   "verPaginaAnterior": "Previous page",
-  "verProximaPagina": "Next page"
+  "verProximaPagina": "Next page",
+  "sobreAbrirCodigo": "View the code on GitHub",
+  "maisOpcoes": "More options",
+  "verFechar": "Close",
+  "inicioErroTitulo": "Couldn't download the catalog",
+  "inicioSemRede": "No internet connection. Check Wi-Fi or mobile data and try again.",
+  "inicioErroOutro": "Something went wrong while preparing the catalog. Try again; if it keeps happening, send the report from the About screen.",
+  "detAbrirPagina": "Open the piece's page",
+  "chipNivel": "Level {min}–{max}",
+  "@chipNivel": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "chipAvaliacao": "Rating {nota}+",
+  "@chipAvaliacao": {
+    "placeholders": {
+      "nota": {
+        "type": "String"
+      }
+    }
+  },
+  "chipComDuplicatas": "With duplicates",
+  "buscaSugestoes": "Try:",
+  "buscaSugestaoMinueto": "Minuet",
+  "baixadosSecaoFila": "To download",
+  "baixadosSecaoErro": "Failed",
+  "baixadosSecaoSalvos": "Saved",
+  "ajustesTema": "Theme",
+  "ajustesTemaSistema": "System",
+  "ajustesTemaClaro": "Light",
+  "ajustesTemaEscuro": "Dark"
 }

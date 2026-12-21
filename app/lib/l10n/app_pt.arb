@@ -82,8 +82,8 @@
     }
   },
   "filtrosSemDuplicatas": "Sem duplicatas",
-  "filtrosEstrelas": "Nota mínima",
-  "filtrosEstrelasQualquer": "Qualquer nota",
+  "filtrosEstrelas": "Avaliação mínima",
+  "filtrosEstrelasQualquer": "Qualquer avaliação",
   "filtrosEstrelasMin": "{nota} estrelas ou mais",
   "@filtrosEstrelasMin": {
     "placeholders": {
@@ -96,10 +96,10 @@
   "filtrosOrigemTodas": "Todas",
   "filtrosOrigemPdmx": "PDMX (MuseScore)",
   "filtrosOrigemMutopia": "Mutopia",
-  "filtrosEstrelasDica": "Obras sem nota somem quando há um mínimo",
+  "filtrosEstrelasDica": "Obras sem avaliação somem quando há um mínimo",
   "ajustesTitulo": "Ajustes",
   "ajustesPasta": "Pasta das partituras",
-  "ajustesPastaPadrao": "Download/Partituras PDMX (padrão)",
+  "ajustesPastaPadrao": "Download/Partituras Livres (padrão)",
   "ajustesPastaExplica": "Os downloads são copiados para esta pasta. Os arquivos já salvos ficam onde estão.",
   "ajustesEscolher": "Escolher",
   "ajustesUsarPadrao": "Usar o padrão",
@@ -116,7 +116,7 @@
   "ordemNome": "Nome",
   "ordemNivel": "Nível",
   "ordemPopularidade": "Popularidade",
-  "ordemNota": "Nota",
+  "ordemNota": "Avaliação",
   "filtrosLimpar": "Limpar",
   "filtrosPronto": "Pronto",
   "filtrosAtivos": "Filtros ativos",
@@ -172,7 +172,7 @@
   "detArtista": "Artista",
   "detGenero": "Gênero",
   "detVisualizacoes": "Visualizações (PDMX)",
-  "detNota": "Nota",
+  "detNota": "Avaliação",
   "detLicenca": "Licença",
   "detFormatos": "Formatos",
   "detNivel": "Nível",
@@ -196,9 +196,21 @@
   "licPublicDomain": "Domínio público",
   "licCc0": "CC0 1.0 (dedicação ao domínio público)",
   "licCcBy": "Creative Commons Atribuição {versao}",
-  "@licCcBy": {"placeholders": {"versao": {"type": "String"}}},
+  "@licCcBy": {
+    "placeholders": {
+      "versao": {
+        "type": "String"
+      }
+    }
+  },
   "licCcBySa": "Creative Commons Atribuição-CompartilhaIgual {versao}",
-  "@licCcBySa": {"placeholders": {"versao": {"type": "String"}}},
+  "@licCcBySa": {
+    "placeholders": {
+      "versao": {
+        "type": "String"
+      }
+    }
+  },
   "detOrigem": "Origem",
   "detCredito": "Crédito",
   "detLinkPeca": "Página da peça",
@@ -279,7 +291,7 @@
   "sobreOrigem": "Origem: partituras do MuseScore (PDMX) e do Mutopia Project, só com licenças livres. Cada obra mostra a licença e o crédito.",
   "sobreVersaoDados": "Versão dos dados: {versao}",
   "sobreVersaoApp": "Versão do app: {versao}",
-  "sobreCodigo": "Código-fonte (MIT): github.com/mkanada/partituras-livres",
+  "sobreCodigo": "Código-fonte (MIT)",
   "sobreRelatorio": "Enviar relatório de diagnóstico",
   "relTitulo": "Enviar relatório",
   "relCorpo": "O relatório traz os tempos de abertura, erros recentes e o estado da tela. Você escolhe para quem enviar.",
@@ -299,7 +311,7 @@
   "situacaoNaFila": "Na fila",
   "situacaoBaixando": "Baixando...",
   "situacaoSalvoApp": "Salvo no app",
-  "situacaoSalvoDownload": "Salvo em Download/Partituras PDMX",
+  "situacaoSalvoDownload": "Salvo em Download/Partituras Livres",
   "situacaoErro": "Erro: {erro}",
   "erroDesconhecido": "desconhecido",
   "abrirNenhumApp": "Nenhum app instalado abre este arquivo. Instale o MuseScore ou outro editor.",
@@ -328,5 +340,41 @@
   "sobreMutopia": "Partituras do Mutopia Project, com a licença e o crédito de cada obra.",
   "verPagina": "Página {atual} de {total}",
   "verPaginaAnterior": "Página anterior",
-  "verProximaPagina": "Próxima página"
+  "verProximaPagina": "Próxima página",
+  "sobreAbrirCodigo": "Ver o código no GitHub",
+  "maisOpcoes": "Mais opções",
+  "verFechar": "Fechar",
+  "inicioErroTitulo": "Não foi possível baixar o catálogo",
+  "inicioSemRede": "Sem conexão com a internet. Verifique o Wi-Fi ou os dados móveis e tente de novo.",
+  "inicioErroOutro": "Algo deu errado ao preparar o catálogo. Tente de novo; se continuar, envie o relatório pela tela Sobre.",
+  "detAbrirPagina": "Abrir a página da peça",
+  "chipNivel": "Nível {min}–{max}",
+  "@chipNivel": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "chipAvaliacao": "Avaliação {nota}+",
+  "@chipAvaliacao": {
+    "placeholders": {
+      "nota": {
+        "type": "String"
+      }
+    }
+  },
+  "chipComDuplicatas": "Com duplicatas",
+  "buscaSugestoes": "Experimente:",
+  "buscaSugestaoMinueto": "Minueto",
+  "baixadosSecaoFila": "Para baixar",
+  "baixadosSecaoErro": "Com erro",
+  "baixadosSecaoSalvos": "Salvos",
+  "ajustesTema": "Tema",
+  "ajustesTemaSistema": "Sistema",
+  "ajustesTemaClaro": "Claro",
+  "ajustesTemaEscuro": "Escuro"
 }

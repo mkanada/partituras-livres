@@ -138,10 +138,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get filtrosSemDuplicatas => 'Sem duplicatas';
 
   @override
-  String get filtrosEstrelas => 'Nota mínima';
+  String get filtrosEstrelas => 'Avaliação mínima';
 
   @override
-  String get filtrosEstrelasQualquer => 'Qualquer nota';
+  String get filtrosEstrelasQualquer => 'Qualquer avaliação';
 
   @override
   String filtrosEstrelasMin(String nota) {
@@ -161,7 +161,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get filtrosOrigemMutopia => 'Mutopia';
 
   @override
-  String get filtrosEstrelasDica => 'Obras sem nota somem quando há um mínimo';
+  String get filtrosEstrelasDica =>
+      'Obras sem avaliação somem quando há um mínimo';
 
   @override
   String get ajustesTitulo => 'Ajustes';
@@ -170,7 +171,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get ajustesPasta => 'Pasta das partituras';
 
   @override
-  String get ajustesPastaPadrao => 'Download/Partituras PDMX (padrão)';
+  String get ajustesPastaPadrao => 'Download/Partituras Livres (padrão)';
 
   @override
   String get ajustesPastaExplica =>
@@ -224,7 +225,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get ordemPopularidade => 'Popularidade';
 
   @override
-  String get ordemNota => 'Nota';
+  String get ordemNota => 'Avaliação';
 
   @override
   String get filtrosLimpar => 'Limpar';
@@ -333,7 +334,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get detVisualizacoes => 'Visualizações (PDMX)';
 
   @override
-  String get detNota => 'Nota';
+  String get detNota => 'Avaliação';
 
   @override
   String get detLicenca => 'Licença';
@@ -584,8 +585,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get sobreCodigo =>
-      'Código-fonte (MIT): github.com/mkanada/partituras-livres';
+  String get sobreCodigo => 'Código-fonte (MIT)';
 
   @override
   String get sobreRelatorio => 'Enviar relatório de diagnóstico';
@@ -651,7 +651,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get situacaoSalvoApp => 'Salvo no app';
 
   @override
-  String get situacaoSalvoDownload => 'Salvo em Download/Partituras PDMX';
+  String get situacaoSalvoDownload => 'Salvo em Download/Partituras Livres';
 
   @override
   String situacaoErro(Object erro) {
@@ -756,4 +756,67 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get verProximaPagina => 'Próxima página';
+
+  @override
+  String get sobreAbrirCodigo => 'Ver o código no GitHub';
+
+  @override
+  String get maisOpcoes => 'Mais opções';
+
+  @override
+  String get verFechar => 'Fechar';
+
+  @override
+  String get inicioErroTitulo => 'Não foi possível baixar o catálogo';
+
+  @override
+  String get inicioSemRede =>
+      'Sem conexão com a internet. Verifique o Wi-Fi ou os dados móveis e tente de novo.';
+
+  @override
+  String get inicioErroOutro =>
+      'Algo deu errado ao preparar o catálogo. Tente de novo; se continuar, envie o relatório pela tela Sobre.';
+
+  @override
+  String get detAbrirPagina => 'Abrir a página da peça';
+
+  @override
+  String chipNivel(int min, int max) {
+    return 'Nível $min–$max';
+  }
+
+  @override
+  String chipAvaliacao(String nota) {
+    return 'Avaliação $nota+';
+  }
+
+  @override
+  String get chipComDuplicatas => 'Com duplicatas';
+
+  @override
+  String get buscaSugestoes => 'Experimente:';
+
+  @override
+  String get buscaSugestaoMinueto => 'Minueto';
+
+  @override
+  String get baixadosSecaoFila => 'Para baixar';
+
+  @override
+  String get baixadosSecaoErro => 'Com erro';
+
+  @override
+  String get baixadosSecaoSalvos => 'Salvos';
+
+  @override
+  String get ajustesTema => 'Tema';
+
+  @override
+  String get ajustesTemaSistema => 'Sistema';
+
+  @override
+  String get ajustesTemaClaro => 'Claro';
+
+  @override
+  String get ajustesTemaEscuro => 'Escuro';
 }

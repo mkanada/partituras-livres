@@ -347,7 +347,7 @@ abstract class AppLocalizations {
   /// No description provided for @ajustesPastaPadrao.
   ///
   /// In en, this message translates to:
-  /// **'Download/Partituras PDMX (default)'**
+  /// **'Download/Partituras Livres (default)'**
   String get ajustesPastaPadrao;
 
   /// No description provided for @ajustesPastaExplica.
@@ -1061,7 +1061,7 @@ abstract class AppLocalizations {
   /// No description provided for @sobreCodigo.
   ///
   /// In en, this message translates to:
-  /// **'Source code (MIT): github.com/mkanada/partituras-livres'**
+  /// **'Source code (MIT)'**
   String get sobreCodigo;
 
   /// No description provided for @sobreRelatorio.
@@ -1181,7 +1181,7 @@ abstract class AppLocalizations {
   /// No description provided for @situacaoSalvoDownload.
   ///
   /// In en, this message translates to:
-  /// **'Saved in Download/Partituras PDMX'**
+  /// **'Saved in Download/Partituras Livres'**
   String get situacaoSalvoDownload;
 
   /// No description provided for @situacaoErro.
@@ -1357,6 +1357,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Next page'**
   String get verProximaPagina;
+
+  /// No description provided for @sobreAbrirCodigo.
+  ///
+  /// In en, this message translates to:
+  /// **'View the code on GitHub'**
+  String get sobreAbrirCodigo;
+
+  /// No description provided for @maisOpcoes.
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get maisOpcoes;
+
+  /// No description provided for @verFechar.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get verFechar;
+
+  /// No description provided for @inicioErroTitulo.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t download the catalog'**
+  String get inicioErroTitulo;
+
+  /// No description provided for @inicioSemRede.
+  ///
+  /// In en, this message translates to:
+  /// **'No internet connection. Check Wi-Fi or mobile data and try again.'**
+  String get inicioSemRede;
+
+  /// No description provided for @inicioErroOutro.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong while preparing the catalog. Try again; if it keeps happening, send the report from the About screen.'**
+  String get inicioErroOutro;
+
+  /// No description provided for @detAbrirPagina.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the piece\'s page'**
+  String get detAbrirPagina;
+
+  /// No description provided for @chipNivel.
+  ///
+  /// In en, this message translates to:
+  /// **'Level {min}–{max}'**
+  String chipNivel(int min, int max);
+
+  /// No description provided for @chipAvaliacao.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating {nota}+'**
+  String chipAvaliacao(String nota);
+
+  /// No description provided for @chipComDuplicatas.
+  ///
+  /// In en, this message translates to:
+  /// **'With duplicates'**
+  String get chipComDuplicatas;
+
+  /// No description provided for @buscaSugestoes.
+  ///
+  /// In en, this message translates to:
+  /// **'Try:'**
+  String get buscaSugestoes;
+
+  /// No description provided for @buscaSugestaoMinueto.
+  ///
+  /// In en, this message translates to:
+  /// **'Minuet'**
+  String get buscaSugestaoMinueto;
+
+  /// No description provided for @baixadosSecaoFila.
+  ///
+  /// In en, this message translates to:
+  /// **'To download'**
+  String get baixadosSecaoFila;
+
+  /// No description provided for @baixadosSecaoErro.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get baixadosSecaoErro;
+
+  /// No description provided for @baixadosSecaoSalvos.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get baixadosSecaoSalvos;
+
+  /// No description provided for @ajustesTema.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get ajustesTema;
+
+  /// No description provided for @ajustesTemaSistema.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get ajustesTemaSistema;
+
+  /// No description provided for @ajustesTemaClaro.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get ajustesTemaClaro;
+
+  /// No description provided for @ajustesTemaEscuro.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get ajustesTemaEscuro;
 }
 
 class _AppLocalizationsDelegate
