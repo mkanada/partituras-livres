@@ -380,7 +380,9 @@ def main(argv=None):
     if not a.xml.is_dir():
         print(f"pasta de XML inexistente: {a.xml}", file=sys.stderr)
         return 2
-    ids = sorted(f[:-4] for f in os.listdir(a.midis) if f.endswith(".mid") and not f.endswith("_format0.mid"))
+    # conjunto de peças: sem as cópias *_format0.mid e sem os 5 bk_xmas* (sem compositor, fora do escopo)
+    ids = sorted(f[:-4] for f in os.listdir(a.midis)
+                 if f.endswith(".mid") and not f.endswith("_format0.mid") and not f.startswith("bk_xmas"))
     if a.so_estas:
         pedidos = [i.strip() for i in a.so_estas.split(",") if i.strip()]
         faltam = [i for i in pedidos if i not in ids]

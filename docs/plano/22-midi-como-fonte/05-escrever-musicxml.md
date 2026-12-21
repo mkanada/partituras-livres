@@ -49,7 +49,7 @@ resultado real.
 | 1 | `cd tool && ../dist/piloto-midi/venv/bin/python -m unittest test_midi_partitura -v` | passam todos, ≥ 6 testes novos | falha |
 | 2 | `dist/piloto-midi/venv/bin/python tool/midi_partitura.py --midi /home/mauricio/dados/piano-midi.de/midis/muss_4.mid --out /tmp/claude-1000/p22 && dist/piloto-midi/venv/bin/python -c "import verovio,sys; t=verovio.toolkit(); print(t.loadFile('/tmp/claude-1000/p22/muss_4.musicxml'), t.getPageCount())"` | `True` e ≥ 1 página | falha |
 | 3 | `grep -c '<rest' /tmp/claude-1000/p22/muss_4.musicxml` | ≥ 20 (hoje: 0) | falha |
-| 4 | `dist/piloto-midi/venv/bin/python docs/plano/22-midi-como-fonte/regua/medir.py --xml /tmp/claude-1000/p22 --so-estas muss_4` | `compassos_fechados: 1`, `clave_ok: 1`, `armadura_igual_meta: 1` | falha |
+| 4 | `dist/piloto-midi/venv/bin/python docs/plano/22-midi-como-fonte/regua/medir.py --xml /tmp/claude-1000/p22 --so-estas muss_4` | `compassos_fechados=1`, `clave_ok=1`, `armadura_igual_meta=1` | falha |
 | 5 | `just testes-tool` | passa | falha |
 
 ## Efeito na régua

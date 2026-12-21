@@ -56,29 +56,30 @@ Comando, a partir da raiz do projeto (o preparador escreve `regua/`):
 dist/piloto-midi/venv/bin/python docs/plano/22-midi-como-fonte/regua/medir.py
 ```
 
-Lê os MusicXML de uma pasta (`--xml`, padrão: a saída do conversor) e os 340
-MIDIs de `~/dados/piano-midi.de/midis`. Imprime `campo=valor`, um por linha (ou JSON
-com `--json`). Contagens são de peças (de 340), salvo as medianas.
+Lê os MusicXML de uma pasta (`--xml`, padrão: a saída do conversor) e os 335
+MIDIs de `~/dados/piano-midi.de/midis` (sem `*_format0.mid` e sem `bk_xmas*`). Imprime
+`campo=valor`, um por linha (ou JSON com `--json`). Contagens são de peças (de 335),
+salvo as medianas.
 
 | Campo | Linha de base (partitura, `ticks_snap`) | Meta | Tolerância de piora |
 |---|---|---|---|
-| `convertidas` | 340 | ≥ 330 | 0 |
+| `convertidas` | 335 | ≥ 330 | 0 |
 | `compassos_fechados` (peças em que toda voz de todo compasso soma o compasso) | 0 | = convertidas | 0 |
-| `clave_ok` (direita sol, esquerda fá, pela tessitura) | 265 (78%) | ≥ 98% | 0 |
-| `armadura_igual_meta` | 340 (100%) | 100% | 0 |
+| `clave_ok` (direita sol, esquerda fá, pela tessitura) | 260 (78%) | ≥ 98% | 0 |
+| `armadura_igual_meta` | 335 (100%) | 100% | 0 |
 | `vozes_max_2` (no máximo 2 vozes por pauta) | 72 | ≥ 95% | 0 |
-| `fidelidade_mediana` / `fidelidade_p10` (altura, início e duração contra o MIDI) | 0,975 / 0,689 | ≥ 0,99 / ≥ 0,95 | 0,005 |
-| `fusas_por_peca_mediana` | 15,5 | ≤ 4 | 0 |
-| `tercinas_por_peca_mediana` | 19 | ≤ 19 | 0 |
+| `fidelidade_mediana` / `fidelidade_p10` (altura, início e duração contra o MIDI) | 0,975 / 0,692 | ≥ 0,99 / ≥ 0,95 | 0,005 |
+| `fusas_por_peca_mediana` | 14 | ≤ 4 | 0 |
+| `tercinas_por_peca_mediana` | 14 | ≤ 19 | 0 |
 | `pares_notas_iguais_mediana` (contra a mesma obra no Mutopia/PDMX) | 0,278 (7 pares) | ≥ 0,98 | 0 |
-| `aceitas` (passam clave, armadura, pausas, vozes e fidelidade ≥ 0,95) | 0 | ≥ 70% das 340 | 0 |
+| `aceitas` (passam clave, armadura, pausas, vozes e fidelidade ≥ 0,95) | 0 | ≥ 70% das 335 | 0 |
 
 Linha de base medida com `--xml dist/piloto-midi/ticks_snap --pares
 docs/plano/22-midi-como-fonte/regua/pares_linha_de_base.csv` (os 7 pares do
 investigador; o `tool/pianomidi_pares.csv` completo sai no passo 06). Sem `--xml`, o
 padrão `dist/pianomidi/mxl` só existe depois do passo 07.
 
-Demora cerca de 90 s com 4 processos (medido: 85 s e 86 s, 340 peças).
+Demora cerca de 90 s com 4 processos (medido: 87 s e 85 s, 335 peças).
 
 Testes de aceitação (o preparador escreve em `regua/`; um por linha):
 
@@ -125,7 +126,7 @@ linha `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`.
 | 04 | [04-clave-armadura-grafia.md](04-clave-armadura-grafia.md) | clave por tessitura, armadura, grafia pela armadura | 03 |
 | 05 | [05-escrever-musicxml.md](05-escrever-musicxml.md) | escreve o MXL com music21 e corrige as pausas | 04 |
 | 06 | [06-pares-e-comparador.md](06-pares-e-comparador.md) | tabela de obras iguais e comparador com a partitura real | 05 |
-| 07 | [07-lote-e-admissao.md](07-lote-e-admissao.md) | converte as 340, aplica a régua, grava `pianomidi.csv` | 06 |
+| 07 | [07-lote-e-admissao.md](07-lote-e-admissao.md) | converte as 335, aplica a régua, grava `pianomidi.csv` | 06 |
 | 08 | [08-medir-e-nivelar.md](08-medir-e-nivelar.md) | medidas e nível (Dart) das aceitas | 07 |
 | 09 | [09-fatias-e-indice.md](09-fatias-e-indice.md) | `--pianomidi` em `build_shards` e `build_index`, licença e fonte | 08 |
 | 10 | [10-app.md](10-app.md) | licença, fonte, filtro e tela Sobre no app | 09 |

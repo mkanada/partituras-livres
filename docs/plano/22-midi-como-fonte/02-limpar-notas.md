@@ -42,6 +42,12 @@ agrupados. É o que evita as 279 notas em grupos 12:7 de 128avos que o
   semicolcheia.
 - Referência provada (pode ler): `/tmp/claude-1000/-home-mauricio-IdeaProjects-musescore-browser/6d074898-c3ad-4586-a91f-257ea3b6b491/scratchpad/prova1/gera3.py`, que faz o encaixe antes do `makeNotation`. Se a pasta não existir, ignore.
 
+- **Grade e obras iguais:** a régua mostrou que a grade de ≥ 97% desloca notas de 1/24
+  (ex.: `pathetique_2`, grade 1/12: a nota em 9,875 vira 9,833, mas 9,875 é colcheia
+  certa). Se `pares_notas_iguais_mediana` ficar abaixo de 0,98 por isso, suba o limite de
+  97% para 99,5% (e caia para 1/24 quando nenhuma grade mais grossa serve); anote o
+  limite escolhido e o efeito nas tercinas e fusas.
+
 ## Critérios
 
 | # | Comando | Resultado esperado | Hoje |

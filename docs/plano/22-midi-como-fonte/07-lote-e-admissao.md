@@ -1,14 +1,14 @@
-# 07 - Lote de 340 peças e admissão
+# 07 - Lote de 335 peças e admissão
 
 ## Objetivo
 
-Converter as 340 peças, aplicar os critérios da régua uma a uma e gravar só as aprovadas
+Converter as 335 peças, aplicar os critérios da régua uma a uma e gravar só as aprovadas
 em `dist/pianomidi/` com um CSV, no mesmo estilo do Mutopia.
 
 ## Antes de começar
 
 - Passos 05 e 06 prontos.
-- Os MIDIs em `~/dados/piano-midi.de/midis` (340 sem `_format0` e sem `bk_xmas*`).
+- Os MIDIs em `~/dados/piano-midi.de/midis` (335: sem `_format0` e sem `bk_xmas*`).
 
 ## Arquivos
 
@@ -46,9 +46,9 @@ em `dist/pianomidi/` com um CSV, no mesmo estilo do Mutopia.
 | # | Comando | Resultado esperado | Hoje |
 |---|---|---|---|
 | 1 | `cd tool && ../dist/piloto-midi/venv/bin/python -m unittest test_pianomidi -v` | passam, ≥ 6 | falha |
-| 2 | `dist/piloto-midi/venv/bin/python tool/pianomidi.py lista --src /home/mauricio/dados/piano-midi.de/midis --out dist/pianomidi && wc -l dist/pianomidi/lista.csv` | `341` (340 + cabeçalho) | falha |
-| 3 | `dist/piloto-midi/venv/bin/python tool/pianomidi.py converter --out dist/pianomidi && dist/piloto-midi/venv/bin/python tool/pianomidi.py admitir --out dist/pianomidi && wc -l dist/pianomidi.csv` | ≥ 239 (70% de 340 + cabeçalho) | falha |
-| 4 | `dist/piloto-midi/venv/bin/python docs/plano/22-midi-como-fonte/regua/medir.py` | `aceitas` ≥ 70% de 340; `convertidas` ≥ 330 | falha |
+| 2 | `dist/piloto-midi/venv/bin/python tool/pianomidi.py lista --src /home/mauricio/dados/piano-midi.de/midis --out dist/pianomidi && wc -l dist/pianomidi/lista.csv` | `336` (335 + cabeçalho) | falha |
+| 3 | `dist/piloto-midi/venv/bin/python tool/pianomidi.py converter --out dist/pianomidi && dist/piloto-midi/venv/bin/python tool/pianomidi.py admitir --out dist/pianomidi && wc -l dist/pianomidi.csv` | ≥ 235 (70% de 335 + cabeçalho) | falha |
+| 4 | `dist/piloto-midi/venv/bin/python docs/plano/22-midi-como-fonte/regua/medir.py` | `aceitas` ≥ 70% de 335; `convertidas` ≥ 330 | falha |
 | 5 | `just testes-tool` | passa | falha |
 
 ## Efeito na régua
