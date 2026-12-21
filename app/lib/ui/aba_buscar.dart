@@ -5,8 +5,9 @@ import '../l10n/gerado/app_localizations.dart';
 import 'estado_app.dart';
 import 'lista_obras.dart';
 
-/// Aba "Buscar" (passo 16): busca em música, título, compositor e artista,
-/// com os filtros do app (nível, sem duplicatas, ordem).
+/// Aba "Buscar" (passos 16 e 20): busca em música, título, compositor e
+/// artista, com os filtros do app (nível, sem duplicatas, ordem). Vazia,
+/// sugere buscas prontas: um toque preenche o campo.
 class AbaBuscar extends StatefulWidget {
   const AbaBuscar({super.key, required this.estado});
 
@@ -18,6 +19,18 @@ class AbaBuscar extends StatefulWidget {
 
 class _AbaBuscarState extends State<AbaBuscar> {
   String _termo = '';
+  final _campo = TextEditingController();
+
+  @override
+  void dispose() {
+    _campo.dispose();
+    super.dispose();
+  }
+
+  void _buscar(String termo) {
+    _campo.text = termo;
+    setState(() => _termo = termo);
+  }
 
   Future<List<Work>> _pagina(int offset) {
     final f = widget.estado.filtro;
@@ -58,12 +71,21 @@ class _AbaBuscarState extends State<AbaBuscar> {
             Padding(
               padding: const EdgeInsets.all(8),
               child: TextField(
+                controller: _campo,
                 autofocus: false,
                 decoration: InputDecoration(
                   hintText: l.buscaDica,
                   isDense: true,
                   border: const OutlineInputBorder(),
                   prefixIcon: const Icon(Icons.search),
+                  suffixIcon: vazio
+                      ? null
+                      : IconButton(
+                          tooltip: MaterialLocalizations.of(context)
+                              .deleteButtonTooltip,
+                          icon: const Icon(Icons.clear),
+                          onPressed: () => _buscar(''),
+                        ),
                 ),
                 onChanged: (v) => setState(() => _termo = v),
               ),
@@ -71,12 +93,41 @@ class _AbaBuscarState extends State<AbaBuscar> {
             if (vazio)
               Expanded(
                 child: Center(
-                  child: Padding(
+                  child: SingleChildScrollView(
                     padding: const EdgeInsets.all(24),
-                    child: Text(
-                      l.buscaInicio,
-                      textAlign: TextAlign.center,
-                      style: tema.textTheme.bodyMedium,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          l.buscaInicio,
+                          textAlign: TextAlign.center,
+                          style: tema.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          l.buscaSugestoes,
+                          style: tema.textTheme.labelLarge,
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            for (final s in [
+                              'Bach',
+                              'Chopin',
+                              'Mozart',
+                              'Satie',
+                              l.buscaSugestaoMinueto,
+                            ])
+                              ActionChip(
+                                label: Text(s),
+                                onPressed: () => _buscar(s),
+                              ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ),
