@@ -6,13 +6,16 @@ import 'aba_baixados.dart';
 import 'aba_buscar.dart';
 import 'aba_compositores.dart';
 import 'aba_niveis.dart';
+import 'chips_filtro.dart';
 import 'estado_app.dart';
 import 'filtros.dart';
 import 'tela_inicial.dart';
 import 'tela_sobre.dart';
 
-/// Tela principal (passo 16): antes do catálogo, a tela inicial; depois, uma
-/// barra inferior com as 4 abas (Compositores, Níveis, Buscar, Baixados).
+/// Tela principal (passos 16 e 20): antes do catálogo, a tela inicial; depois,
+/// as 4 abas (Compositores, Níveis, Buscar, Baixados): numa barra embaixo com
+/// o aparelho em pé e numa barra lateral deitado, onde a altura é pouca.
+/// Ajustes e Sobre ficam no menu ⋮; os filtros ativos aparecem como chips.
 class CascaPrincipal extends StatefulWidget {
   const CascaPrincipal({super.key, required this.estado});
 
@@ -24,6 +27,8 @@ class CascaPrincipal extends StatefulWidget {
 
 class _CascaPrincipalState extends State<CascaPrincipal> {
   int _aba = 0;
+
+  void _irPara(int aba) => setState(() => _aba = aba);
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +45,44 @@ class _CascaPrincipalState extends State<CascaPrincipal> {
           l.navSearch,
           l.navDownloads,
         ];
+        final destinos = [
+          (
+            icone: Icons.person_outline,
+            selecionado: Icons.person,
+            rotulo: l.navComposers,
+          ),
+          (
+            icone: Icons.stacked_bar_chart_outlined,
+            selecionado: Icons.stacked_bar_chart,
+            rotulo: l.navLevels,
+          ),
+          (icone: Icons.search, selecionado: Icons.search, rotulo: l.navSearch),
+          (
+            icone: Icons.download_done_outlined,
+            selecionado: Icons.download_done,
+            rotulo: l.navDownloads,
+          ),
+        ];
+        // Deitado, a barra de baixo comeria um quarto da altura.
+        final tela = MediaQuery.sizeOf(context);
+        final deitado = tela.width > tela.height;
+        final corpo = Column(
+          children: [
+            // Os filtros valem para as abas de obras, não para Baixados.
+            if (_aba != 3) ChipsFiltro(estado: widget.estado),
+            Expanded(
+              child: IndexedStack(
+                index: _aba,
+                children: [
+                  AbaCompositores(estado: widget.estado),
+                  AbaNiveis(estado: widget.estado),
+                  AbaBuscar(estado: widget.estado),
+                  AbaBaixados(estado: widget.estado),
+                ],
+              ),
+            ),
+          ],
+        );
         return Scaffold(
           appBar: AppBar(
             title: Text(titulos[_aba]),
@@ -55,60 +98,59 @@ class _CascaPrincipalState extends State<CascaPrincipal> {
                   ),
                   onPressed: () => mostrarFiltros(context, widget.estado),
                 ),
-              IconButton(
-                tooltip: l.ajustesTitulo,
-                icon: const Icon(Icons.settings_outlined),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const TelaAjustes()),
-                ),
-              ),
-              IconButton(
-                tooltip: l.sobreTitulo,
-                icon: const Icon(Icons.info_outline),
-                onPressed: () => Navigator.push(
+              PopupMenuButton<String>(
+                tooltip: l.maisOpcoes,
+                icon: const Icon(Icons.more_vert),
+                onSelected: (opcao) => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => TelaSobre(estado: widget.estado),
+                    builder: (_) => opcao == 'ajustes'
+                        ? const TelaAjustes()
+                        : TelaSobre(estado: widget.estado),
                   ),
                 ),
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'ajustes', child: Text(l.ajustesTitulo)),
+                  PopupMenuItem(value: 'sobre', child: Text(l.sobreTitulo)),
+                ],
               ),
             ],
           ),
-          body: IndexedStack(
-            index: _aba,
-            children: [
-              AbaCompositores(estado: widget.estado),
-              AbaNiveis(estado: widget.estado),
-              AbaBuscar(estado: widget.estado),
-              AbaBaixados(estado: widget.estado),
-            ],
-          ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _aba,
-            onDestinationSelected: (i) => setState(() => _aba = i),
-            destinations: [
-              NavigationDestination(
-                icon: const Icon(Icons.person_outline),
-                selectedIcon: const Icon(Icons.person),
-                label: l.navComposers,
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.stacked_bar_chart_outlined),
-                selectedIcon: const Icon(Icons.stacked_bar_chart),
-                label: l.navLevels,
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.search),
-                label: l.navSearch,
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.download_done_outlined),
-                selectedIcon: const Icon(Icons.download_done),
-                label: l.navDownloads,
-              ),
-            ],
-          ),
+          body: deitado
+              ? Row(
+                  children: [
+                    NavigationRail(
+                      selectedIndex: _aba,
+                      onDestinationSelected: _irPara,
+                      labelType: NavigationRailLabelType.all,
+                      destinations: [
+                        for (final d in destinos)
+                          NavigationRailDestination(
+                            icon: Icon(d.icone),
+                            selectedIcon: Icon(d.selecionado),
+                            label: Text(d.rotulo),
+                          ),
+                      ],
+                    ),
+                    const VerticalDivider(width: 1),
+                    Expanded(child: corpo),
+                  ],
+                )
+              : corpo,
+          bottomNavigationBar: deitado
+              ? null
+              : NavigationBar(
+                  selectedIndex: _aba,
+                  onDestinationSelected: _irPara,
+                  destinations: [
+                    for (final d in destinos)
+                      NavigationDestination(
+                        icon: Icon(d.icone),
+                        selectedIcon: Icon(d.selecionado),
+                        label: d.rotulo,
+                      ),
+                  ],
+                ),
         );
       },
     );
