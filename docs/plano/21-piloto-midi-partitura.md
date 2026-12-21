@@ -169,3 +169,43 @@ Medido com `tool/piloto_midi/grade.py`:
   com um gabarito. O `partitura` sozinho gera notação carregada (o gabarito do
   PianoCoRe passado por ele deu nível 100 em metade das peças). Gabarito
   possível: as mesmas obras no PDMX ou no Mutopia.
+
+## piano-midi.de pelo PM2S (2026-12-21)
+
+340 peças, `tool/piloto_midi/rodar_pianomidi.py`. O gabarito é o próprio arquivo:
+os ticks são a posição escrita e o mapa de andamento carrega o rubato; o PM2S só
+vê os segundos. Mesmas medidas do piloto anterior.
+
+**Conserto no PM2S (em `dist/piloto-midi/pm2s_src`, fora do git):** a primeira
+passada falhou em 68% dos arquivos (`Time value is not in the interval`). Causa:
+quando o rastreador põe uma batida exatamente em t = 0, o laço de batidas usava
+`beats[i] > start_time` e deixava de gravar o tick 0; as notas antes da segunda
+batida ficavam sem intervalo. Troquei por `>=` e usei busca binária (`bisect`)
+no laço das notas. Depois do conserto, 335 de 340 convertem; as 5 que sobram dão
+`Tempo is out of range`. **O mesmo defeito explica boa parte das 19 falhas do
+piloto do PianoCoRe**, que não foi refeito com o conserto.
+
+| Medida (335 peças que converteram) | 10% piores | Mediana | 75% | 90% |
+|---|---|---|---|---|
+| Início das notas, F1 | 0,03 | **0,47** | 0,87 | 0,99 |
+| Início certo dentro da batida | 0,43 | 0,92 | 0,97 | 0,99 |
+| Duração certa (nas notas com início certo) | 0,91 | 0,99 | 1,00 | 1,00 |
+
+- Início F1 ≥ 0,98 em **43 peças (13%)**; ≥ 0,9 em 81 (24%); ≥ 0,5 em 161 (47%).
+- Melhores (≈ 1,0): `muss_4`, `scn15_9`, `mz_545_2`, `chpn-p19`,
+  `clementi_opus36_5_3`. Piores (< 0,01): Liszt (`liz_donjuan`,
+  `liz_liebestraum`, `liz_rhap12`, `liz_rhap15`) e `chpn_op23`: rubato forte
+  e texturas densas.
+- Em 89 peças o PM2S contou a batida em outra unidade (escala ≠ 1: ele marca a
+  colcheia ou a semínima pontuada); isso o ajuste de escala absorve.
+- O compasso não foi medido: o MIDI de saída do PM2S não traz fórmula de compasso.
+
+**Leitura:** muito melhor que no PianoCoRe (mediana 0,047 contra 0,47), porque
+essas execuções são sequenciadas, e não tocadas. Mesmo assim só 13% das peças
+chegam a F1 ≥ 0,98, abaixo do critério de 50%: **a decisão da D19 continua**.
+
+**Mais importante:** estes arquivos **não precisam do PM2S**. Já trazem a posição
+escrita nos ticks (99,4% na grade de 1/24 de semínima) e a fórmula de compasso.
+Ler os ticks direto dá, por construção, o ritmo certo em todas as peças, e o
+problema que resta é só a notação (vozes, ligaduras, grafia), como no Mutopia.
+O PM2S só seria útil para um MIDI sem grade.
