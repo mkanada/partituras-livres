@@ -37,24 +37,27 @@ class TelaInicial extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    l.inicioTitulo,
+                    erro ? l.inicioErroTitulo : l.inicioTitulo,
                     style: tema.textTheme.titleLarge,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
-                  Text(l.inicioExplica, textAlign: TextAlign.center),
-                  const SizedBox(height: 24),
                   if (erro) ...[
+                    // O detalhe técnico fica no relatório (Sobre), não aqui.
                     Text(
-                      l.inicioErro(estado.erro ?? ''),
+                      erroDeRede(estado.erro)
+                          ? l.inicioSemRede
+                          : l.inicioErroOutro,
                       textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 24),
                     FilledButton(
                       onPressed: estado.iniciar,
                       child: Text(l.tentarDeNovo),
                     ),
                   ] else ...[
+                    Text(l.inicioExplica, textAlign: TextAlign.center),
+                    const SizedBox(height: 24),
                     SizedBox(
                       width: 280,
                       child: LinearProgressIndicator(value: _progresso()),
@@ -94,4 +97,15 @@ class TelaInicial extends StatelessWidget {
       _ => l.inicioPreparando,
     };
   }
+}
+
+/// O erro da abertura é de rede (sem internet, servidor fora do ar, tempo
+/// esgotado)? Então a mensagem pede para verificar a conexão.
+bool erroDeRede(String? erro) {
+  if (erro == null) return false;
+  return RegExp(
+    r'SocketException|HandshakeException|Failed host lookup|ClientException'
+    r'|TimeoutException|Connection (refused|reset|closed)|Network is unreachable',
+    caseSensitive: false,
+  ).hasMatch(erro);
 }
