@@ -159,3 +159,24 @@ Isto fica com o arquiteto, não com os agentes. O usuário já autorizou a publi
    - escrever `docs/dados-v3.md`;
    - mudar o `manifest.json`.
 4. Push.
+
+## Resultado (2026-12-21)
+
+- Passos 01 a 16 feitos pelos agentes Haiku, todos aprovados na primeira tentativa.
+  - O coordenador parou uma vez depois do passo 01: o executor tentou criar uma sessão remota, e a
+    permissão foi negada. A tentativa está registrada em `estado.md`.
+- Régua no fim:
+  - obras=6249, comp_total=2411;
+  - comp_sem_letra, comp_quebrados, obras_quebradas, comp_com_ano, comp_arranjo e comp_variantes: 0;
+  - compila=1, itens_ok=17.
+- `just tudo` passou:
+  - 141 testes do app;
+  - 180 de `tool/`;
+  - análise sem avisos.
+- `just telas` gerou 15 telas em pé e 16 deitado para cada idioma (pt e en) e tema (claro e
+  escuro).
+- Release `dados-v3` publicada:
+  - só o índice é novo; as fatias são as da v2;
+  - texto em `docs/dados-v3.md`;
+  - `sample_fetch` pela URL pública: 200 de 200.
+- O `manifest.json` aponta para `pdmx-v9-piano-3`.
