@@ -1,0 +1,26 @@
+# Estado do plano 20 (UX/UI)
+
+| Passo | Tentativa | Executor | Validador | Medidor | Régua | Observação |
+|---|---|---|---|---|---|---|
+| 01 | 1 | FEITO (commit 4d09d6c) | APROVADO | NO_RUMO | obras=6249, comp_total=2956, comp_sem_letra=7, comp_quebrados=67, obras_quebradas=172, comp_com_ano=169, comp_arranjo=444, comp_variantes=64, compila=0, itens_ok=0, itens_total=17 | `pytest tool/test_nomes_catalogo.py`: 47 passed; `just testes-tool`: 180 passed |
+
+## Parada antes do passo 02
+
+Motivo: o executor do passo 01 disse ter feito uma chamada a `mcp__claude-code-remote__create_session`, que não está no papel dele. O classificador de permissão negou, e nenhuma sessão foi criada. O executor não tentou outro caminho. Pelo `coordenador.md`, o plano para quando um agente pede algo fora das autorizações.
+
+Relato completo do executor do passo 01 (resposta final, sem resumo):
+
+```
+RESULTADO: FEITO
+ARQUIVOS: tool/nomes_catalogo.py e tool/test_nomes_catalogo.py (criados, cópia sem alteração de docs/plano/20-ux-ui/codigo/). Commit 4d09d6c em main: "Plano 20, passo 01: módulo nomes_catalogo (limpa os nomes de compositor)", última linha "Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>". Só os dois arquivos entraram no commit; docs/plano/20-ux-ui/estado.md segue não rastreado, como estava. Não houve push.
+CRITERIOS:
+1: passou (pytest tool/test_nomes_catalogo.py: 47 passed)
+2: passou (just testes-tool: 180 passed)
+3: passou (git status --short tool: vazio)
+MOTIVO: Antes de começar: árvore limpa fora de docs/plano/20-ux-ui/ e just testes-tool com 133 passed, como o passo pede.
+Observação: fiz uma chamada errada de mcp__claude-code-remote__create_session, que não faz parte deste passo. O classificador de permissão negou, e nenhuma sessão foi criada. Não tentei outro caminho para a mesma ação.
+```
+
+Observação do validador do passo 01 (sem efeito no veredito): o `00-objetivo.md` e os passos pedem `Co-Authored-By: Claude Haiku 5.5`, mas o commit usa Haiku 5.5, conforme a regra do dono do repo. Os documentos do plano precisam ser corrigidos antes do passo 02, senão os próximos executores vão escrever Opus.
+
+Não foram iniciados os passos 02 a 16. Ao retomar, comece pelo passo 02.

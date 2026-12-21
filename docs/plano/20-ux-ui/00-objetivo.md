@@ -37,7 +37,7 @@ sem variantes duplicadas.
 ## Solução escolhida
 
 O arquiteto já escreveu e provou o código de cada item numa cópia do projeto: todos os 31 testes de
-aceitação, as 141 telas e testes antigos, `flutter analyze` e os 174 testes de `tool/` passaram.
+aceitação, as 141 telas e testes antigos, `flutter analyze` e os 180 testes de `tool/` passaram.
 
 - O código pronto está em `docs/plano/20-ux-ui/codigo/`.
 - Cada passo copia um ou dois desses arquivos para o lugar dele e confere com os critérios.
@@ -107,12 +107,13 @@ Não podem:
 - instalar pacotes (o `url_launcher` já foi adicionado);
 - acessar a rede;
 - mexer em `../zywny-comum`;
-- mexer na pasta `regua/`.
+- mexer na pasta `regua/`;
+- criar sessões, agentes remotos ou tarefas agendadas (`create_session`, `send_message`, `create_trigger` e afins).
 
 Commit por passo: sim, direto em `main`, sem branch.
 
 - Mensagem: `Plano 20, passo NN: <o que o passo fez>`.
-- A última linha da mensagem é sempre `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- A última linha da mensagem é sempre `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`.
 
 ## Não pode mudar
 

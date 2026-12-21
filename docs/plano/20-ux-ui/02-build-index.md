@@ -54,7 +54,7 @@ nomes de compositor limpos, e os campos de catálogo da régua chegam à meta.
    ```
 
 5. Rode os critérios e faça o commit: `Plano 20, passo 02: build_index limpa os nomes de compositor`,
-   com a linha `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` no fim.
+   com a linha `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>` no fim.
 
 ## Armadilhas
 

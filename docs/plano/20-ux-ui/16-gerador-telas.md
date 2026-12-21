@@ -40,7 +40,7 @@ O gerador de capturas acompanha o app novo (R18):
 2. Rode os critérios. O 2 gera as telas em pt, no tema escuro, numa pasta de rascunho. Leva cerca de
    1 minuto.
 3. Faça o commit: `Plano 20, passo 16: gerador de telas com temas claro e escuro`, com a linha
-   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` no fim.
+   `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>` no fim.
 
 ## Armadilhas
 

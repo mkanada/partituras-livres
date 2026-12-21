@@ -41,7 +41,7 @@ Depois deste passo a régua compila (`compila=1`). Nenhuma tela muda ainda.
    ```
 
 3. Rode os critérios e faça o commit: `Plano 20, passo 03: textos novos, TemaApp e pastas das
-   telas`, com a linha `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` no fim.
+   telas`, com a linha `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>` no fim.
 
 ## Armadilhas
 

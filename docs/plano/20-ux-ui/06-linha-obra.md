@@ -25,7 +25,7 @@ Na linha de cada obra (R08), o selo do nível ganha a cor da fase: verde (fácil
 
 2. Rode os critérios.
 3. Faça o commit com a mensagem `Plano 20, passo 06: selo colorido na linha da obra` e, na última linha,
-   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+   `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`.
 
 ## Armadilhas
 

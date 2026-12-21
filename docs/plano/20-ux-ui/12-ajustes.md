@@ -44,7 +44,7 @@ texto e no código Android.
    - `private const val PASTA_RELATIVA = "Download/Partituras Livres/"`.
 
 3. Rode os critérios e faça o commit: `Plano 20, passo 12: tema claro/escuro e pasta Partituras
-   Livres`, com a linha `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` no fim.
+   Livres`, com a linha `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>` no fim.
 
 ## Armadilhas
 
