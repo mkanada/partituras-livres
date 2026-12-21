@@ -6,8 +6,10 @@
 | 03 | 1 | FEITO | APROVADO | NO_RUMO | pecas=335 convertidas=335 compassos_fechados=0 clave_ok=260 armadura_igual_meta=335 vozes_max_2=72 fidelidade_mediana=0.9754 fidelidade_p10=0.6918 fusas_por_peca_mediana=14 tercinas_por_peca_mediana=14 pares_notas_iguais_mediana=0.2783 pares_medidos=7 aceitas=0 | sem mudança (esperado: a régua da variante lê `ticks_snap`, que o passo 03 não altera). Observação do validador: em 3/8, a batida vira colcheia (pausa de 3 colcheias sai em 3 pausas); sem teste, vale conferir no 04 ou 05 |
 | 04 | 1 | FEITO | APROVADO | NO_RUMO | pecas=335 convertidas=335 compassos_fechados=0 clave_ok=260 armadura_igual_meta=335 vozes_max_2=72 fidelidade_mediana=0.9754 fidelidade_p10=0.6918 fusas_por_peca_mediana=14 tercinas_por_peca_mediana=14 pares_notas_iguais_mediana=0.2783 pares_medidos=7 aceitas=0 | sem mudança (a régua da variante não mede clave nem grafia). Observações do validador: (1) a clave usa a regra de piano (direita sol, esquerda fá, inverte com >70% das notas fora da oitava); o item 1 do passo fala em média ≥ 60, que não entrou. Para o arquiteto confirmar; a régua mede a regra implementada. (2) `grafar` é por nota e precisa de `menor=partitura.menor` no passo 05 |
 | 05 | 1 | BLOQUEADO | não roda | não roda | fidelidade_mediana=0.9089 (base 0.9754; tolerância 0.005), fidelidade_p10=0.7377, fusas_por_peca_mediana=87, tercinas_por_peca_mediana=73.5, pares_notas_iguais_mediana=0.399, aceitas=97; compassos_fechados=332, clave_ok=332, vozes_max_2=332 (números do executor, não do medidor) | PARADA: a régua piorou (fidelidade, fusas e tercinas) e 3 peças não são lidas (chpn-p2, chpn-p3, rav_ondi). Causas nos passos 02 e 03 (ver Parada no passo 05) |
+| 05 | 2 (só validador e medidor; código já commitado em 04b5200) | não refeito | APROVADO | DESVIOU | pecas=335 convertidas=332 compassos_fechados=332 clave_ok=332 armadura_igual_meta=332 vozes_max_2=332 fidelidade_mediana=0.9089 fidelidade_p10=0.7377 fusas_por_peca_mediana=87 tercinas_por_peca_mediana=73.5 pares_notas_iguais_mediana=0.3992 pares_medidos=7 aceitas=97 | medido com `--xml dist/piloto-midi/passo05_xml --pares regua/pares_linha_de_base.csv` (apontamento do coordenador, pela nota do passo 05). Pela regra do 00-objetivo é DESVIOU: convertidas 335 -> 332 e armadura_igual_meta 335 -> 332, tolerância de piora 0 (são as 3 peças que não leem: chpn-p2, chpn-p3, rav_ondi). A nota do passo 05 só isenta fidelidade, fusas e tercinas. O medidor deu NO_RUMO porque o apontamento do coordenador estreitou a regra a compassos, clave e vozes: erro do coordenador. Nova tentativa do executor do 05 não foi feita: o usuário pediu só validador e medidor e seguir para o 05b (que trata as 3 peças). Decisão para o usuário/arquiteto. |
+| 05b | 1 | BLOQUEADO | não roda | não roda | pecas=335 convertidas=335 fidelidade_mediana=0.9884 fidelidade_p10=0.9689 fusas_por_peca_mediana=221 tercinas_por_peca_mediana=315 pares_notas_iguais_mediana=0.3992 pares_medidos=7 aceitas=326 (números do executor, não do medidor; tentativa 1 do executor) | PARADA: critério 3 falhou (fusas 221 > 40; tercinas 315 > 30). Os critérios 1, 2 e 4 passaram. Duas tentativas, o máximo do passo. Arquivos do 05b ficaram no disco, sem commit (`tool/midi_partitura.py`, `tool/test_midi_partitura.py`). Ver Parada no passo 05b |
 
-Obs.: o passo 05 ainda não está commitado; os arquivos dele ficaram no disco.
+Obs.: o código do passo 05 está commitado em 04b5200 (junto com o 05b, os textos da nota e a ordem); os números acima são de hoje.
 
 ## Parada no passo 01
 
@@ -132,3 +134,68 @@ Sugestões para o Opus decidir (não apliquei nenhuma, porque mudam a semântica
 ```
 
 Para retomar: o Opus decide entre replanejar os passos 02 e 03 (ligadura e grade) ou acrescentar um passo medido; depois o passo 05 é refeito a partir do executor.
+
+## Parada no passo 05b
+
+Motivo: o executor devolveu BLOQUEADO. O critério 3 do 05b falhou em fusas (221, meta ≤ 40) e tercinas (315, meta ≤ 30); o passo manda parar depois de duas tentativas. Validador e medidor não rodaram. Os arquivos ficaram no disco, sem commit (`tool/midi_partitura.py` e `tool/test_midi_partitura.py`), e as 335 saídas em `dist/piloto-midi/passo05b_xml/` (fora do git).
+
+Pendências para o usuário ou o arquiteto, antes de qualquer retomada:
+1. O passo 05 foi medido como DESVIOU pela regra do `00-objetivo.md`, não NO_RUMO: convertidas 335 -> 332 e armadura_igual_meta 335 -> 332, tolerância 0 (são as peças chpn-p2, chpn-p3 e rav_ondi). A nota do passo 05 só isenta fidelidade, fusas e tercinas. O apontamento que o coordenador deu ao medidor estreitou a regra; foi erro do coordenador.
+2. As metas de fusas e tercinas do 05b conflitam com a fidelidade: o executor mostrou que a grade fina (1/24) gera fusas e tercinas que a MIDI tem de fato (mendel_op30_4: 2339 de 3030 notas de 1/8). Opções que o executor anotou, não testadas: (a) arredondar o fim à grade da peça quando o erro couber na tolerância; (b) rever as metas de fusas e tercinas; (c) excluir pausas e peças de execução humana da meta de fusas.
+3. rav_ondi é MIDI de execução humana (fora do escopo, D19). Agora converte e é aceita com 6674 fusas: o passo 07 precisa de um critério que a exclua ou que olhe as fusas.
+4. A resposta registrada no coordenador foi "Passo novo 04b antes do 05 (Recomendado)", mas o plano commitado põe o 05b depois do 05. Seguiu-se a ordem do pedido (05, 05b). Confirmar.
+
+Resposta completa do executor (tentativa 1 e 2, a última mantida no disco é a 1):
+
+```
+RESULTADO: BLOQUEADO (critério 3 falhou: fusas e tercinas acima da meta; fidelidade, leitura e os critérios 1, 2 e 4 passaram)
+
+ARQUIVOS:
+- tool/midi_partitura.py (alterado, sem commit)
+- tool/test_midi_partitura.py (alterado, sem commit): 57 testes viraram 64 (7 novos); 2 ajustados (nome dos campos de ligadura; duração mínima agora 1/24)
+- dist/piloto-midi/passo05b_xml/ (criado, fora do git): 335 .musicxml e 335 .mxl
+- Não tocados: regua/, 00-objetivo.md, 05b-fidelidade.md, estado.md (já estava modificado antes de eu começar)
+- Observação: o 05b-fidelidade.md não tem as seções "Antes de começar" e "Arquivos" que os outros passos têm. Conferi à mão: passo 05 commitado (04b5200) e converter existe. Segui com os dois arquivos citados em "O que fazer".
+
+CRITERIOS:
+1: passou. `cd tool && ../dist/piloto-midi/venv/bin/python -m unittest test_midi_partitura`: 64 OK.
+2: passou. `just testes-tool`: 180 passed, 2 skipped (igual à base).
+3: FALHOU em dois campos. Régua sobre as 335 em passo05b_xml, com --pares da linha de base:
+   convertidas 335 (meta ≥ 332, ok); fidelidade_mediana 0,9884 (≥ 0,97, ok; antes 0,9089); fidelidade_p10 0,9689 (antes 0,7377); fusas_por_peca_mediana 221 (meta ≤ 40, FALHOU; antes 87); tercinas_por_peca_mediana 315 (meta ≤ 30, FALHOU; antes 73,5); pares_notas_iguais_mediana 0,3992 (7 pares); aceitas 326 de 335 (antes 97).
+4: passou. compassos_fechados 335, clave_ok 335, vozes_max_2 335, armadura_igual_meta 335 (todos sobem ou ficam; nenhum cai).
+
+O QUE FOI FEITO (cada item do passo):
+- Ligadura por altura: Som.ligadas_antes/ligadas_depois agora são conjuntos de alturas. _legato não repete o ataque da nota sustentada; no acorde, só a nota que continua fica ligada; _elemento põe o tie em cada nota do acorde.
+- Durações: o fim da nota vai para a grade fina de 1/24 (início continua na grade dos inícios); duração mínima = 1/24. Resolve o caso mendel_op30_4 (1/8 não vira 1/4).
+- Figuras só nos múltiplos de 1/24 (1/16, 3/32 e 3/16 saíram). Achado no meio do caminho: 3/16 fazia o compasso ficar 1/48 fora (rav_ondi não fechava o compasso 18); agora fecha.
+- Durações fora de figura (de cortes na barra ou do legato) viram figuras ligadas, com no máximo um ponto. Antes, music21 gerava notas com 4 pontos, e partitura (DOT_MULTIPLIERS) não lia: chpn-p2, chpn-p3 e rav_ondi agora leem e convertem.
+- Início a meio passo (item 3) não foi feito: o erro de 1/48 é maior que a tolerância de 0,02 e não há como evitar sem um grid de 1/48; afeta poucas notas.
+
+TENTATIVAS DO EFEITO NA RÉGUA (duas, o máximo do plano):
+1. A versão acima, na régua completa: resultado acima.
+2. Escolher a figura mais barata (sem fusa nem tercina) entre as que ficam a 1 passo fino da duração, num subconjunto de 42 peças: tercinas 288 para 121, fusas 221 para 268, fidelidade igual (0,9889). Não ajudou nas duas metas e foi desfeita; o código no disco é o da tentativa 1 (reproduz a medição byte a byte, salvo o id aleatório do music21).
+
+MEDIDAS POR GRADE (tentativa 1; pecas; fidelidade_mediana; fusas; tercinas; aceitas):
+- 1/4: 115; 0,9918; 47; 56; 115
+- 1/6: 22; 0,9839; 78; 1214,5; 22
+- 1/8: 56; 0,9793; 372; 217; 55
+- 1/12: 45; 0,9893; 180; 1210; 44
+- 1/24: 97; 0,9889; 509; 559; 90
+
+CAUSA DAS FUSAS E TERCINAS (medida, não chutada):
+- Em chpn-p13 (grade 1/4), as 30 fusas de notas são todas partes de notas ligadas: uma nota que cruza a barra com um pequeno excedente (1/8) vira um pedaço de 1/8 ligado ao seguinte. A duração exata pela MIDI (ponta solta por rubato ou pedal) gera esse excedente.
+- Mendel_op30_4: 2339 de 3030 notas da MIDI têm duração de 1/8. Com a grade fina, saem como 3576 fusas (fidelidade 0,998). Ou seja: a meta de fusas conflita com a fidelidade nesse tipo de peça.
+- Base (ticks_snap) para chpn-p13: 0 fusas, 0 tercinas, fidelidade 0,961. Versão 05b: 40 fusas, 92 tercinas, fidelidade 0,971. A base arredonda as durações à grade, com perda pequena: a tolerância da régua (1/12 absoluto) absorve esse arredondamento.
+- Grades 1/6 e 1/12 têm tercinas reais na MIDI, então a meta de tercinas ≤ 30 não se cumpre sem perder fidelidade nelas.
+
+OUTRAS OBSERVAÇÕES:
+- rav_ondi (MIDI de execução humana, inícios fora da grade; D19 fora de escopo) agora converte e é aceita (fidelidade 0,977) com 6674 fusas. O passo 07 precisa de um critério que a exclua, ou de checar fusas.
+- Sem commit: o passo não manda commitar, e a regra do executor proíbe commit não pedido.
+
+OPÇÕES PARA DECIDIR (não testadas, só anotadas):
+(a) Arredondar o fim à grade da peça quando o erro couber na tolerância, e não gerar pedaço ligado de 1/8 na barra: deve cair para fidelidade ~0,97–0,975 (como a base) e reduzir fusas e tercinas.
+(b) Manter a grade fina e rever as metas de fusas e tercinas (o conflito é real para peças com staccato ou tercinas).
+(c) Ver se a meta de fusas deve excluir pausas e peças de execução humana.
+
+Arquivos de apoio (fora do git): scratchpad do passo05b (regua_1.json, regua_por_peca.json, conversao.log, contagem_tipos.json).
+```

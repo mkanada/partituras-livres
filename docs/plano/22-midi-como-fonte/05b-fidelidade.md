@@ -39,3 +39,21 @@ d. 3 peças não são lidas (chpn-p2, chpn-p3, rav_ondi): IndexError em DOT_MULT
 Fidelidade sobe de 0,909 para ≥ 0,97; fusas e tercinas caem. Não precisa bater a meta final
 neste passo: o objetivo é não perder terreno. Se não chegar, devolva as medidas por grade e
 PARE, sem tentar mais de 2 vezes.
+
+## Revisão do arquiteto (após a tentativa 1)
+
+A tentativa 1 está no disco, sem commit: convertidas 335, fidelidade 0,9884, aceitas 326, mas
+fusas 221 e tercinas 315. Fica valendo (substitui o critério 3 e o fim da seção Efeito):
+
+- Tentativa 3 (e, se precisar, 4): o fim da nota vai para a grade da peça quando o erro cabe na
+  tolerância da régua (1/12 absoluto), e nunca gera pedaço ligado de 1/8 na barra por excedente
+  pequeno. Parta do código que está no disco.
+- Critério 3 novo: convertidas ≥ 332; fidelidade_mediana ≥ 0,97; fidelidade_p10 ≥ 0,95;
+  aceitas ≥ 300; fusas e tercinas por peça abaixo de 50% dos valores da tentativa 1 (221 e 315),
+  ou seja ≤ 110 e ≤ 157. As metas finais de fusas e tercinas (≤ 4 e ≤ 14) são só indicadores:
+  relate, não bloqueie.
+- O medidor do 05b e do 05 trata convertidas e armadura como "conferir contra 335": o 05
+  ficou DESVIOU só pelas 3 peças que o 05b corrige, então 05 e 05b são validados e medidos
+  juntos e commitados num só commit "passo 05b".
+- Passo 07: a admissão exclui peças de execução humana (rav_ondi: inícios fora da grade,
+  6674 fusas), por exemplo as que passam de 1000 fusas.
