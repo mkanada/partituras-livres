@@ -302,6 +302,30 @@ abstract class AppLocalizations {
   /// **'{nota} stars or more'**
   String filtrosEstrelasMin(String nota);
 
+  /// No description provided for @filtrosOrigem.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get filtrosOrigem;
+
+  /// No description provided for @filtrosOrigemTodas.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get filtrosOrigemTodas;
+
+  /// No description provided for @filtrosOrigemPdmx.
+  ///
+  /// In en, this message translates to:
+  /// **'PDMX (MuseScore)'**
+  String get filtrosOrigemPdmx;
+
+  /// No description provided for @filtrosOrigemMutopia.
+  ///
+  /// In en, this message translates to:
+  /// **'Mutopia'**
+  String get filtrosOrigemMutopia;
+
   /// No description provided for @filtrosEstrelasDica.
   ///
   /// In en, this message translates to:

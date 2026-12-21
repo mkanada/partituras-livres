@@ -34,7 +34,8 @@ enum FormatoDownload {
 }
 
 /// Filtros das listas (passo 16): faixa de nível, nota mínima (estrelas),
-/// sem duplicatas e ordem. `ordem == null` usa a ordem padrão de cada lista.
+/// origem, sem duplicatas e ordem. `ordem == null` usa a ordem padrão de cada
+/// lista; `origem == null` mostra todas as origens.
 class FiltroObras {
   const FiltroObras({
     this.nivelMin = 1,
@@ -42,6 +43,7 @@ class FiltroObras {
     this.estrelasMin = 0,
     this.semDuplicatas = true,
     this.ordem,
+    this.origem,
   });
 
   final int nivelMin;
@@ -51,6 +53,9 @@ class FiltroObras {
   final double estrelasMin;
   final bool semDuplicatas;
   final Ordem? ordem;
+
+  /// [kOrigemPdmx] ou [kOrigemMutopia]; `null` = todas.
+  final String? origem;
 
   /// Faixa inteira (1 a 100): não filtra nível, e obras sem nível aparecem.
   bool get faixaCompleta => nivelMin <= 1 && nivelMax >= 100;
@@ -63,7 +68,11 @@ class FiltroObras {
 
   /// Algum filtro diferente do padrão.
   bool get ativo =>
-      !faixaCompleta || !semDuplicatas || ordem != null || estrelasMin > 0;
+      !faixaCompleta ||
+      !semDuplicatas ||
+      ordem != null ||
+      estrelasMin > 0 ||
+      origem != null;
 
   FiltroObras copiarCom({
     int? nivelMin,
@@ -72,12 +81,15 @@ class FiltroObras {
     bool? semDuplicatas,
     Ordem? ordem,
     bool semOrdem = false,
+    String? origem,
+    bool todasOrigens = false,
   }) => FiltroObras(
     nivelMin: nivelMin ?? this.nivelMin,
     nivelMax: nivelMax ?? this.nivelMax,
     estrelasMin: estrelasMin ?? this.estrelasMin,
     semDuplicatas: semDuplicatas ?? this.semDuplicatas,
     ordem: semOrdem ? null : (ordem ?? this.ordem),
+    origem: todasOrigens ? null : (origem ?? this.origem),
   );
 }
 

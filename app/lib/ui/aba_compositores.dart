@@ -55,6 +55,7 @@ class _AbaCompositoresState extends State<AbaCompositores> {
       maxLevel: f.maxNivel,
       onlyDedup: f.semDuplicatas,
       minRating: f.minEstrelas,
+      origin: f.origem,
     );
     if (!mounted) return;
     setState(() {

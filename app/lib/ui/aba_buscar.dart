@@ -28,6 +28,7 @@ class _AbaBuscarState extends State<AbaBuscar> {
       minRating: f.minEstrelas,
       minLevel: f.minNivel,
       maxLevel: f.maxNivel,
+      origin: f.origem,
       offset: offset,
     );
   }
@@ -40,6 +41,7 @@ class _AbaBuscarState extends State<AbaBuscar> {
       minRating: f.minEstrelas,
       minLevel: f.minNivel,
       maxLevel: f.maxNivel,
+      origin: f.origem,
     );
   }
 

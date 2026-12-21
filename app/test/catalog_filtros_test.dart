@@ -41,6 +41,62 @@ void main() {
     });
   });
 
+  group('origem (PDMX e Mutopia)', () {
+    test('a obra sem a coluna preenchida conta como PDMX', () async {
+      final obras = await cat.worksOfComposer('Johann Sebastian Bach');
+      expect(
+        obras.map((w) => (w.song, w.origem)),
+        containsAll([
+          ('Air on the G String', kOrigemPdmx),
+          ('Prelude in C BWV 846', kOrigemMutopia),
+        ]),
+      );
+    });
+
+    test('compositor: só as obras da origem', () async {
+      final mutopia = await cat.worksOfComposer(
+        'Johann Sebastian Bach',
+        origin: kOrigemMutopia,
+      );
+      expect(mutopia.map((w) => w.song), ['Prelude in C BWV 846']);
+      final pdmx = await cat.worksOfComposer(
+        'Johann Sebastian Bach',
+        origin: kOrigemPdmx,
+      );
+      expect(pdmx.map((w) => w.song), ['Air on the G String']);
+      expect(
+        await cat.countWorksOfComposer(
+          'Johann Sebastian Bach',
+          origin: kOrigemMutopia,
+        ),
+        1,
+      );
+    });
+
+    test('lista de compositores só com obras da origem', () async {
+      final lista = await cat.composers(origin: kOrigemMutopia);
+      expect(lista.map((c) => c.name), ['Johann Sebastian Bach']);
+      expect(lista.single.count, 1);
+      final todos = await cat.composers();
+      expect(todos.length, greaterThan(1));
+    });
+
+    test('busca e faixa de nível respeitam a origem', () async {
+      expect(await cat.countSearch('prelude', origin: kOrigemMutopia), 1);
+      expect(await cat.countSearch('prelude', origin: kOrigemPdmx), 0);
+      expect(
+        (await cat.search('bach', origin: kOrigemMutopia)).map((w) => w.song),
+        ['Prelude in C BWV 846'],
+      );
+      // nível 30 é a obra do Mutopia; a faixa 21 a 40 tem outra do PDMX (35)
+      expect(await cat.countByLevel(21, 40), 2);
+      expect(await cat.countByLevel(21, 40, origin: kOrigemMutopia), 1);
+      expect(await cat.countByLevel(21, 40, origin: kOrigemPdmx), 1);
+      final obras = await cat.worksByLevel(1, 100, origin: kOrigemMutopia);
+      expect(obras.map((w) => w.song), ['Prelude in C BWV 846']);
+    });
+  });
+
   group('sem duplicatas (passo 16)', () {
     test('compositor: só as obras marcadas como não duplicadas', () async {
       // as duas de Dvořák com nível; a terceira não tem nível e é cópia

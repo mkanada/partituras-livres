@@ -95,6 +95,11 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
   /// A gravura na tela; `null` até a primeira gravação terminar.
   VsbDocument? get documento => _documento;
 
+  /// A haste de virada que o player conduz enquanto a música toca; a `ScoreView`
+  /// a desenha (a página varre em vez de trocar seca). `null` se a partitura não
+  /// tem música para tocar. Parado, as setas viram a página na hora.
+  StateStreamable<SweepCurtain?>? get cortina => _player?.curtain;
+
   /// Opções do Verovio para o celular: o que difere do padrão do zywny-comum
   /// (a notação em [kPhoneUnit]), sem o tamanho da página, que vai à parte.
   Map<String, Object> get _opcoes =>

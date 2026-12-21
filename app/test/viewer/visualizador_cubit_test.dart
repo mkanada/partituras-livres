@@ -87,6 +87,9 @@ void main() {
         expect(cubit.documento!.pages, isNotEmpty);
         expect(cubit.state.versao, 1);
         expect(cubit.state.tocando, isFalse);
+        // A haste de virada do player, para a tela desenhar a página varrendo.
+        expect(cubit.cortina, isNotNull);
+        expect(cubit.cortina!.state, isNull);
       });
 
       test(

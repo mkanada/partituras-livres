@@ -92,6 +92,10 @@
       }
     }
   },
+  "filtrosOrigem": "Source",
+  "filtrosOrigemTodas": "All",
+  "filtrosOrigemPdmx": "PDMX (MuseScore)",
+  "filtrosOrigemMutopia": "Mutopia",
   "filtrosEstrelasDica": "Works without a rating are hidden when there is a minimum",
   "ajustesTitulo": "Settings",
   "ajustesPasta": "Folder for scores",

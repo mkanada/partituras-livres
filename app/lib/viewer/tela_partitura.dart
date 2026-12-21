@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 import 'package:score_bridge/score_bridge.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
+import 'package:zywny_comum/ui/score_paging.dart';
 
 import '../l10n/gerado/app_localizations.dart';
 import 'visualizador_cubit.dart';
@@ -110,6 +111,9 @@ class _Partitura extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<VisualizadorCubit>();
+    // A virada de página do zywny: a haste varre a página e a nova entra um
+    // pouco fora de foco. Quem a conduz é o player, tocando (`curtain`).
+    final virada = ScorePageTurn.of(documento);
     return Stack(
       children: [
         ScoreView(
@@ -119,9 +123,14 @@ class _Partitura extends StatelessWidget {
           initialPage: paginaInicial,
           backgroundColor: Colors.white,
           onPageChanged: cubit.paginaMudou,
+          curtain: cubit.cortina,
+          barWidth: virada.barWidth,
+          revealBlurSigma: virada.revealBlurSigma,
+          maxSweepDuration: virada.maxSweepDuration,
         ),
         // As setas de página só aparecem parado e com mais de uma página
-        // (como no zywny): tocando, a própria música vira as páginas.
+        // (como no zywny): tocando, a própria música vira as páginas, com a
+        // haste animada. As setas, essas, viram sem animação.
         BlocBuilder<VisualizadorCubit, VisualizadorEstado>(
           buildWhen: (a, b) =>
               a.pagina != b.pagina ||

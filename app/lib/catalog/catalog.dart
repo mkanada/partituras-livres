@@ -2,6 +2,10 @@ import 'package:sqflite/sqflite.dart';
 
 import '../diag/diag_log.dart';
 
+/// Origens das obras, como estão na coluna `source` do índice (passo 19).
+const kOrigemPdmx = 'PDMX';
+const kOrigemMutopia = 'Mutopia Project';
+
 /// Ordem da lista de obras.
 enum Ordem {
   /// Nome da música, sem diferença de maiúsculas.
@@ -107,6 +111,9 @@ class Work {
 
   String get composerDisplay => composer.isEmpty ? 'Desconhecido' : composer;
 
+  /// A origem para o filtro: índice antigo (sem a coluna `source`) só tinha PDMX.
+  String get origem => source.isEmpty ? kOrigemPdmx : source;
+
   factory Work.fromRow(Map<String, Object?> r) {
     Arquivo? arquivo(String kind) {
       final shard = r['${kind}_shard'] as int?;
@@ -187,18 +194,21 @@ class Catalog {
     int? maxLevel,
     double? minRating,
     bool onlyDedup = false,
+    String? origin,
   }) async {
     final List<Composer> base;
     if (minLevel == null &&
         maxLevel == null &&
         !onlyDedup &&
-        minRating == null) {
+        minRating == null &&
+        origin == null) {
       base = await _compositoresDaTabela();
     } else {
       final contagem = <String, int>{};
       for (final e in await _carregarTodas()) {
         if (!_nivelOk(e.w, minLevel, maxLevel)) continue;
         if (!_estrelasOk(e.w, minRating)) continue;
+        if (!_origemOk(e.w, origin)) continue;
         if (onlyDedup && !e.w.isDedup) continue;
         contagem.update(e.w.composer, (n) => n + 1, ifAbsent: () => 1);
       }
@@ -229,6 +239,7 @@ class Catalog {
     int? maxLevel,
     double? minRating,
     bool onlyDedup = false,
+    String? origin,
     int limit = 300,
     int offset = 0,
   }) async {
@@ -237,6 +248,7 @@ class Catalog {
       (e) =>
           _nivelOk(e.w, minLevel, maxLevel) &&
           _estrelasOk(e.w, minRating) &&
+          _origemOk(e.w, origin) &&
           (!onlyDedup || e.w.isDedup) &&
           (termos.isEmpty || e.casaTitulo(termos)),
     );
@@ -250,6 +262,7 @@ class Catalog {
     int? maxLevel,
     double? minRating,
     bool onlyDedup = false,
+    String? origin,
   }) async {
     final termos = _termos(filter);
     return (await _doCompositor(composer))
@@ -257,6 +270,7 @@ class Catalog {
           (e) =>
               _nivelOk(e.w, minLevel, maxLevel) &&
               _estrelasOk(e.w, minRating) &&
+              _origemOk(e.w, origin) &&
               (!onlyDedup || e.w.isDedup) &&
               (termos.isEmpty || e.casaTitulo(termos)),
         )
@@ -272,6 +286,7 @@ class Catalog {
     int? minLevel,
     int? maxLevel,
     double? minRating,
+    String? origin,
     int limit = 300,
     int offset = 0,
   }) async {
@@ -286,6 +301,7 @@ class Catalog {
         minLevel,
         maxLevel,
         minRating,
+        origin,
       );
       return _pagina(achados, order, termos, limit, offset);
     }, resumo: (lista) => '${lista.length} na página');
@@ -297,6 +313,7 @@ class Catalog {
     int? minLevel,
     int? maxLevel,
     double? minRating,
+    String? origin,
   }) async {
     final termos = _termos(query);
     if (termos.isEmpty) return 0;
@@ -307,6 +324,7 @@ class Catalog {
       minLevel,
       maxLevel,
       minRating,
+      origin,
     ).length;
   }
 
@@ -317,6 +335,7 @@ class Catalog {
     Ordem order = Ordem.nivel,
     bool onlyDedup = false,
     double? minRating,
+    String? origin,
     int limit = 300,
     int offset = 0,
   }) async {
@@ -324,7 +343,8 @@ class Catalog {
       (e) =>
           _nivelOk(e.w, min, max) &&
           (!onlyDedup || e.w.isDedup) &&
-          _estrelasOk(e.w, minRating),
+          _estrelasOk(e.w, minRating) &&
+          _origemOk(e.w, origin),
     );
     return _pagina(achados, order, null, limit, offset);
   }
@@ -335,12 +355,14 @@ class Catalog {
     int max, {
     bool onlyDedup = false,
     double? minRating,
+    String? origin,
   }) async => (await _carregarTodas())
       .where(
         (e) =>
             _nivelOk(e.w, min, max) &&
             (!onlyDedup || e.w.isDedup) &&
-            _estrelasOk(e.w, minRating),
+            _estrelasOk(e.w, minRating) &&
+            _origemOk(e.w, origin),
       )
       .length;
 
@@ -392,12 +414,14 @@ class Catalog {
     int? min,
     int? max,
     double? minRating,
+    String? origin,
   ) => fonte.where(
     (e) =>
         e.casaTodos(termos) &&
         (!onlyDedup || e.w.isDedup) &&
         _nivelOk(e.w, min, max) &&
-        _estrelasOk(e.w, minRating),
+        _estrelasOk(e.w, minRating) &&
+        _origemOk(e.w, origin),
   );
 
   /// Ordena, pagina e devolve. [termos] só na busca (relevância).
@@ -476,6 +500,10 @@ class Catalog {
     if (n == null) return false;
     return (min == null || n >= min) && (max == null || n <= max);
   }
+
+  /// Origem (PDMX ou Mutopia). `null` = qualquer uma.
+  static bool _origemOk(Work w, String? origin) =>
+      origin == null || w.origem == origin;
 
   /// Nota mínima (estrelas). Sem nota, a obra fica de fora quando há mínimo.
   static bool _estrelasOk(Work w, double? min) =>

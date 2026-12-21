@@ -149,6 +149,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get filtrosOrigem => 'Source';
+
+  @override
+  String get filtrosOrigemTodas => 'All';
+
+  @override
+  String get filtrosOrigemPdmx => 'PDMX (MuseScore)';
+
+  @override
+  String get filtrosOrigemMutopia => 'Mutopia';
+
+  @override
   String get filtrosEstrelasDica =>
       'Works without a rating are hidden when there is a minimum';
 

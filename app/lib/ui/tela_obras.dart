@@ -53,6 +53,7 @@ class _TelaObrasState extends State<TelaObras> {
         maxLevel: f.maxNivel,
         onlyDedup: f.semDuplicatas,
         minRating: f.minEstrelas,
+        origin: f.origem,
         offset: offset,
       );
     }
@@ -62,6 +63,7 @@ class _TelaObrasState extends State<TelaObras> {
       order: f.ordem ?? Ordem.nivel,
       onlyDedup: f.semDuplicatas,
       minRating: f.minEstrelas,
+      origin: f.origem,
       offset: offset,
     );
   }
@@ -77,6 +79,7 @@ class _TelaObrasState extends State<TelaObras> {
         maxLevel: f.maxNivel,
         onlyDedup: f.semDuplicatas,
         minRating: f.minEstrelas,
+        origin: f.origem,
       );
     }
     return cat.countByLevel(
@@ -84,6 +87,7 @@ class _TelaObrasState extends State<TelaObras> {
       widget.nivelMax!,
       onlyDedup: f.semDuplicatas,
       minRating: f.minEstrelas,
+      origin: f.origem,
     );
   }
 

@@ -41,6 +41,19 @@ void main() {
       expect(sem.ativo, isFalse);
     });
 
+    test('origem: todas por padrão; escolher uma liga o filtro', () {
+      const f = FiltroObras();
+      expect(f.origem, isNull);
+      final com = f.copiarCom(origem: kOrigemMutopia);
+      expect(com.origem, kOrigemMutopia);
+      expect(com.ativo, isTrue);
+      // outro campo mudado não perde a origem
+      expect(com.copiarCom(nivelMin: 10).origem, kOrigemMutopia);
+      final sem = com.copiarCom(todasOrigens: true);
+      expect(sem.origem, isNull);
+      expect(sem.ativo, isFalse);
+    });
+
     test('mostrar duplicatas é um filtro desligado', () {
       final f = const FiltroObras().copiarCom(semDuplicatas: false);
       expect(f.semDuplicatas, isFalse);

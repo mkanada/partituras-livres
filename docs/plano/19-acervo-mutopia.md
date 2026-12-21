@@ -263,6 +263,20 @@ com pouca coisa hoje: Burgmüller (19 lá, 5 aqui), Dussek (6 e 1), Kuhlau (3 e 
     - PDMX, CC0: `QmXuw2u2DPJ7XRBrBsCo1JREYy9LpKWeY1VURc9iDQTKnN` (ranger35,
       *needs a name*, nível 30).
     Para cada uma: baixar, abrir, ver a partitura e ouvir.
+  - [x] Ajustes pedidos depois do primeiro teste (2026-12-21):
+    - **Filtro por origem** (Todas, PDMX, Mutopia) na folha de filtros; vale para
+      compositores, níveis, busca e listas, e conta como filtro ativo. Os botões
+      Limpar e Pronto ficam fixos embaixo da folha, que rola só nos filtros.
+    - **Pedal.** O agendador de som do `zywny-comum` nunca mandava o pedal de
+      sustain ao motor (a trilha tinha os eventos; ninguém os usava). Passou a
+      mandar o CC64 (apertar e soltar), inclusive ao começar no meio de um pedal,
+      após um `seek` e na volta do loop. A mudança está em
+      `../zywny-comum/packages/zywny_audio` (`score_audio_scheduler.dart`), com
+      testes lá; **o build do app precisa desse `zywny-comum` atualizado**.
+    - **Virada de página com animação enquanto toca.** A `ScoreView` não recebia
+      a haste do player (`curtain:`), então a página trocava seca. Agora varre
+      (como no zywny). As setas continuam virando sem animação.
+    - Não conferido no aparelho: o som do pedal e a animação.
 
 ## Decisões do Maurício
 

@@ -92,6 +92,10 @@
       }
     }
   },
+  "filtrosOrigem": "Origem",
+  "filtrosOrigemTodas": "Todas",
+  "filtrosOrigemPdmx": "PDMX (MuseScore)",
+  "filtrosOrigemMutopia": "Mutopia",
   "filtrosEstrelasDica": "Obras sem nota somem quando há um mínimo",
   "ajustesTitulo": "Ajustes",
   "ajustesPasta": "Pasta das partituras",

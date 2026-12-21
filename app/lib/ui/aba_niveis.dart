@@ -21,6 +21,7 @@ class _AbaNiveisState extends State<AbaNiveis> {
   List<int> _contagens = const [];
   bool? _dedupCarregado;
   double? _estrelasCarregadas;
+  String? _origemCarregada;
   Catalog? _catalogoCarregado;
 
   @override
@@ -39,6 +40,7 @@ class _AbaNiveisState extends State<AbaNiveis> {
   void _aoMudarEstado() {
     if (_dedupCarregado != widget.estado.filtro.semDuplicatas ||
         _estrelasCarregadas != widget.estado.filtro.minEstrelas ||
+        _origemCarregada != widget.estado.filtro.origem ||
         !identical(_catalogoCarregado, widget.estado.catalogo)) {
       _contar();
     }
@@ -49,6 +51,7 @@ class _AbaNiveisState extends State<AbaNiveis> {
     if (cat == null) return;
     final dedup = widget.estado.filtro.semDuplicatas;
     final estrelas = widget.estado.filtro.minEstrelas;
+    final origem = widget.estado.filtro.origem;
     final lista = <int>[];
     for (var fase = 1; fase <= 5; fase++) {
       final f = faixaDaFase(fase);
@@ -58,6 +61,7 @@ class _AbaNiveisState extends State<AbaNiveis> {
           f.max,
           onlyDedup: dedup,
           minRating: estrelas,
+          origin: origem,
         ),
       );
     }
@@ -66,6 +70,7 @@ class _AbaNiveisState extends State<AbaNiveis> {
       _contagens = lista;
       _dedupCarregado = dedup;
       _estrelasCarregadas = estrelas;
+      _origemCarregada = origem;
       _catalogoCarregado = cat;
     });
   }
