@@ -70,12 +70,18 @@ void main() {
       final r = await svc.carregar();
       expect(r.daRede, isTrue);
       expect(r.manifest.datasetVersion, 'pdmx-v9-piano-1');
-      expect(await File(p.join(tmp.path, 'manifest.json')).readAsString(), _json);
+      expect(
+        await File(p.join(tmp.path, 'manifest.json')).readAsString(),
+        _json,
+      );
     });
 
     test('sem rede: usa a cópia guardada', () async {
       await File(p.join(tmp.path, 'manifest.json')).writeAsString(_json);
-      final r = await ManifestService(dir: tmp.path, client: _offline()).carregar();
+      final r = await ManifestService(
+        dir: tmp.path,
+        client: _offline(),
+      ).carregar();
       expect(r.daRede, isFalse);
       expect(r.manifest.datasetVersion, 'pdmx-v9-piano-1');
     });
@@ -83,11 +89,13 @@ void main() {
     test('sem rede e sem cópia: erro com a orientação', () async {
       await expectLater(
         ManifestService(dir: tmp.path, client: _offline()).carregar(),
-        throwsA(isA<ManifestException>().having(
-          (e) => e.message,
-          'msg',
-          contains('Conecte-se'),
-        )),
+        throwsA(
+          isA<ManifestException>().having(
+            (e) => e.message,
+            'msg',
+            contains('Conecte-se'),
+          ),
+        ),
       );
     });
 
@@ -98,7 +106,10 @@ void main() {
         client: MockClient((_) async => http.Response('oops', 500)),
       ).carregar();
       expect(r.daRede, isFalse);
-      expect(await File(p.join(tmp.path, 'manifest.json')).readAsString(), _json);
+      expect(
+        await File(p.join(tmp.path, 'manifest.json')).readAsString(),
+        _json,
+      );
     });
   });
 }

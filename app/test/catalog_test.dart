@@ -99,13 +99,18 @@ void main() {
     });
 
     test('filtro acha por título sem acento', () async {
-      final obras =
-          await cat.worksOfComposer('Ludwig van Beethoven', filter: 'pathetique');
+      final obras = await cat.worksOfComposer(
+        'Ludwig van Beethoven',
+        filter: 'pathetique',
+      );
       expect(obras.map((w) => w.song), ['Sonata Pathétique']);
     });
 
     test('filtro não acha o que está só no compositor', () async {
-      final obras = await cat.worksOfComposer('Antonín Dvořák', filter: 'dvorak');
+      final obras = await cat.worksOfComposer(
+        'Antonín Dvořák',
+        filter: 'dvorak',
+      );
       expect(obras, isEmpty);
       expect(
         await cat.countWorksOfComposer('Antonín Dvořák', filter: 'dvorak'),
@@ -120,20 +125,24 @@ void main() {
     });
 
     test('paginação', () async {
-      final primeira =
-          await cat.worksOfComposer('Antonín Dvořák', limit: 2, offset: 0);
-      final segunda =
-          await cat.worksOfComposer('Antonín Dvořák', limit: 2, offset: 2);
+      final primeira = await cat.worksOfComposer(
+        'Antonín Dvořák',
+        limit: 2,
+        offset: 0,
+      );
+      final segunda = await cat.worksOfComposer(
+        'Antonín Dvořák',
+        limit: 2,
+        offset: 2,
+      );
       expect(primeira.length, 2);
       expect(segunda.map((w) => w.song), ['Slavonic Dance Op. 46 No. 8']);
-      expect(
-        await cat.countWorksOfComposer('Antonín Dvořák'),
-        3,
-      );
+      expect(await cat.countWorksOfComposer('Antonín Dvořák'), 3);
     });
 
     test('arquivos: sem MXL ou sem MIDI ficam null', () async {
-      final beethoven = (await cat.worksOfComposer('Ludwig van Beethoven')).single;
+      final beethoven = (await cat.worksOfComposer('Ludwig van Beethoven'))
+          .single;
       expect(beethoven.mxl, isNull);
       expect(beethoven.mid, isNotNull);
       expect(beethoven.mid!.off, greaterThan(0));
@@ -177,8 +186,10 @@ void main() {
       final todas = await cat.search('sonata');
       final sem = await cat.search('sonata', onlyDedup: true);
       expect(todas.length, 3);
-      expect(sem.map((w) => w.song).toSet(),
-          {'Sonata Pathétique', 'Sonata in C Hob XVI:35'});
+      expect(sem.map((w) => w.song).toSet(), {
+        'Sonata Pathétique',
+        'Sonata in C Hob XVI:35',
+      });
     });
 
     test('faixa de nível deixa de fora obras sem nível', () async {
@@ -194,8 +205,10 @@ void main() {
       final b = await cat.search('sonata', limit: 2, offset: 2);
       expect(a.length, 2);
       expect(b.length, 1);
-      expect(a.map((w) => w.id).toSet().intersection(b.map((w) => w.id).toSet()),
-          isEmpty);
+      expect(
+        a.map((w) => w.id).toSet().intersection(b.map((w) => w.id).toSet()),
+        isEmpty,
+      );
       expect(await cat.countSearch('sonata'), 3);
     });
 

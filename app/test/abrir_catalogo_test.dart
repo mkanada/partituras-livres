@@ -26,30 +26,33 @@ class _Servidor {
   String get sha => sha256.convert(gz).toString();
 
   String get manifestoJson => jsonEncode({
-        'dataset_version': datasetVersion,
-        'index': {'url': 'index.sqlite.gz', 'sha256': sha, 'size': gz.length},
-        'base_urls': [_base],
-        'shards': {'mxl': <String>[], 'mid': <String>[]},
-        'min_app_version': 1,
-      });
+    'dataset_version': datasetVersion,
+    'index': {'url': 'index.sqlite.gz', 'sha256': sha, 'size': gz.length},
+    'base_urls': [_base],
+    'shards': {'mxl': <String>[], 'mid': <String>[]},
+    'min_app_version': 1,
+  });
 
   http.Client get client => MockClient.streaming((req, _) async {
-        pedidos++;
-        if (req.url == manifestUri) {
-          return http.StreamedResponse(
-            Stream.value(utf8.encode(manifestoJson)),
-            200,
-          );
-        }
-        return http.StreamedResponse(Stream.value(gz), 200,
-            contentLength: gz.length);
-      });
+    pedidos++;
+    if (req.url == manifestUri) {
+      return http.StreamedResponse(
+        Stream.value(utf8.encode(manifestoJson)),
+        200,
+      );
+    }
+    return http.StreamedResponse(
+      Stream.value(gz),
+      200,
+      contentLength: gz.length,
+    );
+  });
 }
 
 /// Cliente que falha se alguém tentar usar a rede.
 http.Client _semRede() => MockClient.streaming((req, _) async {
-      throw StateError('a rede não devia ser usada: ${req.url}');
-    });
+  throw StateError('a rede não devia ser usada: ${req.url}');
+});
 
 void main() {
   late Uint8List gz;
@@ -102,7 +105,8 @@ void main() {
         onStatus: (_) {},
         onProgresso: (_, _) {},
         client: MockClient.streaming(
-            (_, _) async => throw Exception('sem rede (teste)')),
+          (_, _) async => throw Exception('sem rede (teste)'),
+        ),
       ),
       throwsA(isA<CatalogoException>()),
     );
@@ -167,7 +171,8 @@ void main() {
       tmp.path,
       onProgresso: (_, _) {},
       client: MockClient.streaming(
-          (_, _) async => throw Exception('sem rede (teste)')),
+        (_, _) async => throw Exception('sem rede (teste)'),
+      ),
     );
 
     expect(nova, isNull);
@@ -180,36 +185,43 @@ void main() {
     expect((await cat.meta())['dataset_version'], 'teste-1');
   });
 
-  test('atualização que falha no download não estraga o índice instalado',
-      () async {
-    final servidor = _Servidor(datasetVersion: 'teste-1', gz: gz);
-    await abrirCatalogoEm(
-      tmp.path,
-      onStatus: (_) {},
-      onProgresso: (_, _) {},
-      client: servidor.client,
-    );
-    final antigo = await File(p.join(tmp.path, 'index.sqlite')).readAsBytes();
+  test(
+    'atualização que falha no download não estraga o índice instalado',
+    () async {
+      final servidor = _Servidor(datasetVersion: 'teste-1', gz: gz);
+      await abrirCatalogoEm(
+        tmp.path,
+        onStatus: (_) {},
+        onProgresso: (_, _) {},
+        client: servidor.client,
+      );
+      final antigo = await File(p.join(tmp.path, 'index.sqlite')).readAsBytes();
 
-    // Manifest novo, mas o índice responde 503.
-    final quebrado = MockClient.streaming((req, _) async {
-      if (req.url == manifestUri) {
-        final j = jsonDecode(servidor.manifestoJson) as Map<String, Object?>;
-        return http.StreamedResponse(
-          Stream.value(utf8.encode(jsonEncode({...j, 'dataset_version': 'teste-9'}))),
-          200,
-        );
-      }
-      return http.StreamedResponse(Stream.empty(), 503);
-    });
+      // Manifest novo, mas o índice responde 503.
+      final quebrado = MockClient.streaming((req, _) async {
+        if (req.url == manifestUri) {
+          final j = jsonDecode(servidor.manifestoJson) as Map<String, Object?>;
+          return http.StreamedResponse(
+            Stream.value(
+              utf8.encode(jsonEncode({...j, 'dataset_version': 'teste-9'})),
+            ),
+            200,
+          );
+        }
+        return http.StreamedResponse(Stream.empty(), 503);
+      });
 
-    final nova = await atualizarEm(
-      tmp.path,
-      onProgresso: (_, _) {},
-      client: quebrado,
-    );
+      final nova = await atualizarEm(
+        tmp.path,
+        onProgresso: (_, _) {},
+        client: quebrado,
+      );
 
-    expect(nova, isNull);
-    expect(await File(p.join(tmp.path, 'index.sqlite')).readAsBytes(), antigo);
-  });
+      expect(nova, isNull);
+      expect(
+        await File(p.join(tmp.path, 'index.sqlite')).readAsBytes(),
+        antigo,
+      );
+    },
+  );
 }
