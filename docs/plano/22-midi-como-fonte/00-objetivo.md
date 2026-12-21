@@ -56,6 +56,16 @@ Comando, a partir da raiz do projeto (o preparador escreve `regua/`):
 dist/piloto-midi/venv/bin/python docs/plano/22-midi-como-fonte/regua/medir.py
 ```
 
+**Nos passos 01 a 06** (a pasta `dist/pianomidi/mxl` ainda não existe), o medidor roda a
+variante da linha de base e confere que os números **não mudaram** (nenhum desses
+passos mexe nela; os campos novos só passam a ter valor no 07):
+
+```bash
+dist/piloto-midi/venv/bin/python docs/plano/22-midi-como-fonte/regua/medir.py --xml dist/piloto-midi/ticks_snap --pares docs/plano/22-midi-como-fonte/regua/pares_linha_de_base.csv
+```
+
+Pasta de XML ausente no comando sem argumentos = "não medido", e não "DESVIOU", até o passo 06.
+
 Lê os MusicXML de uma pasta (`--xml`, padrão: a saída do conversor) e os 335
 MIDIs de `~/dados/piano-midi.de/midis` (sem `*_format0.mid` e sem `bk_xmas*`). Imprime
 `campo=valor`, um por linha (ou JSON com `--json`). Contagens são de peças (de 335),
