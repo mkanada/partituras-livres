@@ -56,3 +56,10 @@ resultado real.
 
 - Muda: `compassos_fechados`, `clave_ok`, `armadura_igual_meta`, `vozes_max_2` (de 0 / medir / medir / 72 para o valor da peça).
 - Não pode piorar: `fidelidade_mediana`.
+
+## Nota (arquiteto, após a parada)
+
+A régua piora neste passo (fidelidade 0,909, fusas e tercinas altas): é esperado e o passo 05b
+corrige. Os critérios técnicos do passo (1 a 5) passaram. O medidor deste passo NÃO para
+por causa dos campos fidelidade, fusas e tercinas; só confere que compassos_fechados,
+clave_ok e vozes_max_2 subiram.

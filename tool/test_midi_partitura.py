@@ -1,12 +1,16 @@
-"""Testes de tool/midi_partitura.py (passos 01 a 04 do plano 22).
+"""Testes de tool/midi_partitura.py (passos 01 a 05 do plano 22).
 
 Rodar com: cd tool && python -m unittest test_midi_partitura -v
-(ou pytest tool/; sem mido, o arquivo é pulado)
+(ou pytest tool/; sem mido, o arquivo é pulado; sem music21, as classes de MusicXML são puladas)
 """
 
+import contextlib
+import io
 import os
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
+import zipfile
 from fractions import Fraction as F
 
 try:
@@ -353,6 +357,170 @@ class GrafiaTest(unittest.TestCase):
                         self.assertIn(alt, ("", "#", "b"), msg)
                         self.assertEqual((m.PC_LETRA[letra] + m.ALTERACAO[alt]) % 12,
                                          altura % 12, msg)
+
+
+def faixa_com_nome(nome, *eventos):
+    return trilha((0, mido.MetaMessage("track_name", name=nome)), *eventos)
+
+
+def compassos_fecham(raiz):
+    """Cada voz de cada pauta de cada compasso soma a fórmula (como a régua mede)."""
+    for parte in raiz.findall("part"):
+        divisoes, (beats, tipo) = 1, (4, 4)
+        for medida in parte.findall("measure"):
+            soma = {}
+            for el in medida:
+                if el.tag == "attributes":
+                    if el.findtext("divisions"):
+                        divisoes = int(el.findtext("divisions"))
+                    if el.find("time") is not None:
+                        beats = int(el.find("time").findtext("beats"))
+                        tipo = int(el.find("time").findtext("beat-type"))
+                elif el.tag == "note" and el.find("chord") is None:
+                    chave = (el.findtext("staff", "1"), el.findtext("voice", "1"))
+                    soma[chave] = soma.get(chave, 0) + int(el.findtext("duration", "0"))
+            esperado = beats * 4 * divisoes // tipo
+            if not soma or any(t != esperado for t in soma.values()):
+                return False
+    return True
+
+
+def alturas_xml(raiz, pauta="1"):
+    """(altura MIDI, letra, alteração) das notas escritas na pauta, na ordem do XML."""
+    base = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+    saida = []
+    for nota in raiz.iter("note"):
+        p = nota.find("pitch")
+        if p is None or nota.findtext("staff", "1") != pauta:
+            continue
+        alter = int(float(p.findtext("alter", "0")))
+        midi = 12 * (int(p.findtext("octave")) + 1) + base[p.findtext("step")] + alter
+        saida.append((midi, p.findtext("step"), alter))
+    return saida
+
+
+class XmlTest(unittest.TestCase):
+    """Passo 05: MusicXML e MXL. Precisa de music21 (o venv de dist/piloto-midi tem)."""
+
+    def setUp(self):
+        try:
+            import music21  # noqa: F401
+        except ImportError:
+            self.skipTest("music21 ausente")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.pasta = tmp.name
+
+    def converter(self, *faixas, ppq=480, nome="x"):
+        mid = mido.MidiFile(type=1, ticks_per_beat=ppq)
+        for mensagens in faixas:
+            track = mido.MidiTrack()
+            track.extend(mensagens)
+            mid.tracks.append(track)
+        entrada = os.path.join(self.pasta, nome + ".mid")
+        mid.save(entrada)
+        saida = os.path.join(self.pasta, "saida")
+        resultado = m.converter(entrada, saida)
+        return resultado, os.path.join(saida, nome + ".musicxml")
+
+    def texto(self, caminho):
+        with open(caminho, encoding="utf-8") as fh:
+            return fh.read()
+
+    def raiz(self, caminho):
+        return ET.parse(caminho).getroot()
+
+
+class ParaMusicxmlTest(XmlTest):
+    def test_converter_devolve_medidas_e_grava_musicxml_e_mxl(self):
+        r, xml = self.converter(faixa_com_nome("Piano right", (0, on(60)), (480, off(60))),
+                                faixa_com_nome("Piano left", (0, on(48)), (480, off(48))))
+        self.assertNotIn("erro", r)
+        self.assertEqual((r["notas_midi"], r["grade"], r["vozes_max"]), (2, "1/4", 1))
+        self.assertGreater(r["tamanho_kb"], 0)
+        self.assertTrue(os.path.exists(xml))
+        self.assertTrue(os.path.exists(xml[:-len(".musicxml")] + ".mxl"))
+
+    def test_mxl_tem_container_e_o_musicxml_dentro(self):
+        _, xml = self.converter(faixa_com_nome("Piano right", (0, on(60)), (480, off(60))),
+                                faixa_com_nome("Piano left", (0, on(48)), (480, off(48))))
+        with zipfile.ZipFile(xml[:-len(".musicxml")] + ".mxl") as z:
+            rootfile = ET.fromstring(z.read("META-INF/container.xml")).find(".//rootfile")
+            self.assertEqual(rootfile.get("full-path"), "x.musicxml")
+            self.assertEqual(ET.fromstring(z.read("x.musicxml")).tag, "score-partwise")
+
+    def test_pausas_entram_no_xml_e_sao_visiveis(self):
+        _, xml = self.converter(
+            faixa_com_nome("Piano right", (0, on(60)), (480, off(60)), (1440, on(62)),
+                           (1920, off(62))),
+            faixa_com_nome("Piano left", (0, on(48)), (1920, off(48))))
+        texto = self.texto(xml)
+        self.assertGreaterEqual(texto.count("<rest"), 2)
+        self.assertNotIn('print-object="no"', texto)
+
+    def test_compassos_fecham_em_cada_voz_e_pauta(self):
+        _, xml = self.converter(
+            faixa_com_nome("Piano right", (720, on(60)), (1200, off(60)), (1920, on(62)),
+                           (3000, off(62))),
+            faixa_com_nome("Piano left", (0, on(36)), (2880, off(36))))
+        self.assertTrue(compassos_fecham(self.raiz(xml)))
+
+    def test_clave_armadura_e_vozes_no_xml(self):
+        _, xml = self.converter(
+            faixa_com_nome("Piano right", (0, mido.MetaMessage("key_signature", key="Eb")),
+                           (0, on(63)), (480, off(63)), (0, on(67)), (480, off(67))),
+            faixa_com_nome("Piano left", (0, on(36)), (480, off(36))))
+        raiz = self.raiz(xml)
+        self.assertEqual(raiz.find(".//key/fifths").text, "-3")
+        claves = {c.get("number"): c.findtext("sign") for c in raiz.iter("clef")}
+        self.assertEqual(claves, {"1": "G", "2": "F"})
+        self.assertLessEqual({v.text for v in raiz.iter("voice")}, {"1", "2"})
+
+    def test_ligadura_entre_compassos(self):
+        _, xml = self.converter(
+            faixa_com_nome("Piano right", (960, on(60)), (2400, off(60))),
+            faixa_com_nome("Piano left", (0, on(36)), (1920, off(36))))
+        texto = self.texto(xml)
+        self.assertIn('<tie type="start" />', texto)
+        self.assertIn('<tie type="stop" />', texto)
+
+    def test_tercina_vira_tuplet_3_2(self):
+        _, xml = self.converter(
+            faixa_com_nome("Piano right", (0, on(60)), (160, off(60)), (160, on(62)),
+                           (320, off(62)), (320, on(64)), (480, off(64))),
+            faixa_com_nome("Piano left", (0, on(36)), (1920, off(36))))
+        self.assertIn("<actual-notes>3</actual-notes>", self.texto(xml))
+
+    def test_grafia_no_xml_tem_a_altura_midi(self):
+        # Sol maior (um sustenido): Fá# da escala, Fá natural, Dó#, Si♭, Fá#, Si (59, sem acidente).
+        alturas = [66, 65, 61, 70, 66, 59]
+        _, xml = self.converter(
+            faixa_com_nome("Piano right", (0, mido.MetaMessage("key_signature", key="G")),
+                           *[t for i, a in enumerate(alturas)
+                             for t in ((480 * i, on(a)), (480 * i + 480, off(a)))]),
+            faixa_com_nome("Piano left", (0, on(36)), (480 * len(alturas), off(36))))
+        escritas = alturas_xml(self.raiz(xml))
+        self.assertEqual([midi for midi, _, _ in escritas], alturas)
+        self.assertEqual((escritas[0][1], escritas[0][2]), ("F", 1))
+
+    def test_erro_vira_dicionario(self):
+        r = m.converter(os.path.join(self.pasta, "nao_existe.mid"), os.path.join(self.pasta, "s"))
+        self.assertIn("erro", r)
+
+    def test_cli_src_converte_a_pasta(self):
+        origem, destino = os.path.join(self.pasta, "midis"), os.path.join(self.pasta, "xml")
+        os.makedirs(origem)
+        for nome in ("a", "b"):
+            mid = mido.MidiFile(type=1, ticks_per_beat=480)
+            track = mido.MidiTrack()
+            track.extend(faixa_com_nome("Piano right", (0, on(60)), (480, off(60))))
+            mid.tracks.append(track)
+            mid.save(os.path.join(origem, nome + ".mid"))
+        with contextlib.redirect_stdout(io.StringIO()) as saida:
+            codigo = m.main(["--src", origem, "--out", destino])
+        self.assertEqual(codigo, 0)
+        self.assertIn("a.mid: notas_midi=1", saida.getvalue())
+        self.assertTrue(os.path.exists(os.path.join(destino, "b.mxl")))
 
 
 if __name__ == "__main__":

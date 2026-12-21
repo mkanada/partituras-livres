@@ -135,6 +135,7 @@ linha `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`.
 | 03 | [03-vozes-e-maos.md](03-vozes-e-maos.md) | mãos por faixa, vozes (máx. 2), pausas lógicas | 02 |
 | 04 | [04-clave-armadura-grafia.md](04-clave-armadura-grafia.md) | clave por tessitura, armadura, grafia pela armadura | 03 |
 | 05 | [05-escrever-musicxml.md](05-escrever-musicxml.md) | escreve o MXL com music21 e corrige as pausas | 04 |
+| 05b | [05b-fidelidade.md](05b-fidelidade.md) | ligadura por altura, grade das durações, 3 peças que não leem | 05 |
 | 06 | [06-pares-e-comparador.md](06-pares-e-comparador.md) | tabela de obras iguais e comparador com a partitura real | 05 |
 | 07 | [07-lote-e-admissao.md](07-lote-e-admissao.md) | converte as 335, aplica a régua, grava `pianomidi.csv` | 06 |
 | 08 | [08-medir-e-nivelar.md](08-medir-e-nivelar.md) | medidas e nível (Dart) das aceitas | 07 |

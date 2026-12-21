@@ -1,8 +1,8 @@
 """Lê um MIDI de partitura (já na grade) e devolve as notas em ticks inteiros.
 
-Passos 01 a 04 do plano 22: leitura, `limpar` (grade, legato, durações, acordes), `atribuir`
-(mãos, vozes, pausas e compassos), e `escolher_claves`, `escolher_armadura` e `grafar` (clave,
-armadura e grafia). O MusicXML vem no passo 05.
+Passos 01 a 05 do plano 22: leitura, `limpar` (grade, legato, durações, acordes), `atribuir`
+(mãos, vozes, pausas e compassos), `escolher_claves`, `escolher_armadura` e `grafar` (clave,
+armadura e grafia), e `para_musicxml`, `converter` (MusicXML e MXL com music21).
 
 Regras:
   - Nota: note_on com velocity > 0 e o note_off (ou note_on de velocity 0) de mesma faixa,
@@ -14,19 +14,24 @@ Regras:
   - `armadura` vem da primeira meta key_signature (nº de sustenidos; negativo = bemóis);
     `menor` é True quando essa meta é de um tom menor.
 
-Uso: python midi_partitura.py <arquivo.mid>
+Uso: python midi_partitura.py --midi ARQ.mid --out PASTA  (ou --src PASTA --out PASTA)
 """
 
 import argparse
 import bisect
 import difflib
+import glob
 import heapq
 import itertools
 import math
+import os
 import re
 import sys
+import time
+import zipfile
 from dataclasses import dataclass
 from fractions import Fraction
+from xml.sax.saxutils import escape
 
 import mido
 
@@ -709,17 +714,154 @@ def escolher_armadura(partitura: Partitura, midi: Midi) -> None:
     partitura.menor = False
 
 
+# --- Passo 05: MusicXML e MXL -------------------------------------------------------------
+
+def _elemento(e, armadura: int, menor: bool, anterior: int | None):
+    """Nota, acorde ou pausa do music21 para um evento. `anterior`: altura da nota anterior da voz."""
+    from music21 import chord, duration, note, pitch, tie
+
+    dur = duration.Duration(e.duracao)
+    if isinstance(e, Pausa):
+        el = note.Rest()
+        el.duration = dur
+        return el
+    nomes = []
+    for altura in e.alturas:
+        letra, alt = grafar(altura, armadura, anterior, menor)
+        oitava = (altura - ALTERACAO[alt]) // 12 - 1  # Dó♭ de 59 é Dó4, não Dó3
+        sinal = {"": "", "#": "#", "b": "-"}[alt]
+        nomes.append(pitch.Pitch(f"{letra}{sinal}{oitava}"))
+    el = note.Note(nomes[0]) if len(nomes) == 1 else chord.Chord(nomes)
+    el.duration = dur
+    if e.ligada_antes and e.ligada_depois:
+        el.tie = tie.Tie("continue")
+    elif e.ligada_antes:
+        el.tie = tie.Tie("stop")
+    elif e.ligada_depois:
+        el.tie = tie.Tie("start")
+    return el
+
+
+def para_musicxml(partitura: Partitura):
+    """`music21.stream.Score`: uma parte de piano com duas pautas (direita em cima, esquerda embaixo).
+
+    Cada compasso tem uma `Voice` por voz da pauta. As figuras vêm das durações já encaixadas;
+    a grafia, de `grafar` com a armadura e o modo da partitura. Depois do `makeNotation` as vozes
+    são renumeradas 1..n em cada compasso (o music21 grava a voz 0, e o Verovio descarta as
+    pausas por isso).
+    """
+    from music21 import clef, key, layout, meter, stream
+
+    sc = stream.Score()
+    pautas = []
+    for pauta, padrao in ((partitura.direita, "sol"), (partitura.esquerda, "fá")):
+        ps = stream.PartStaff()
+        ps.partName = "Piano"
+        pautas.append(ps)
+        clave = pauta.clave or padrao
+        formula_anterior = None
+        for k, c in enumerate(partitura.compassos):
+            m = stream.Measure(number=k + 1)
+            if k == 0:
+                m.insert(0, clef.TrebleClef() if clave == "sol" else clef.BassClef())
+                ks = key.KeySignature(partitura.armadura)
+                ks.mode = "minor" if partitura.menor else "major"
+                m.insert(0, ks)
+            if (c.numerador, c.denominador) != formula_anterior:
+                m.insert(0, meter.TimeSignature(c.formula))
+                formula_anterior = (c.numerador, c.denominador)
+            for voz in pauta.vozes_por_compasso[k]:
+                v = stream.Voice(id=voz.numero)
+                anterior = None
+                for e in voz.eventos:
+                    v.insert(e.inicio - c.inicio,
+                             _elemento(e, partitura.armadura, partitura.menor, anterior))
+                    if isinstance(e, Som):
+                        anterior = min(e.alturas)
+                m.insert(0, v)
+            ps.append(m)
+        sc.insert(0, ps)
+    sc.insert(0, layout.StaffGroup(pautas, name="Piano", symbol="brace", barTogether=True))
+    sc.makeNotation(inPlace=True)
+    for parte in sc.parts:
+        for m in parte.getElementsByClass(stream.Measure):
+            for numero, v in enumerate(m.voices, start=1):
+                v.id = numero
+    return sc
+
+
+def _pausas_visiveis(texto: str) -> str:
+    """O makeNotation põe pausas de preenchimento invisíveis (print-object="no"); o Verovio as
+    lê como espaço, e a régua não as vê. Ficam visíveis."""
+    return texto.replace('<note print-object="no"', "<note")
+
+
+def _gravar_mxl(xml: str, caminho_mxl: str, nome: str) -> None:
+    container = ('<?xml version="1.0" encoding="UTF-8"?>\n<container>\n  <rootfiles>\n'
+                 f'    <rootfile full-path="{escape(nome)}.musicxml" '
+                 'media-type="application/vnd.recordare.musicxml+xml"/>\n'
+                 '  </rootfiles>\n</container>\n')
+    with zipfile.ZipFile(caminho_mxl, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("META-INF/container.xml", container)
+        z.writestr(f"{nome}.musicxml", xml.encode("utf-8"))
+
+
+def converter(entrada, saida_dir) -> dict:
+    """Grava `<nome>.musicxml` e `<nome>.mxl` de um MIDI em `saida_dir`.
+
+    Devolve `notas_midi` (notas lidas), `notas_xml` (cabeças de nota escritas, ligadas inclusive),
+    `segundos`, `tamanho_kb` (do .musicxml), `grade` (passo da grade, ex.: "1/24") e `vozes_max`
+    (o maior número de vozes numa pauta). Erro não sai: devolve `{'erro': ...}`.
+    """
+    inicio = time.perf_counter()
+    try:
+        midi = ler_midi(entrada)
+        partitura = atribuir(limpar(midi), midi)
+        if not partitura.compassos:
+            raise ValueError("MIDI sem compassos")
+        escolher_claves(partitura)
+        escolher_armadura(partitura, midi)
+        sc = para_musicxml(partitura)
+        os.makedirs(saida_dir, exist_ok=True)
+        nome = os.path.splitext(os.path.basename(entrada))[0]
+        caminho_xml = os.path.join(saida_dir, nome + ".musicxml")
+        sc.write("musicxml", fp=caminho_xml)
+        with open(caminho_xml, encoding="utf-8") as fh:
+            xml = _pausas_visiveis(fh.read())
+        with open(caminho_xml, "w", encoding="utf-8") as fh:
+            fh.write(xml)
+        _gravar_mxl(xml, os.path.join(saida_dir, nome + ".mxl"), nome)
+        passo = escolher_grade(Fraction(n.inicio, midi.ppq) for n in midi.notas)
+        return {
+            "notas_midi": len(midi.notas),
+            "notas_xml": xml.count("<pitch>"),
+            "segundos": round(time.perf_counter() - inicio, 2),
+            "tamanho_kb": round(os.path.getsize(caminho_xml) / 1024, 1),
+            "grade": str(passo),
+            "vozes_max": max(partitura.vozes_max()),
+        }
+    except Exception as erro:  # um MIDI ruim não derruba o lote
+        return {"erro": f"{type(erro).__name__}: {erro}"}
+
+
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Lê um MIDI de partitura e mostra o resumo.")
-    ap.add_argument("midi", help="arquivo .mid")
+    ap = argparse.ArgumentParser(description="Converte MIDI de partitura em MusicXML e MXL.")
+    origem = ap.add_mutually_exclusive_group(required=True)
+    origem.add_argument("--midi", metavar="ARQ", help="um arquivo .mid")
+    origem.add_argument("--src", metavar="PASTA", help="todos os .mid da pasta")
+    ap.add_argument("--out", required=True, metavar="PASTA", help="pasta de saída")
     args = ap.parse_args(argv)
-    m = ler_midi(args.midi)
-    print(f"ppq={m.ppq}")
-    print(f"notas={len(m.notas)}")
-    print(f"armadura={m.armadura}")
-    print(f"compassos={len(m.compassos)} primeiro={m.compassos[0]}")
-    print(f"faixas={m.faixas}")
-    return 0
+    arquivos = [args.midi] if args.midi else sorted(glob.glob(os.path.join(args.src, "*.mid")))
+    ruins = 0
+    for arquivo in arquivos:
+        r = converter(arquivo, args.out)
+        nome = os.path.basename(arquivo)
+        if "erro" in r:
+            ruins += 1
+            print(f"{nome}: ERRO {r['erro']}")
+        else:
+            print(f"{nome}: " + " ".join(f"{k}={v}" for k, v in r.items()))
+    return 1 if ruins else 0
 
 
 if __name__ == "__main__":
