@@ -26,7 +26,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /// Canal `io.github.mkanada.partituraslivres/downloads` (passo 15): copia os
-/// arquivos baixados para `Download/Partituras PDMX/` (ou para a pasta que o
+/// arquivos baixados para `Download/Partituras Livres/` (ou para a pasta que o
 /// usuário escolheu, em "Ajustes") e apaga essas cópias.
 ///
 /// - Android 10+ (API 29): MediaStore, sem permissão de armazenamento.
@@ -341,8 +341,8 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val CANAL = "io.github.mkanada.partituraslivres/downloads"
         private const val CANAL_AJUSTES = "io.github.mkanada.partituraslivres/ajustes"
-        private const val PASTA = "Partituras PDMX"
-        private const val PASTA_RELATIVA = "Download/Partituras PDMX/"
+        private const val PASTA = "Partituras Livres"
+        private const val PASTA_RELATIVA = "Download/Partituras Livres/"
         private const val CODIGO_PERMISSAO = 15
         private const val CODIGO_PASTA = 16
         private const val CODIGO_ARQUIVO = 17

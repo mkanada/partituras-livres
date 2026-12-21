@@ -16,7 +16,7 @@ class ArmazenamentoAjustes {
   static const _chaveUri = 'ajustes.pasta.uri';
   static const _chaveNome = 'ajustes.pasta.nome';
 
-  /// `null` = a pasta padrão (`Download/Partituras PDMX`).
+  /// `null` = a pasta padrão (`Download/Partituras Livres`).
   Future<PastaEscolhida?> pasta() async {
     final prefs = await SharedPreferences.getInstance();
     final uri = prefs.getString(_chaveUri);

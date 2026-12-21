@@ -20,7 +20,7 @@ class DestinoException implements Exception {
 /// e "Compartilhar", porque o Android 10+ não dá caminho de arquivo para o
 /// que o MediaStore guarda.
 abstract class DestinoPublico {
-  /// Copia [caminho] para `Download/Partituras PDMX/[nome]` e devolve onde
+  /// Copia [caminho] para `Download/Partituras Livres/[nome]` e devolve onde
   /// ficou: um `content://` no Android 10+, um caminho de arquivo antes disso.
   Future<String> salvar(String caminho, String nome, String mime);
 

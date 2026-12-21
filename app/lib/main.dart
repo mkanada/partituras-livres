@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'ajustes/tema_app.dart';
 import 'diag/diag_entrega.dart';
 import 'diag/diag_log.dart';
 import 'diag/diag_storage.dart';
@@ -15,6 +16,12 @@ import 'ui/estado_app.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _iniciarDiagnostico();
+  try {
+    await TemaApp.instancia.carregar();
+  } catch (e, pilha) {
+    // Sem o tema guardado, fica o do sistema.
+    DiagLog.erro('ler tema', e, pilha);
+  }
   runApp(const ScoreBrowserApp());
 }
 
@@ -82,35 +89,39 @@ class _ScoreBrowserAppState extends State<ScoreBrowserApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      onGenerateTitle: (ctx) => AppLocalizations.of(ctx).appTitle,
-      debugShowCheckedModeBanner: false,
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: _idiomas,
-      localeListResolutionCallback: (locais, _) {
-        for (final l in locais ?? const <Locale>[]) {
-          if (l.languageCode == 'pt') return const Locale('pt');
-          if (l.languageCode == 'en') return const Locale('en');
-        }
-        return const Locale('en');
-      },
-      theme: ThemeData(
-        colorSchemeSeed: Colors.indigo,
-        brightness: Brightness.light,
-        useMaterial3: true,
+    // O tema escolhido em Ajustes (sistema, claro ou escuro) vale na hora.
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: TemaApp.instancia,
+      builder: (context, modo, _) => MaterialApp(
+        onGenerateTitle: (ctx) => AppLocalizations.of(ctx).appTitle,
+        debugShowCheckedModeBanner: false,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: _idiomas,
+        localeListResolutionCallback: (locais, _) {
+          for (final l in locais ?? const <Locale>[]) {
+            if (l.languageCode == 'pt') return const Locale('pt');
+            if (l.languageCode == 'en') return const Locale('en');
+          }
+          return const Locale('en');
+        },
+        theme: ThemeData(
+          colorSchemeSeed: Colors.indigo,
+          brightness: Brightness.light,
+          useMaterial3: true,
+        ),
+        darkTheme: ThemeData(
+          colorSchemeSeed: Colors.indigo,
+          brightness: Brightness.dark,
+          useMaterial3: true,
+        ),
+        themeMode: modo,
+        home: CascaPrincipal(estado: _estado),
       ),
-      darkTheme: ThemeData(
-        colorSchemeSeed: Colors.indigo,
-        brightness: Brightness.dark,
-        useMaterial3: true,
-      ),
-      themeMode: ThemeMode.system,
-      home: CascaPrincipal(estado: _estado),
     );
   }
 }

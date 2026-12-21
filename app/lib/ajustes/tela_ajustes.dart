@@ -1,5 +1,7 @@
-// Tela de Ajustes: a pasta onde os downloads são copiados e a SoundFont do
-// motor de som. A lógica está em `AjustesCubit`; aqui só a montagem.
+// Tela de Ajustes: o tema (passo 20), a pasta onde os downloads são copiados
+// e a SoundFont do motor de som. A lógica está em `AjustesCubit` e em
+// `TemaApp`; aqui só a montagem. "Usar o padrão" só aparece quando há algo
+// escolhido no lugar do padrão.
 
 import 'package:flutter/material.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
@@ -10,6 +12,7 @@ import 'ajustes_estado.dart';
 import 'armazenamento_ajustes.dart';
 import 'seletor_ajustes.dart';
 import 'soundfont_ajustes.dart';
+import 'tema_app.dart';
 
 class TelaAjustes extends StatelessWidget {
   const TelaAjustes({super.key});
@@ -42,6 +45,31 @@ class _Corpo extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              Text(l.ajustesTema, style: tema.textTheme.titleMedium),
+              const SizedBox(height: 8),
+              ValueListenableBuilder<ThemeMode>(
+                valueListenable: TemaApp.instancia,
+                builder: (context, modo, _) => SegmentedButton<ThemeMode>(
+                  segments: [
+                    ButtonSegment(
+                      value: ThemeMode.system,
+                      label: Text(l.ajustesTemaSistema),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.light,
+                      label: Text(l.ajustesTemaClaro),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.dark,
+                      label: Text(l.ajustesTemaEscuro),
+                    ),
+                  ],
+                  selected: {modo},
+                  onSelectionChanged: (s) =>
+                      TemaApp.instancia.escolher(s.first),
+                ),
+              ),
+              const Divider(height: 40),
               Text(l.ajustesPasta, style: tema.textTheme.titleMedium),
               const SizedBox(height: 4),
               Text(
@@ -58,12 +86,13 @@ class _Corpo extends StatelessWidget {
                     onPressed: estado.ocupado ? null : cubit.escolherPasta,
                     child: Text(l.ajustesEscolher),
                   ),
-                  TextButton(
-                    onPressed: estado.ocupado || estado.pasta == null
-                        ? null
-                        : cubit.voltarPadraoPasta,
-                    child: Text(l.ajustesUsarPadrao),
-                  ),
+                  if (estado.pasta != null)
+                    TextButton(
+                      onPressed: estado.ocupado
+                          ? null
+                          : cubit.voltarPadraoPasta,
+                      child: Text(l.ajustesUsarPadrao),
+                    ),
                 ],
               ),
               const Divider(height: 40),
@@ -85,12 +114,13 @@ class _Corpo extends StatelessWidget {
                     onPressed: estado.ocupado ? null : cubit.escolherSoundFont,
                     child: Text(l.ajustesEscolher),
                   ),
-                  TextButton(
-                    onPressed: estado.ocupado || !estado.temSoundFont
-                        ? null
-                        : cubit.voltarPadraoSoundFont,
-                    child: Text(l.ajustesUsarPadrao),
-                  ),
+                  if (estado.temSoundFont)
+                    TextButton(
+                      onPressed: estado.ocupado
+                          ? null
+                          : cubit.voltarPadraoSoundFont,
+                      child: Text(l.ajustesUsarPadrao),
+                    ),
                 ],
               ),
               if (estado.erro != null) ...[
