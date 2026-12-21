@@ -242,6 +242,27 @@ com pouca coisa hoje: Burgmüller (19 lá, 5 aqui), Dussek (6 e 1), Kuhlau (3 e 
 ### 4. Publicar
 
 - [ ] Nova release de dados, `sample_fetch.py` e teste no celular com 5 peças.
+  - [x] Release `dados-v2` (`mxl-000.zip`, `mid-000.zip`, `index.sqlite.gz`;
+    texto em `docs/dados-v2.md`), 2026-12-21. O GitHub a marcou como "Latest"
+    (`--latest=false` não surtiu efeito e a API também não desmarcou); não afeta
+    o app, que lê o `manifest.json` do `main`.
+  - [x] `sample_fetch.py` pela URL pública: 200 de 200 obras, MXL e MIDI.
+  - [x] `manifest.json` do `main` aponta para `pdmx-v9-piano-2` (2026-12-21).
+  - [x] APK novo (`app-arm64-v8a-release.apk`, 2026-12-20 22:54), assinado com a
+    mesma chave da versão anterior (instala por cima, sem apagar os dados). Mandado
+    para o celular pelo Hermes (`success: true`), **duas vezes** por engano (um
+    comando repetido para ler o resultado); o mesmo arquivo.
+  - [ ] Teste no celular com 5 peças, feito pelo Maurício (só ele pode fazer):
+    - Mutopia, domínio público: `mutopia-68` (Bach, Invention 15, nível 23);
+    - Mutopia, CC BY 2.5: `mutopia-821` (Traditional, *Traditioner af Swenska
+      Folk-Dansar*, nº 22, nível 11): conferir a licença e o crédito na ficha;
+    - Mutopia, CC BY-SA 3.0: `mutopia-171` (Bach, Invention 9, nível 27): a
+      ficha tem de dizer BY-SA;
+    - PDMX, CC0: `QmT4D7BniXE3xPxEtxkD3Mqi3Dsg3U4oKxd2Tneu9DDeKR` (Doga,
+      *GRAMOPHONE Waltz*, nível 30);
+    - PDMX, CC0: `QmXuw2u2DPJ7XRBrBsCo1JREYy9LpKWeY1VURc9iDQTKnN` (ranger35,
+      *needs a name*, nível 30).
+    Para cada uma: baixar, abrir, ver a partitura e ouvir.
 
 ## Decisões do Maurício
 
