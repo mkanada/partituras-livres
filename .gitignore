@@ -22,3 +22,4 @@ __pycache__/
 # Configuração local do Claude Code: skills copiadas de outro projeto,
 # ainda não adaptadas (tirar esta linha quando forem versionadas)
 .claude/
+app/test/regua_aceitacao_test.dart

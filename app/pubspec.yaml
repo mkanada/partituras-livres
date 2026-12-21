@@ -61,6 +61,7 @@ dependencies:
     path: ../../zywny-comum/packages/zywny_clock
   verovio:
     path: ../../verovio_flutter_bridge/verovio/bindings/dart
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
