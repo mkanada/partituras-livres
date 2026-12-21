@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../catalog/catalog.dart';
 import '../l10n/gerado/app_localizations.dart';
+import 'cores_nivel.dart';
 import 'estado_app.dart';
 import 'motivo_nivel.dart';
 import 'tela_obras.dart';
 
-/// Aba "Níveis" (passo 16): as 5 fases (de 20 níveis cada) com o número de
-/// obras. Toque abre a lista da fase.
+/// Aba "Níveis" (passos 16 e 20): as 5 fases (de 20 níveis cada) com o
+/// número de obras, cada uma com a cor da fase. A explicação do nível fica
+/// recolhida. Deitado, as fases ficam em grade, todas à vista. Toque abre a
+/// lista da fase.
 class AbaNiveis extends StatefulWidget {
   const AbaNiveis({super.key, required this.estado});
 
@@ -79,48 +82,84 @@ class _AbaNiveisState extends State<AbaNiveis> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final tema = Theme.of(context);
+    final tela = MediaQuery.sizeOf(context);
+    final deitado = tela.width > tela.height;
+    final explicacao = Card(
+      child: ExpansionTile(
+        leading: const Icon(Icons.info_outline),
+        title: Text(l.sobreNivelTitulo),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [Text(l.niveisExplica, style: tema.textTheme.bodyMedium)],
+      ),
+    );
+    final cartoes = [
+      for (var fase = 1; fase <= 5; fase++)
+        _cartao(context, l, tema, fase, margem: !deitado),
+    ];
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(l.niveisExplica, style: tema.textTheme.bodyMedium),
-          ),
-        ),
+        explicacao,
         const SizedBox(height: 8),
-        for (var fase = 1; fase <= 5; fase++)
-          Card(
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: tema.colorScheme.secondaryContainer,
-                child: Text('$fase'),
-              ),
-              title: Text(l.fase(fase)),
-              subtitle: Text(
-                l.faixaNiveis(faixaDaFase(fase).min, faixaDaFase(fase).max),
-              ),
-              trailing: Text(
-                _contagens.length >= fase ? '${_contagens[fase - 1]}' : '',
-                style: tema.textTheme.labelLarge,
-              ),
-              onTap: () {
-                final f = faixaDaFase(fase);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => TelaObras.nivel(
-                      estado: widget.estado,
-                      nivelMin: f.min,
-                      nivelMax: f.max,
-                      titulo: l.faixaNiveis(f.min, f.max),
-                    ),
-                  ),
-                );
-              },
+        if (deitado)
+          GridView(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              mainAxisExtent: 80,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
             ),
-          ),
+            children: cartoes,
+          )
+        else
+          ...cartoes,
       ],
+    );
+  }
+
+  Widget _cartao(
+    BuildContext context,
+    AppLocalizations l,
+    ThemeData tema,
+    int fase, {
+    required bool margem,
+  }) {
+    final cores = coresDaFase(fase, tema.brightness);
+    final faixa = faixaDaFase(fase);
+    return Card(
+      margin: margem ? null : EdgeInsets.zero,
+      child: Center(
+        child: ListTile(
+          leading: CircleAvatar(
+            backgroundColor: cores.fundo,
+            foregroundColor: cores.texto,
+            child: Text('$fase'),
+          ),
+          title: Text(l.fase(fase)),
+          subtitle: Text(l.faixaNiveis(faixa.min, faixa.max)),
+          trailing: Text(
+            _contagens.length >= fase ? '${_contagens[fase - 1]}' : '',
+            style: tema.textTheme.labelLarge,
+          ),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => TelaObras.nivel(
+                  estado: widget.estado,
+                  nivelMin: faixa.min,
+                  nivelMax: faixa.max,
+                  titulo: l.faixaNiveis(faixa.min, faixa.max),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }
