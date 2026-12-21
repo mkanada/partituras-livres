@@ -67,7 +67,7 @@ nota ≥ 0,85, compassos ≥ 0,9, diferença de nível ≤ 5 e renderiza.
 - [x] 5. Escrever o comparador com as seis medidas e rodar nos dois métodos.
   Testar o comparador antes com a própria partitura contra ela mesma (tem de
   dar 1,0).
-- [ ] 6. **(não feita: o piano-midi.de recusa downloads automáticos, resposta 418)** Rodar 20 peças do piano-midi.de (sem gabarito): só as medidas 3, 4 e 6
+- [x] 6. **(em parte)** O download automático foi recusado (418); os arquivos foram baixados à mão em 2026-12-21. Medido só se as notas caem na grade (abaixo); a conversão em partitura ainda não. Rodar 20 peças do piano-midi.de (sem gabarito): só as medidas 3, 4 e 6
   e o nível; ver 5 delas no app e anotar o que está errado.
 - [x] 7. Tabela de resultados neste arquivo: fração de peças boas por método e
   por compositor; piores casos e causa provável (voz, tuplas, rubato).
@@ -145,3 +145,27 @@ métodos por causa disso e **não vale como evidência** aqui.
   esse acervo, baixe os arquivos à mão (a licença permite) e rode
   `converter.py` e `resumo.py` neles.
 - Peças de gabarito com ritmo irregular (rubato forte) pesam mais nos erros.
+
+## piano-midi.de: as notas estão na grade (2026-12-21)
+
+669 arquivos baixados à mão (fora do projeto, em `~/dados/piano-midi.de/midis`);
+os `*_format0.mid` são cópias em formato 0 e ficaram de fora: **340 peças**.
+Medido com `tool/piloto_midi/grade.py`:
+
+| Medida (340 peças) | Mediana | 10% piores |
+|---|---|---|
+| Inícios de nota em múltiplos de 1/24 de semínima | **99,4%** | 95,3% |
+| Inícios em múltiplos de 1/12 | 97,9% | 85,5% |
+| Fins de nota em múltiplos de 1/12 | 86,0% | 51,3% |
+| Mudanças de andamento por arquivo | 672 | 200 |
+
+- Todas têm fórmula de compasso, `ppq` 480 e, quase sempre, uma faixa por mão.
+- **Não são execuções:** o rubato está nas centenas de mudanças de andamento, e as
+  notas ficam na grade. É o caso do Mutopia, não o do PianoCoRe: a D19 não se
+  aplica a elas.
+- Os fins de nota fora da grade são articulação (staccato, legato encurtado); a
+  conversão precisa arredondar as durações.
+- **Falta:** converter em MusicXML legível (vozes, ligaduras, grafia) e conferir
+  com um gabarito. O `partitura` sozinho gera notação carregada (o gabarito do
+  PianoCoRe passado por ele deu nível 100 em metade das peças). Gabarito
+  possível: as mesmas obras no PDMX ou no Mutopia.
