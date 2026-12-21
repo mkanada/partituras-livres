@@ -27,7 +27,7 @@ Só entra a partitura cujas notas todas batem com o MIDI do próprio LilyPond. O
 esse MIDI. Peça com vários `.ly` principais, ou vários `\\score`, vira `-1`, `-2`...
 
 Um `.ly` é código: o LilyPond executa o Scheme que vier nele. A conversão roda sempre dentro do
-`bwrap` (sem rede, disco só de leitura, fora a pasta de saída e o /tmp). Sem `bwrap` o script
+`bwrap` (sem rede, disco só de leitura, fora a pasta de saída e uma pasta temporária própria). Sem `bwrap` o script
 se recusa a converter, salvo com --sem-isolamento (só para depurar, e nunca com fonte de fora).
 
 Só a biblioteca padrão. O conversor é o `ly2mxml` (MIT), que fica fora deste repositório.
@@ -223,8 +223,11 @@ def empacotar_mxl(musicxml: Path, destino: Path) -> None:
 def comando_isolado(saida: Path, tmp: Path, sem_isolamento: bool) -> list[str]:
     if sem_isolamento:
         return []
+    # A pasta temporária é montada no próprio caminho e vira TMPDIR; não se monta por cima de
+    # /tmp, senão a fonte que estiver lá (ex.: o trabalho num teste) some dentro do bwrap.
     return ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
-            "--bind", str(tmp), "/tmp", "--bind", str(saida), str(saida),
+            "--bind", str(tmp), str(tmp), "--setenv", "TMPDIR", str(tmp),
+            "--bind", str(saida), str(saida),
             "--unshare-net", "--unshare-pid", "--die-with-parent",
             "--setenv", "PYTHONDONTWRITEBYTECODE", "1", "--chdir", str(saida)]
 

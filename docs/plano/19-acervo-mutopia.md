@@ -122,7 +122,7 @@ Saída: 659 partituras (MXL de 7,5 MB no total, o maior com 100 KB; MIDI de 4,7 
 nenhum ZIP corrompido), 207 delas com algum aviso. **Isto mede só notas contra o
 MIDI**; a amostra de 50 mostrou que isso não garante partitura boa, mas os
 defeitos de leitura que ela achou foram corrigidos (acima). Falta: filtro de
-piano e de quatro mãos, nível, duplicatas e a ficha com licença (tarefas 2 e 3).
+piano e de quatro mãos, nível, duplicatas e a ficha com licença (tarefas 2 e 3, feitas depois).
 
 ### Limites conhecidos do conversor
 
@@ -174,7 +174,7 @@ com pouca coisa hoje: Burgmüller (19 lá, 5 aqui), Dussek (6 e 1), Kuhlau (3 e 
 - [x] `tool/mutopia.py`: baixa do site a lista e os fontes, chama o `ly2mxml` e
   grava `dist/mutopia/` (`.mxl`, `.mid`) e `mutopia.csv`. **Só entra a
   partitura que bate inteira com o MIDI.** Escrito e testado em 2 peças
-  (2026-12-19); **ainda não rodado nas 598**. Uso, em três etapas que retomam
+  (2026-12-19); rodado nas 598 em 2026-12-19 (acima). Uso, em três etapas que retomam
   de onde pararam: `python3 tool/mutopia.py lista`, `baixar`, `converter`
   (`--licenca`, `--ids`, `--limite`, `-j`). Por padrão só domínio público (386).
   `dist/mutopia/_resultado.csv` guarda todas as tentadas, para medir a taxa de
