@@ -2,6 +2,7 @@
 |---|---|---|---|---|---|---|
 | 01 | 1 | FEITO | APROVADO | DESVIOU | não medido | o medidor não rodou: o comando da régua aponta para `dist/pianomidi/mxl`, que só existe a partir do passo 07 |
 | 01 | 2 (só medidor) | não refeito | não refeito | NO_RUMO | pecas=335 convertidas=335 compassos_fechados=0 clave_ok=260 armadura_igual_meta=335 vozes_max_2=72 fidelidade_mediana=0.9754 fidelidade_p10=0.6918 fusas_por_peca_mediana=14 tercinas_por_peca_mediana=14 pares_notas_iguais_mediana=0.2783 pares_medidos=7 aceitas=0 | medição com a variante da linha de base (00-objetivo, passos 01 a 06); todos os campos iguais à linha de base, dentro da tolerância; commit do passo 01 |
+| 02 | 1 | FEITO | APROVADO | NO_RUMO | pecas=335 convertidas=335 compassos_fechados=0 clave_ok=260 armadura_igual_meta=335 vozes_max_2=72 fidelidade_mediana=0.9754 fidelidade_p10=0.6918 fusas_por_peca_mediana=14 tercinas_por_peca_mediana=14 pares_notas_iguais_mediana=0.2783 pares_medidos=7 aceitas=0 | sem mudança nos campos. Observação do validador: `just testes-tool` pula os testes de midi_partitura (venv sem mido; vem do passo 01) |
 
 ## Parada no passo 01
 

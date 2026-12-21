@@ -1,4 +1,4 @@
-"""Testes de tool/midi_partitura.py (passo 01 do plano 22).
+"""Testes de tool/midi_partitura.py (passos 01 e 02 do plano 22).
 
 Rodar com: cd tool && python -m unittest test_midi_partitura -v
 (ou pytest tool/; sem mido, o arquivo é pulado)
@@ -7,6 +7,7 @@ Rodar com: cd tool && python -m unittest test_midi_partitura -v
 import os
 import tempfile
 import unittest
+from fractions import Fraction as F
 
 try:
     import mido
@@ -102,6 +103,76 @@ class LerMidiTest(unittest.TestCase):
     def test_fim_igual_ao_inicio_ganha_um_tick(self):
         r = self.ler(trilha((0, on(60)), (0, off(60))))
         self.assertEqual([(n.inicio, n.fim) for n in r.notas], [(0, 1)])
+
+
+def midi(*notas, ppq=480):
+    """notas: (altura, início, fim, faixa) em ticks, como sai de ler_midi."""
+    return m.Midi(ppq=ppq, notas=[m.Nota(*n) for n in notas], compassos=[(0, 4, 4)],
+                  armadura=None, faixas=["Piano right", "Piano left"])
+
+
+def saida(midi_):
+    return [(n.alturas, n.inicio, n.duracao, n.faixa) for n in m.limpar(midi_)]
+
+
+class EscolherGradeTest(unittest.TestCase):
+    def test_quarto_de_semimina_so_com_semicolcheias(self):
+        self.assertEqual(m.escolher_grade([F(k, 4) for k in range(40)]), F(1, 4))
+
+    def test_sexto_para_tercinas_de_semicolcheia(self):
+        self.assertEqual(m.escolher_grade([F(k, 6) for k in range(40)]), F(1, 6))
+
+    def test_limite_de_97_por_cento(self):
+        na_grade = [F(k, 4) for k in range(97)]
+        self.assertEqual(m.escolher_grade(na_grade + [F(1, 8)] * 3), F(1, 4))
+        self.assertEqual(m.escolher_grade(na_grade[:96] + [F(1, 8)] * 4), F(1, 8))
+
+    def test_vinte_e_quatro_quando_nenhuma_serve(self):
+        self.assertEqual(m.escolher_grade([F(k, 24) for k in (1, 5, 7, 11, 13, 17, 19, 23)]),
+                         F(1, 24))
+
+
+class LimparTest(unittest.TestCase):
+    def test_legato_na_mesma_altura_cortado(self):
+        self.assertEqual(saida(midi((60, 0, 720, 0), (60, 480, 960, 0))),
+                         [((60,), F(0), F(1), 0), ((60,), F(1), F(1), 0)])
+
+    def test_repetida_sobreposta_no_mesmo_passo_vira_uma(self):
+        # 40 notas em semicolcheia (grade 1/4) numa faixa, e a altura 60 repetida na outra
+        # faixa: 240 e 250 ticks caem no mesmo passo, e fica só a segunda.
+        fundo = [(70, 120 * k, 120 * k + 120, 1) for k in range(40)]
+        r = m.limpar(midi(*fundo, (60, 240, 360, 0), (60, 250, 480, 0)))
+        sessenta = [n for n in r if n.alturas == (60,)]
+        self.assertEqual([(n.inicio, n.duracao) for n in sessenta], [(F(1, 2), F(1, 2))])
+
+    def test_durações_030_e_028_viram_025(self):
+        r = saida(midi((60, 0, 300, 0), (62, 1000, 1280, 0), ppq=1000))
+        self.assertEqual([(n[1], n[2]) for n in r], [(F(0), F(1, 4)), (F(1), F(1, 4))])
+
+    def test_tercina_de_colcheia_fica_em_um_terco(self):
+        r = saida(midi((60, 0, 160, 0), (62, 160, 320, 0)))
+        self.assertEqual(r, [((60,), F(0), F(1, 3), 0), ((62,), F(1, 3), F(1, 3), 0)])
+
+    def test_pontuada_fica_pontuada(self):
+        self.assertEqual(saida(midi((60, 0, 720, 0))), [((60,), F(0), F(3, 2), 0)])
+
+    def test_acorde_agrupado(self):
+        self.assertEqual(saida(midi((64, 0, 480, 0), (60, 0, 480, 0), (67, 0, 480, 0))),
+                         [((60, 64, 67), F(0), F(1), 0)])
+
+    def test_acordes_nao_misturam_maos(self):
+        self.assertEqual(saida(midi((60, 0, 480, 0), (64, 0, 480, 1))),
+                         [((60,), F(0), F(1), 0), ((64,), F(0), F(1), 1)])
+
+    def test_pedal_longo_nao_e_cortado_por_outras_alturas(self):
+        r = saida(midi((36, 0, 1920, 0), (60, 480, 960, 0), (62, 960, 1440, 0)))
+        self.assertEqual(r[0], ((36,), F(0), F(4), 0))
+
+    def test_duracao_minima_e_um_passo_da_grade(self):
+        self.assertEqual(saida(midi((60, 0, 1, 0))), [((60,), F(0), F(1, 4), 0)])
+
+    def test_vazio(self):
+        self.assertEqual(m.limpar(midi()), [])
 
 
 if __name__ == "__main__":
