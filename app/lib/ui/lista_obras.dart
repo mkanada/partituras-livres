@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../catalog/catalog.dart';
@@ -58,10 +60,14 @@ class _ListaObrasState extends State<ListaObras> {
       setState(() {
         _obras.addAll(pagina);
         _temMais = pagina.length == tamanhoPagina;
+        _carregando = false;
+        _primeira = false;
       });
-      await widget.estado.atualizarBaixadas(pagina.map((o) => o.id));
+      // A marca de "baixada" chega depois; a lista não espera por ela (a
+      // fila pode demorar a abrir, e o indicador de carregando ficaria).
+      unawaited(widget.estado.atualizarBaixadas(pagina.map((o) => o.id)));
     } finally {
-      if (mounted) {
+      if (mounted && _carregando) {
         setState(() {
           _carregando = false;
           _primeira = false;
