@@ -3,6 +3,7 @@
 | Passo | Tentativa | Executor | Validador | Medidor | Régua | Observação |
 |---|---|---|---|---|---|---|
 | 01 | 1 | FEITO (commit 4d09d6c) | APROVADO | NO_RUMO | obras=6249, comp_total=2956, comp_sem_letra=7, comp_quebrados=67, obras_quebradas=172, comp_com_ano=169, comp_arranjo=444, comp_variantes=64, compila=0, itens_ok=0, itens_total=17 | `pytest tool/test_nomes_catalogo.py`: 47 passed; `just testes-tool`: 180 passed |
+| 02 | 1 | FEITO (commit 7df418f) | APROVADO | NO_RUMO | obras=6249, comp_total=2411, comp_sem_letra=0, comp_quebrados=0, obras_quebradas=0, comp_com_ano=0, comp_arranjo=0, comp_variantes=0, compila=0, itens_ok=0, itens_total=17 | `just testes-tool`: 180 passed; `medir.sh catalogo` com comp_total 2411 (meta ≤ 2450) |
 
 ## Parada antes do passo 02
 
