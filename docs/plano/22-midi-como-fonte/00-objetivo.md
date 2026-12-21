@@ -70,7 +70,7 @@ salvo as medianas.
 | `vozes_max_2` (no máximo 2 vozes por pauta) | 72 | ≥ 95% | 0 |
 | `fidelidade_mediana` / `fidelidade_p10` (altura, início e duração contra o MIDI) | 0,975 / 0,692 | ≥ 0,99 / ≥ 0,95 | 0,005 |
 | `fusas_por_peca_mediana` | 14 | ≤ 4 | 0 |
-| `tercinas_por_peca_mediana` | 14 | ≤ 19 | 0 |
+| `tercinas_por_peca_mediana` | 14 | ≤ 14 | 0 |
 | `pares_notas_iguais_mediana` (contra a mesma obra no Mutopia/PDMX) | 0,278 (7 pares) | ≥ 0,98 | 0 |
 | `aceitas` (passam clave, armadura, pausas, vozes e fidelidade ≥ 0,95) | 0 | ≥ 70% das 335 | 0 |
 
