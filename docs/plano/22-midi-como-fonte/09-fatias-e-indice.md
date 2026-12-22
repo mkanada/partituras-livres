@@ -46,8 +46,8 @@ as linhas de PDMX e de Mutopia.
 | # | Comando | Resultado esperado | Hoje |
 |---|---|---|---|
 | 1 | `just testes-tool` | passa, ≥ 6 testes novos | falha (testes novos) |
-| 2 | `python3 tool/build_index.py --help \| grep -c pianomidi` | `1` | falha |
-| 3 | `python3 tool/build_shards.py --help \| grep -c pianomidi` | `1` | falha |
+| 2 | `python3 tool/build_index.py --help \| grep -c pianomidi` | `2` (a opção aparece na linha de uso e na lista) | falha |
+| 3 | `python3 tool/build_shards.py --help \| grep -c pianomidi` | `2` (a opção aparece na linha de uso e na lista) | falha |
 | 4 | `~/.venvs/partituras-tool/bin/python -m pytest tool/test_build_index.py -k "mutopia or pdmx" -q` | passam (nada quebrou) | passa |
 
 ## Efeito na régua

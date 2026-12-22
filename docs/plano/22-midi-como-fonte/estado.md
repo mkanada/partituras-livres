@@ -18,6 +18,7 @@
 | 07 | 3 (a última; executor, validador e medidor) | FEITO | APROVADO | DESVIOU | pecas=335 convertidas=332 compassos_fechados=332 clave_ok=332 armadura_igual_meta=332 vozes_max_2=332 fidelidade_mediana=0.9872 fidelidade_p10=0.9641 fusas_por_peca_mediana=188.5 tercinas_por_peca_mediana=207.5 pares_notas_iguais_mediana=0.9588 pares_medidos=24 aceitas=314 (números do medidor) | PARADA: DESVIOU por tolerância 0. Convertidas, clave_ok, armadura_igual_meta, vozes_max_2 e aceitas caem 3 cada: bor_ps1_format4, bor_ps1_format5 e scn68_12_format saem pelo filtro `*_format*.mid` da Decisão do arquiteto. Fidelidade, p10 e fusas/tercinas (indicadores) não pioram além do previsto. Tentativa 3 é a última: parada. Ver "Parada no passo 07 (segunda parada)" |
 | 07 | aprovação do arquiteto (sem agente novo) | — | — | — | pecas=335 convertidas=332 compassos_fechados=332 clave_ok=332 armadura_igual_meta=332 vozes_max_2=332 fidelidade_mediana=0.9872 fidelidade_p10=0.9641 fusas_por_peca_mediana=188.5 tercinas_por_peca_mediana=207.5 pares_notas_iguais_mediana=0.9588 pares_medidos=24 aceitas=314 (números da tentativa 3 do medidor) | Passo 07 aprovado pelo arquiteto, pedido do usuário; commit 739bd0a. `dist/pianomidi.csv` tem 271 admitidas. A referência de convertidas, compassos_fechados, clave_ok, armadura_igual_meta, vozes_max_2 e aceitas passa a 332 (ver "Decisão para os passos 08 a 11"). |
 | 08 | 1 | FEITO | APROVADO | NO_RUMO | pecas=335 convertidas=332 compassos_fechados=332 clave_ok=332 armadura_igual_meta=332 vozes_max_2=332 fidelidade_mediana=0.9872 fidelidade_p10=0.9641 fusas_por_peca_mediana=188.5 tercinas_por_peca_mediana=207.5 pares_notas_iguais_mediana=0.9588 pares_medidos=24 aceitas=314 | 271 medidas e níveis, 0 erros de medida; sem `erro-medida` em `_resultado.csv`. Níveis (faixas de 20): 1-20: 0; 21-40: 56; 41-60: 189; 61-80: 17; 81-100: 9; mediana 53. As 271 saem com `confianca` baixa: o MIDI não traz andamento escrito, então o medidor usa o padrão do Verovio (120). Não é erro de medição; o app mostra só o número (D16). Medição levou 583 s. Validador: 16 testes de `test_pianomidi` e `just testes-dart-tool` (9 + 34) passam. Medidor: nenhum campo piorou. |
+| 09 | 1 | BLOQUEADO | não roda | não roda | — | PARADA: critérios 2 e 3 dão 2, o plano pede 1. `build_index.py --help` e `build_shards.py --help`, com `grep -c pianomidi`, mostram a opção na linha de uso e na lista de opções (argparse); o 1 só sai com `help=SUPPRESS`, que não foi feito. Código, testes (critérios 1 e 4 passam) e dados de rascunho estão prontos, sem commit. Decisão para o arquiteto: aceitar 2 nos critérios 2 e 3, ou esconder a opção. Ver "Parada no passo 09". |
 
 Obs.: o código do passo 05 está commitado em 04b5200 (junto com o 05b, os textos da nota e a ordem); os números acima são de hoje.
 
@@ -523,3 +524,33 @@ Regras novas do usuário, válidas a partir do passo 08 (o passo 07 já está ap
 4. Outros "antes" do passo 07: `fidelidade_mediana` 0,9872 (tolerância 0,005), `fidelidade_p10` 0,9641, `pares_notas_iguais_mediana` 0,9588 (24 pares; tolerância 0).
 
 Nenhum passo de 08 a 11 mexe na régua nem na lista de peças: os números de referência valem para todos eles.
+
+## Parada no passo 09
+
+Motivo: o executor devolveu BLOQUEADO (critérios 2 e 3). A tabela manda parar; o validador e o medidor não rodaram. Não houve commit. Os arquivos ficam como estão: `tool/build_shards.py`, `tool/build_index.py`, `tool/test_build_shards.py` e `tool/test_build_index.py` (modificados, sem commit). Os passos 10 e 11 não foram iniciados.
+
+Resposta completa do executor (tentativa 1):
+
+```
+RESULTADO: BLOQUEADO (todo o código está pronto; só o critério 2/3 não passa como escrito, e a decisão é sua)
+
+ARQUIVOS (alterados, sem commit; o commit de estado.md é do coordenador, por isso não toquei em estado.md):
+- tool/build_shards.py: `--pianomidi DIR`, `ler_pianomidi` (lê DIR/pianomidi.csv e DIR/pianomidi/{mxl,mid}/<arquivo>.<kind>; falta de arquivo e id repetido são erro).
+- tool/build_index.py: `--pianomidi DIR`, `ler_obras_pianomidi` (fonte 'piano-midi.de', licença do CSV conferida contra cc-by-sa-3.0-de, atribuição obrigatória, is_dedup=1, URL, nível de DIR/pianomidi-niveis.jsonl), crédito acrescentado em meta.credit, constantes PIANOMIDI / LICENCA_PIANOMIDI / CREDITO_PIANOMIDI.
+- tool/test_build_shards.py: 4 testes novos.
+- tool/test_build_index.py: 5 testes novos.
+
+CRITERIOS:
+1: passou. `just testes-tool` = 205 passaram, 3 skipped (antes 196); 9 testes novos.
+2: falhou pelo número. `build_index.py --help | grep -c pianomidi` = 2, o critério pede 1. Motivo: o argparse sempre mostra a opção na linha de uso e na lista de opções, então 1 só seria possível escondendo a opção (help=SUPPRESS), o que não fiz. Já enxuguei o texto da ajuda para o mínimo possível.
+3: falhou pelo número. `build_shards.py --help | grep -c pianomidi` = 2, mesmo motivo.
+4: passou. `~/.venvs/partituras-tool/bin/python -m pytest tool/test_build_index.py -k "mutopia or pdmx" -q` = 13 passaram.
+
+MOTIVO:
+Decisão pedida: aceitar "≥ 1" (ou 2) para os critérios 2 e 3 e seguir com o commit, ou mudar a forma de mostrar a opção. Tudo o mais está pronto e verificado com dados reais, em um diretório de rascunho (dist/ intocado):
+- Sem --pianomidi, build_shards gera entries.csv, mxl-000.zip e mid-000.zip idênticos aos de dist/ (cmp).
+- Sem --pianomidi, build_index gera works (6249), composers (2411) e meta idênticos aos do dist/index.sqlite atual (só built_at muda).
+- Com --pianomidi dist: 271 peças piano-midi.de (cc-by-sa-3.0-de, com atribuição, URL e nível); total 6520; obras antigas inalteradas; integrity_check ok; meta.credit ganha "piano-midi.de (Bernd Krueger), CC BY-SA 3.0 DE".
+- Decisões: is_dedup=1 para as pm (o filtro "sem duplicatas" do app usa 1); nível vem de pianomidi-niveis.jsonl (medidas do passo 08 não entram na tabela, porque o schema não tem essa coluna e schema_version não muda); sem dedup por título.
+- Como o `build_shards` real com --pianomidi gera 13040 entradas (12498 + 271×2), o passo 10 pode usar `--pianomidi dist` nos dois comandos.
+```
