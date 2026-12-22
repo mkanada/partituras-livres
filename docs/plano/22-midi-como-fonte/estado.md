@@ -20,6 +20,7 @@
 | 08 | 1 | FEITO | APROVADO | NO_RUMO | pecas=335 convertidas=332 compassos_fechados=332 clave_ok=332 armadura_igual_meta=332 vozes_max_2=332 fidelidade_mediana=0.9872 fidelidade_p10=0.9641 fusas_por_peca_mediana=188.5 tercinas_por_peca_mediana=207.5 pares_notas_iguais_mediana=0.9588 pares_medidos=24 aceitas=314 | 271 medidas e níveis, 0 erros de medida; sem `erro-medida` em `_resultado.csv`. Níveis (faixas de 20): 1-20: 0; 21-40: 56; 41-60: 189; 61-80: 17; 81-100: 9; mediana 53. As 271 saem com `confianca` baixa: o MIDI não traz andamento escrito, então o medidor usa o padrão do Verovio (120). Não é erro de medição; o app mostra só o número (D16). Medição levou 583 s. Validador: 16 testes de `test_pianomidi` e `just testes-dart-tool` (9 + 34) passam. Medidor: nenhum campo piorou. |
 | 09 | 1 | BLOQUEADO | não roda | não roda | — | PARADA: critérios 2 e 3 dão 2, o plano pede 1. `build_index.py --help` e `build_shards.py --help`, com `grep -c pianomidi`, mostram a opção na linha de uso e na lista de opções (argparse); o 1 só sai com `help=SUPPRESS`, que não foi feito. Código, testes (critérios 1 e 4 passam) e dados de rascunho estão prontos, sem commit. Decisão para o arquiteto: aceitar 2 nos critérios 2 e 3, ou esconder a opção. Ver "Parada no passo 09". |
 | 09 | 2 (só validador e medidor; executor não refeito: código da tentativa 1, critérios 2 e 3 corrigidos pelo arquiteto em 53b469a) | não refeito | APROVADO | NO_RUMO | pecas=335 convertidas=332 compassos_fechados=332 clave_ok=332 armadura_igual_meta=332 vozes_max_2=332 fidelidade_mediana=0.9872 fidelidade_p10=0.9641 fusas_por_peca_mediana=188.5 tercinas_por_peca_mediana=207.5 pares_notas_iguais_mediana=0.9588 pares_medidos=24 aceitas=314 | Validador: `just testes-tool` 205 passaram, 3 skipped (já existiam); 9 testes novos; critérios 2 e 3 dão 2; `pytest -k "mutopia or pdmx"` 13 passam. Observações sem bloqueio: "medidas" do pianomidi.csv não entram em `works` (a tabela não tem coluna; schema_version segue 3); teste de índice usa 2 obras (o de fatias usa 3); sem `--niveis`, `niveis` fica só com as pm-* e a meta ganha level_version sem level_ladder. Medidor: nenhum campo mudou em relação ao passo 08. |
+| 10 | 1 | BLOQUEADO | não roda | não roda | — | PARADA: a seção "Arquivos" do passo 10 não bate com o código: `app/lib/catalog/filtros.dart` não existe (o filtro está em `app/lib/ui/filtros.dart`); `app/lib/ui/chips_filtro.dart` precisa de uma terceira ramificação para a fonte piano-midi; `app/lib/l10n/gerado/` está no git e não está na lista. Nenhum arquivo alterado. Decisão para o arquiteto. Ver "Parada no passo 10". |
 
 Obs.: o código do passo 05 está commitado em 04b5200 (junto com o 05b, os textos da nota e a ordem); os números acima são de hoje.
 
@@ -554,4 +555,30 @@ Decisão pedida: aceitar "≥ 1" (ou 2) para os critérios 2 e 3 e seguir com o 
 - Com --pianomidi dist: 271 peças piano-midi.de (cc-by-sa-3.0-de, com atribuição, URL e nível); total 6520; obras antigas inalteradas; integrity_check ok; meta.credit ganha "piano-midi.de (Bernd Krueger), CC BY-SA 3.0 DE".
 - Decisões: is_dedup=1 para as pm (o filtro "sem duplicatas" do app usa 1); nível vem de pianomidi-niveis.jsonl (medidas do passo 08 não entram na tabela, porque o schema não tem essa coluna e schema_version não muda); sem dedup por título.
 - Como o `build_shards` real com --pianomidi gera 13040 entradas (12498 + 271×2), o passo 10 pode usar `--pianomidi dist` nos dois comandos.
+```
+
+## Parada no passo 10
+
+Motivo: o executor devolveu BLOQUEADO na tentativa 1 (única). A tabela manda parar; o validador e o medidor não rodaram. Não houve nova tentativa: o bloqueio é do plano, não do código, e uma nova tentativa do executor não mudaria a seção "Arquivos". Nenhum arquivo foi alterado pelo executor e não houve commit do passo 10. Os arquivos ficam como estão. O passo 11 não foi iniciado.
+
+Resposta completa do executor (tentativa 1):
+
+```
+RESULTADO: BLOQUEADO
+ARQUIVOS: nenhum alterado. Parei antes de editar; `git status` continua vazio.
+CRITERIOS:
+1: passa na linha de base (`just analisar`: "No issues found"); não reexecutado, porque nada foi alterado
+2: linha de base 141 passam (`just testes`); o critério pede >= 145, não medido
+3: falha (grep -c licCcBySaDe: 0 em app_pt.arb e 0 em app_en.arb)
+4: falha (grep -c "piano-midi.de" app_pt.arb: 0)
+
+MOTIVO: "Antes de começar" bate: passo 09 commitado (7869231), analisar sem avisos, testes 141 passando. O bloqueio é na seção "Arquivos", que não bate com o código:
+
+1. `app/lib/catalog/filtros.dart` não existe. O filtro de origem está em `app/lib/ui/filtros.dart`, com a lista `_origens` (linhas ~42-46: `(null, _todas)`, `(kOrigemPdmx, _pdmx)`, `(kOrigemMutopia, _mutopia)`). Esse arquivo precisa estar na lista, e o caminho no passo deve ser corrigido. Para incluir "piano-midi.de" ali também é preciso uma função de rótulo nova (`_pianoMidi`) e uma chave l10n nova, que o passo não nomeia.
+2. `app/lib/ui/chips_filtro.dart:34-37` monta o rótulo da origem com um ternário (`kOrigemMutopia ? filtrosOrigemMutopia : filtrosOrigemPdmx`). Sem uma terceira ramificação, a fonte piano-midi aparece como "PDMX". O passo só nomeia `licCcBySaDe` e `sobrePianoMidi`; falta a chave do rótulo da fonte.
+3. `app/lib/l10n/gerado/` (app_localizations.dart, app_localizations_en.dart, app_localizations_pt.dart) está versionado no git. O passo manda regenerar com `flutter gen-l10n`, mas esses arquivos não estão na lista de "Arquivos".
+
+Conferido e certo: o valor da fonte é "piano-midi.de" (`PIANOMIDI` em tool/build_index.py, `FONTE` em tool/pianomidi.py) e a licença é "cc-by-sa-3.0-de" (`LICENCA` em tool/pianomidi.py). A constante em catalog.dart pode seguir esse valor.
+
+Para destravar: corrigir a lista de "Arquivos" (caminho de ui/filtros.dart, incluir app/lib/l10n/gerado/), nomear as chaves novas dos rótulos de fonte e rodar de novo.
 ```
