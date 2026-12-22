@@ -293,6 +293,26 @@ NC-SA trazer a partitura pronta (MusicXML), não MIDI de execução.
 
 ---
 
+## D20 — Piano-midi.de entra como fonte, convertida por nós (2026-12-22)
+
+Os MIDIs do piano-midi.de (Bernd Krueger, **CC BY-SA 3.0 DE**) têm 99,4% dos
+inícios na grade de 1/24 de semínima, com o rubato no mapa de andamento: dá para
+gerar partitura direto dos ticks, sem modelo (a D19 não se aplica; ela vale para
+MIDI de execução). O conversor está em `tool/midi_partitura.py`, a admissão em
+`tool/pianomidi.py` (id `pm-<nome>`, licença `cc-by-sa-3.0-de`, fonte `piano-midi.de`).
+
+- **Admitidas: 271 peças** (de 335 convertidas). Ficam fora: mais de 1000 fusas
+  (43, execução humana), duplicatas `*_format*`, `bk_xmas*` e régua/fidelidade < 0,95.
+- **Qualidade medida:** fidelidade mediana 0,987 (p10 0,964); compassos, clave,
+  armadura e vozes ≤ 2 certos em 332/332. **Limites:** fusas e tercinas altas
+  (188 e 207 por peça), notas iguais à partitura real 0,96 em 24 obras, títulos
+  tirados do nome do arquivo, nível com confiança baixa (sem andamento escrito).
+- **CC BY-SA:** a SA exige que a partitura derivada siga CC BY-SA; o app cita
+  Bernd Krueger e o piano-midi.de na tela Sobre e avisa que a partitura é gerada.
+- Plano e números: `docs/plano/22-midi-como-fonte/`.
+
+---
+
 ## Licença dos dados
 
 O pacote PDMX é distribuído sob **CC-BY 4.0**: redistribuir é permitido
