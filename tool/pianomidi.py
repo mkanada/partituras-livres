@@ -5,6 +5,7 @@ Uso, a partir da raiz do projeto (converter e admitir precisam do venv do piloto
   dist/piloto-midi/venv/bin/python tool/pianomidi.py lista --out dist/pianomidi
   dist/piloto-midi/venv/bin/python tool/pianomidi.py converter --out dist/pianomidi
   dist/piloto-midi/venv/bin/python tool/pianomidi.py admitir --out dist/pianomidi
+  python3 tool/pianomidi.py xml --out dist/pianomidi
 
 lista      OUT/lista.csv: arquivo,compositor,titulo
 converter  OUT/mxl/<arquivo>.mxl, .musicxml e pm-<arquivo>.mxl (tool/midi_partitura.converter),
@@ -12,6 +13,8 @@ converter  OUT/mxl/<arquivo>.mxl, .musicxml e pm-<arquivo>.mxl (tool/midi_partit
            Retomável: pula as que já têm XML, MIDI e linha sem erro.
 admitir    grava OUT.csv (dist/pianomidi.csv) com as aceitas e acrescenta a
            OUT/_resultado.csv o veredito e o motivo de quem ficou de fora.
+xml        OUT/musicxml/<id>.musicxml: a partitura de cada aceita (OUT.csv), tirada de
+           OUT/mxl/<id>.mxl como tool/extrai_xml.py faz (passo 08; só biblioteca padrão).
 
 O XML sai em dois nomes: `<arquivo>.mxl` (chpn-p19.mxl), que regua/medir.py e
 tool/midi_partitura_comparar.py acham pelo nome do MIDI, e `pm-<arquivo>.mxl` (o `id` do CSV).
@@ -32,6 +35,7 @@ import os
 import re
 import shutil
 import sys
+import zipfile
 from pathlib import Path
 
 TOOL = Path(__file__).resolve().parent
@@ -223,6 +227,27 @@ def admitir(src: Path, out: Path, processos: int = 4) -> tuple[int, int]:
     return len(admitidas), len(linhas)
 
 
+# ---------------------------------------------------------------- xml
+
+def xml(out: Path) -> tuple[int, list[str]]:
+    """Descompacta o MXL de cada peça aceita para OUT/musicxml/<id>.musicxml.
+    Devolve (gravados, erros). Obra com erro não para o lote."""
+    from select_piano import xml_do_mxl  # mesmo leitor de tool/extrai_xml.py
+
+    destino = out / "musicxml"
+    destino.mkdir(parents=True, exist_ok=True)
+    gravados, erros = 0, []
+    for linha in ler_csv(out.parent / (out.name + ".csv")):
+        id_ = linha["id"]
+        try:
+            dados = (out / "mxl" / f"{id_}.mxl").read_bytes()
+            (destino / f"{id_}.musicxml").write_bytes(xml_do_mxl(dados))
+            gravados += 1
+        except (OSError, KeyError, ValueError, zipfile.BadZipFile) as e:
+            erros.append(f"{id_}: {type(e).__name__}: {e}")
+    return gravados, erros
+
+
 # ---------------------------------------------------------------- CLI
 
 def main(argv=None) -> int:
@@ -239,6 +264,8 @@ def main(argv=None) -> int:
     p_adm.add_argument("--src", type=Path, default=SRC_PADRAO)
     p_adm.add_argument("--out", type=Path, required=True)
     p_adm.add_argument("--processos", type=int, default=4)
+    p_xml = sub.add_parser("xml", help="descompacta o MXL das aceitas para musicxml/")
+    p_xml.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
 
     if a.cmd == "lista":
@@ -246,6 +273,12 @@ def main(argv=None) -> int:
     elif a.cmd == "converter":
         r = converter(a.src, a.out, a.processos)
         print(f"converter: {r['convertidas']} de {r['pecas']} convertidas, {r['erros']} com erro")
+    elif a.cmd == "xml":
+        gravados, erros = xml(a.out)
+        print(f"xml: {gravados} XML em {a.out / 'musicxml'}; erros: {len(erros)}")
+        for e in erros:
+            print("  " + e, file=sys.stderr)
+        return 1 if erros else 0
     else:
         n, total = admitir(a.src, a.out, a.processos)
         print(f"admitir: {n} de {total} admitidas em {a.out.parent / (a.out.name + '.csv')}")

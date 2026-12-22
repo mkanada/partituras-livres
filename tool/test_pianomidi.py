@@ -1,8 +1,10 @@
 """Testes do lote do piano-midi.de (plano 22, passo 07). Só biblioteca padrão: roda sem mido."""
 import csv
+import io
 import os
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 import pianomidi as pm
@@ -94,6 +96,43 @@ class AdmissaoTest(unittest.TestCase):
     def test_peca_nao_convertida_fica_de_fora(self):
         motivo = pm.motivo_de_fora(dict(convertida=False, erro="ValueError: x"), None)
         self.assertIn("não convertida", motivo)
+
+
+def mxl_com(xml: bytes) -> bytes:
+    """Um MXL mínimo: container.xml apontando para partitura.xml."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("META-INF/container.xml",
+                    '<container><rootfiles><rootfile full-path="partitura.xml"/></rootfiles></container>')
+        zf.writestr("partitura.xml", xml)
+    return buf.getvalue()
+
+
+class XmlTest(unittest.TestCase):
+    def test_descompacta_so_as_aceitas(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d, "pianomidi")
+            Path(d, "pianomidi.csv").write_text("id,arquivo\npm-a,a\n", encoding="utf-8")
+            (out / "mxl").mkdir(parents=True)
+            (out / "mxl" / "pm-a.mxl").write_bytes(mxl_com(b"<score-partwise/>"))
+            (out / "mxl" / "pm-b.mxl").write_bytes(mxl_com(b"<outra/>"))  # reprovada: não sai
+            gravados, erros = pm.xml(out)
+            self.assertEqual((gravados, erros), (1, []))
+            self.assertEqual(Path(out, "musicxml", "pm-a.musicxml").read_bytes(), b"<score-partwise/>")
+            self.assertFalse(Path(out, "musicxml", "pm-b.musicxml").exists())
+
+    def test_mxl_faltando_ou_quebrado_vira_erro_sem_parar(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d, "pianomidi")
+            Path(d, "pianomidi.csv").write_text("id,arquivo\npm-a,a\npm-c,c\npm-d,d\n", encoding="utf-8")
+            (out / "mxl").mkdir(parents=True)
+            (out / "mxl" / "pm-a.mxl").write_bytes(mxl_com(b"<score-partwise/>"))
+            (out / "mxl" / "pm-d.mxl").write_bytes(b"nao e zip")
+            gravados, erros = pm.xml(out)
+            self.assertEqual(gravados, 1)
+            self.assertEqual(len(erros), 2)
+            self.assertTrue(erros[0].startswith("pm-c:"))
+            self.assertTrue(erros[1].startswith("pm-d:"))
 
 
 if __name__ == "__main__":
