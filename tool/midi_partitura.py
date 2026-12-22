@@ -133,15 +133,26 @@ def ler_midi(caminho) -> Midi:
 # (semicolcheia), 6 = 1/6 (tercina de semicolcheia), 8 = 1/8, 12 = 1/12, 24 = 1/24.
 GRADES = (4, 6, 8, 12, 24)
 LIMITE_GRADE = Fraction(97, 100)
+# Fins e durações usam a grade mais fina (1/24), não a dos inícios: a nota curta não vira a figura
+# da grade grossa. Todas as GRADES são múltiplas de 1/24.
+PASSO_FINO = Fraction(1, GRADES[-1])
 
 
 def _figuras() -> list[Fraction]:
-    """Figuras escritas em semínimas: de 1/16 a 4 (semibreve), pontuadas (3/2) e tercinas (2/3)."""
+    """Figuras escritas em semínimas, pontuadas (3/2) e tercinas (2/3), de 1/24 a 6.
+
+    Só as que são múltiplas de 1/24 (a grade fina): 1/16, 3/32 e 3/16 ficam de fora, porque uma
+    duração de meio passo fino deixaria as notas seguintes fora da grade e o compasso com 1/48 a
+    mais ou a menos.
+    """
     base = [Fraction(2) ** k for k in range(-4, 3)]
-    return sorted({v * f for v in base for f in (Fraction(1), Fraction(3, 2), Fraction(2, 3))})
+    todas = {v * f for v in base for f in (Fraction(1), Fraction(3, 2), Fraction(2, 3))}
+    return sorted(f for f in todas if (f / PASSO_FINO).denominator == 1)
 
 
 FIGURAS = _figuras()
+# Figuras comuns: de 1/4 para cima e sem tercina (nem fusa).
+FIGURAS_COMUNS = [f for f in FIGURAS if f >= Fraction(1, 4) and f.denominator % 3 != 0]
 
 
 @dataclass
@@ -179,17 +190,45 @@ def _figura_ate(limite: Fraction) -> Fraction:
     return max(f for f in FIGURAS if f <= limite)
 
 
+TOLERANCIA_FIM = Fraction(1, 12)  # a régua aceita 1/12 de semínima de erro na duração
+
+
+def _figura_para(d: Fraction, com_tercinas: bool) -> Fraction:
+    """Figura da nota. Numa peça de grade com tercina (1/6, 1/12, 1/24), é a figura mais perto de
+    `d`. Noutra, uma figura comum (≥ 1/4, sem tercina nem fusa) se o erro cabe na tolerância da
+    régua; senão, a figura mais perto."""
+    if com_tercinas:
+        return _figura_mais_perto(d)
+    comum = min(FIGURAS_COMUNS, key=lambda f: (abs(f - d), f))
+    return comum if abs(comum - d) <= TOLERANCIA_FIM else _figura_mais_perto(d)
+
+
+def _fim_em_passos(a: int, fim: Fraction, passo: Fraction) -> int:
+    """Fim de uma nota em passos finos (1/24), a partir do início `a` (também em passos finos).
+
+    Vai para a grade da peça quando o erro cabe na tolerância da régua (1/12); senão, para a
+    grade fina. Na grade da peça, a nota nunca acaba antes de um passo dela.
+    """
+    fino_por_passo = passo / PASSO_FINO
+    na_grade = _passos(fim, passo) * fino_por_passo
+    if na_grade > a and abs(na_grade * PASSO_FINO - fim) <= TOLERANCIA_FIM:
+        return na_grade
+    return _passos(fim, PASSO_FINO)
+
+
 def limpar(midi: Midi) -> list[NotaLimpa]:
     """Notas em semínimas, na grade, com figuras escritas e acordes agrupados.
 
-    Ordem: cortar legato na mesma mão e altura; arredondar início e fim à grade; encaixar a
-    duração na figura mais próxima, sem passar do início da próxima nota da mesma mão e altura;
-    agrupar acordes (mesma mão, mesmo início e mesma duração).
+    Ordem: cortar legato na mesma mão e altura; início à grade dos inícios; fim à grade da peça
+    se o erro cabe na tolerância da régua, senão à grade fina (1/24); duração de no mínimo 1/24,
+    encaixada na figura (`_figura_para`) sem passar do início da próxima nota da mesma mão e
+    altura; agrupar acordes (mesma mão, mesmo início e mesma duração).
     """
     if not midi.notas:
         return []
     ppq = midi.ppq
     passo = escolher_grade(Fraction(n.inicio, ppq) for n in midi.notas)
+    fino_por_passo = passo / PASSO_FINO  # quantos passos finos cabem num passo da grade
 
     por_tecla: dict[tuple[int, int], list[tuple[Fraction, Fraction]]] = {}
     for n in midi.notas:
@@ -210,16 +249,20 @@ def limpar(midi: Midi) -> list[NotaLimpa]:
             if i + 1 < len(unicas):
                 fim = min(fim, unicas[i + 1][0])
             cortadas.append((ini, fim))
-        na_grade = [(_passos(ini, passo), _passos(fim, passo)) for ini, fim in cortadas]
+        # Em passos finos (1/24): o início cai na grade dos inícios; o fim, na grade da peça.
+        na_grade = []
+        for ini, fim in cortadas:
+            a = _passos(ini, passo) * fino_por_passo
+            na_grade.append((a, _fim_em_passos(a, fim, passo)))
         for i, (a, b) in enumerate(na_grade):
             if i + 1 < len(na_grade) and na_grade[i + 1][0] == a:
                 continue  # a próxima nota cai no mesmo passo: ela é a que vale
-            dur = max(1, b - a) * passo
-            fig = _figura_mais_perto(dur)
+            dur = max(1, b - a) * PASSO_FINO
+            fig = _figura_para(dur, passo.denominator % 3 == 0)
             if i + 1 < len(na_grade):
-                livre = (na_grade[i + 1][0] - a) * passo
+                livre = (na_grade[i + 1][0] - a) * PASSO_FINO
                 fig = min(fig, _figura_ate(livre))
-            encaixadas.append((faixa, altura, a * passo, fig))
+            encaixadas.append((faixa, altura, a * PASSO_FINO, fig))
 
     acordes: dict[tuple[Fraction, int, Fraction], list[int]] = {}
     for faixa, altura, ini, dur in encaixadas:
@@ -239,12 +282,16 @@ ZONA_MAO = range(58, 63)
 
 @dataclass
 class Som:
-    """Nota ou acorde de uma voz. Início e duração em semínimas."""
+    """Nota ou acorde de uma voz. Início e duração em semínimas.
+
+    `ligadas_antes` e `ligadas_depois` são as alturas que continuam de um som anterior ou seguem
+    para o próximo (ligadura por altura: num acorde, uma nota pode estar ligada e outra não).
+    """
     alturas: tuple[int, ...]
     inicio: Fraction
     duracao: Fraction
-    ligada_antes: bool = False  # começa no compasso porque continua do anterior
-    ligada_depois: bool = False  # acaba na barra porque continua no seguinte
+    ligadas_antes: frozenset = frozenset()
+    ligadas_depois: frozenset = frozenset()
 
     @property
     def fim(self) -> Fraction:
@@ -391,18 +438,29 @@ def _compassos(midi: Midi, fim: Fraction) -> list[Compasso]:
     return saida
 
 
+def _fim_na_barra(ini: Fraction, fim: Fraction, inicios: list[Fraction]) -> Fraction:
+    """Excesso pequeno sobre a barra não vira pedaço ligado de 1/8 no compasso seguinte: a nota
+    para na barra, se o excesso cabe na tolerância da régua."""
+    j = bisect.bisect_left(inicios, fim) - 1
+    if j >= 0 and ini < inicios[j] < fim and fim - inicios[j] <= TOLERANCIA_FIM:
+        return inicios[j]
+    return fim
+
+
 def _recortar(eventos, compassos: list[Compasso]) -> list[list[Som]]:
     """Corta cada som nas barras; a parte que continua de um compasso para o outro fica ligada."""
     inicios = [c.inicio for c in compassos]
     saida = [[] for _ in compassos]
     for alturas, ini, dur in eventos:
-        fim = ini + dur
+        fim = _fim_na_barra(ini, ini + dur, inicios)
         k = max(0, bisect.bisect_right(inicios, ini) - 1)
         while k < len(compassos) and compassos[k].inicio < fim:
             c = compassos[k]
             a, b = max(ini, c.inicio), min(fim, c.fim)
             if b > a:
-                saida[k].append(Som(alturas, a, b - a, ini < c.inicio, fim > c.fim))
+                saida[k].append(Som(alturas, a, b - a,
+                                    frozenset(alturas) if ini < c.inicio else frozenset(),
+                                    frozenset(alturas) if fim > c.fim else frozenset()))
             k += 1
     return saida
 
@@ -510,29 +568,40 @@ def _dividir_em_duas(sons):
     return [v for v in vozes if v]
 
 
-def _legato(sons, c: Compasso) -> list[Som]:
+def _legato(sons) -> list[Som]:
     """Uma voz só. Onde dois sons se sobrepõem, o primeiro corta no ataque do seguinte; a parte
-    em que os dois soam junta vira acorde, e o resto da nota mais longa segue depois."""
-    pend = [(s.inicio, s.fim, s.alturas, s.ligada_antes, s.ligada_depois) for s in sons]
+    em que os dois soam junta vira acorde, e o resto da nota mais longa segue depois.
+
+    As ligaduras são por altura: a nota que atravessa o ataque fica ligada ao acorde e ao resto
+    (não repete o ataque); a nota que ataca no meio não herda ligadura de quem a precedeu.
+    """
+    contador = itertools.count()  # desempate do heap, sem comparar conjuntos
+    pend = [(s.inicio, s.fim, next(contador), s.alturas, frozenset(s.ligadas_antes),
+             frozenset(s.ligadas_depois)) for s in sons]
     heapq.heapify(pend)
-    saida = []  # tuplas (início, fim, alturas, ligada_antes, ligada_depois), sem sobreposição
+    saida = []  # (início, fim, alturas, ligadas_antes, ligadas_depois), sem sobreposição
     while pend:
-        ini, fim, alt, li, lf = heapq.heappop(pend)
+        ini, fim, _, alt, li, lf = heapq.heappop(pend)
         if not saida or saida[-1][1] <= ini:
             saida.append((ini, fim, alt, li, lf))
             continue
         p_ini, p_fim, p_alt, p_li, p_lf = saida.pop()
         if p_ini < ini:
-            saida.append((p_ini, ini, p_alt, p_li, False))
+            # a parte de P antes do ataque segue no acorde: todas as suas alturas ficam ligadas
+            saida.append((p_ini, ini, p_alt, p_li, frozenset(p_alt)))
+            p_li = frozenset(p_alt)
         corte = min(p_fim, fim)
         acorde = tuple(sorted(set(p_alt) | set(alt)))
-        saida.append((ini, corte, acorde,
-                      ini == c.inicio and (p_li or li),
-                      corte == c.fim and ((p_lf and p_fim == corte) or (lf and fim == corte))))
+        acorde_li = frozenset(x for x in acorde
+                              if (x in p_alt and x in p_li) or (x in alt and x in li))
+        acorde_lf = frozenset(x for x in acorde
+                              if (x in p_alt and (p_fim > corte or x in p_lf))
+                              or (x in alt and (fim > corte or x in lf)))
+        saida.append((ini, corte, acorde, acorde_li, acorde_lf))
         if p_fim > corte:
-            heapq.heappush(pend, (corte, p_fim, p_alt, False, p_lf))
+            heapq.heappush(pend, (corte, p_fim, next(contador), p_alt, frozenset(p_alt), p_lf))
         if fim > corte:
-            heapq.heappush(pend, (corte, fim, alt, False, lf))
+            heapq.heappush(pend, (corte, fim, next(contador), alt, frozenset(alt), lf))
     return [Som(alt, ini, fim - ini, li, lf) for ini, fim, alt, li, lf in saida]
 
 
@@ -543,16 +612,39 @@ def _vozes_do_compasso(sons, c: Compasso) -> list[list[Som]]:
     sons = sorted(sons, key=lambda s: (s.inicio, s.fim))
     if not _ha_sobreposicao(sons):
         return [sons]
-    una = [_legato(sons, c)]
+    una = [_legato(sons)]
     dividida = _dividir_em_duas(sons)
     if dividida is not None and _figuras_das_vozes(dividida, c) < _figuras_das_vozes(una, c):
         return dividida
     return una
 
 
+def _em_figuras(e):
+    """Um som ou pausa em figuras escritas. Duração que não é figura (ex.: 5/4, ou a parte de uma
+    nota cortada na barra) vira figuras ligadas entre si, com no máximo um ponto cada: com mais
+    pontos o partitura não lê o MusicXML (DOT_MULTIPLIERS tem só 4 entradas)."""
+    if e.duracao in FIGURAS:
+        return [e]
+    partes, restante = [], e.duracao
+    while restante > 0:
+        f = _figura_ate(restante) if restante >= FIGURAS[0] else FIGURAS[0]
+        partes.append(f)
+        restante -= f
+    saida, inicio = [], e.inicio
+    for k, f in enumerate(partes):
+        if isinstance(e, Pausa):
+            saida.append(Pausa(inicio, f, e.compasso_inteiro))
+        else:
+            antes = e.ligadas_antes if k == 0 else frozenset(e.alturas)
+            depois = e.ligadas_depois if k == len(partes) - 1 else frozenset(e.alturas)
+            saida.append(Som(e.alturas, inicio, f, antes, depois))
+        inicio += f
+    return saida
+
+
 def _voz(numero: int, sons, c: Compasso) -> Voz:
     eventos = sorted(list(sons) + _pausas(sons, c), key=lambda e: e.inicio)
-    return Voz(numero, eventos)
+    return Voz(numero, [parte for e in eventos for parte in _em_figuras(e)])
 
 
 def atribuir(notas, midi: Midi) -> Partitura:
@@ -688,8 +780,10 @@ def _pares_de_semitom(partitura: Partitura) -> list[tuple[int, int]]:
         for c in pauta.vozes_por_compasso:
             for voz in c:
                 for e in voz.eventos:
-                    if isinstance(e, Som) and not e.ligada_antes:
-                        ataques.setdefault(e.inicio, set()).update(e.alturas)
+                    if isinstance(e, Som):
+                        novas = [a for a in e.alturas if a not in e.ligadas_antes]
+                        if novas:
+                            ataques.setdefault(e.inicio, set()).update(novas)
     grupos = [ataques[t] for t in sorted(ataques)]
     return [(x % 12, y % 12) for antes, depois in zip(grupos, grupos[1:])
             for x in antes for y in depois if abs(x - y) == 1]
@@ -733,12 +827,15 @@ def _elemento(e, armadura: int, menor: bool, anterior: int | None):
         nomes.append(pitch.Pitch(f"{letra}{sinal}{oitava}"))
     el = note.Note(nomes[0]) if len(nomes) == 1 else chord.Chord(nomes)
     el.duration = dur
-    if e.ligada_antes and e.ligada_depois:
-        el.tie = tie.Tie("continue")
-    elif e.ligada_antes:
-        el.tie = tie.Tie("stop")
-    elif e.ligada_depois:
-        el.tie = tie.Tie("start")
+    # ligadura por altura: cada nota do acorde leva a sua (a ordem de el.notes é a de nomes)
+    for nota, altura in zip([el] if len(nomes) == 1 else el.notes, e.alturas):
+        antes, depois = altura in e.ligadas_antes, altura in e.ligadas_depois
+        if antes and depois:
+            nota.tie = tie.Tie("continue")
+        elif antes:
+            nota.tie = tie.Tie("stop")
+        elif depois:
+            nota.tie = tie.Tie("start")
     return el
 
 

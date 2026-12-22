@@ -165,6 +165,20 @@ class LimparTest(unittest.TestCase):
         r = saida(midi((60, 0, 160, 0), (62, 160, 320, 0)))
         self.assertEqual(r, [((60,), F(0), F(1, 3), 0), ((62,), F(1, 3), F(1, 3), 0)])
 
+    def test_figura_comum_quando_o_erro_cabe_na_tolerancia(self):
+        # 1/6 e 0,4 caem em figuras comuns (1/4 e 3/8) sem passar de 1/12 de erro; a tercina de
+        # grade de tercina (1/3) continua tercina.
+        self.assertEqual(m._figura_para(F(1, 6), False), F(1, 4))
+        self.assertEqual(m._figura_para(F(2, 5), False), F(3, 8))
+        self.assertEqual(m._figura_para(F(1, 3), True), F(1, 3))
+
+    def test_excesso_pequeno_na_barra_para_na_barra(self):
+        # Excesso de 1/24 sobre a barra (em 4) não vira pedaço ligado de 1/8 no compasso seguinte;
+        # excesso de 1/8 continua ligado.
+        barras = [F(0), F(4), F(8)]
+        self.assertEqual(m._fim_na_barra(F(3, 4), F(4) + F(1, 24), barras), F(4))
+        self.assertEqual(m._fim_na_barra(F(3, 4), F(4) + F(1, 8), barras), F(4) + F(1, 8))
+
     def test_pontuada_fica_pontuada(self):
         self.assertEqual(saida(midi((60, 0, 720, 0))), [((60,), F(0), F(3, 2), 0)])
 
@@ -180,8 +194,17 @@ class LimparTest(unittest.TestCase):
         r = saida(midi((36, 0, 1920, 0), (60, 480, 960, 0), (62, 960, 1440, 0)))
         self.assertEqual(r[0], ((36,), F(0), F(4), 0))
 
-    def test_duracao_minima_e_um_passo_da_grade(self):
-        self.assertEqual(saida(midi((60, 0, 1, 0))), [((60,), F(0), F(1, 4), 0)])
+    def test_duracao_minima_e_um_passo_fino(self):
+        # A grade dos inícios (1/4) não é o mínimo das durações: o mínimo é 1/24.
+        self.assertEqual(saida(midi((60, 0, 1, 0))), [((60,), F(0), F(1, 24), 0)])
+
+    def test_fusa_em_grade_de_semicolcheia_continua_fusa(self):
+        self.assertEqual(saida(midi((60, 0, 60, 0), (62, 480, 540, 0))),
+                         [((60,), F(0), F(1, 8), 0), ((62,), F(1), F(1, 8), 0)])
+
+    def test_colcheia_em_grade_de_semicolcheia_continua_colcheia(self):
+        self.assertEqual(saida(midi((60, 0, 240, 0), (62, 480, 720, 0))),
+                         [((60,), F(0), F(1, 2), 0), ((62,), F(1), F(1, 2), 0)])
 
     def test_vazio(self):
         self.assertEqual(m.limpar(midi()), [])
@@ -265,8 +288,38 @@ class AtribuirTest(unittest.TestCase):
         self.assertEqual(sons(p.direita), [((60,), F(3), F(1)), ((60,), F(4), F(1))])
         sons_por_compasso = [[e for e in p.direita.vozes_por_compasso[i][0].eventos
                               if isinstance(e, m.Som)][0] for i in (0, 1)]
-        self.assertTrue(sons_por_compasso[0].ligada_depois)
-        self.assertTrue(sons_por_compasso[1].ligada_antes)
+        self.assertEqual(sons_por_compasso[0].ligadas_depois, frozenset({60}))
+        self.assertEqual(sons_por_compasso[1].ligadas_antes, frozenset({60}))
+
+    def test_legato_liga_a_sustentada_sem_repetir_o_ataque(self):
+        # 36 de 0 a 2 é cortada pelo ataque de 60 no tempo 1. A parte do meio é um acorde, e a 36
+        # segue ligada: não ataca de novo.
+        p = m.atribuir([nl((36,), 0, 2, 0), nl((60,), 1, F(1, 4), 0)], mi())
+        sons_ = [e for e in p.direita.vozes_por_compasso[0][0].eventos if isinstance(e, m.Som)]
+        self.assertEqual([(e.alturas, e.inicio) for e in sons_],
+                         [((36,), F(0)), ((36, 60), F(1)), ((36,), F(5, 4))])
+        self.assertEqual([e.ligadas_antes for e in sons_],
+                         [frozenset(), frozenset({36}), frozenset({36})])
+        self.assertEqual([e.ligadas_depois for e in sons_],
+                         [frozenset({36}), frozenset({36}), frozenset()])
+
+    def test_duracao_que_nao_e_figura_vira_ligadas(self):
+        # 5/4 não é figura: vira 1 e 1/4, ligadas, e a nota de 60 segue ligada entre as duas.
+        p = m.atribuir([nl((60,), 0, F(5, 4), 0)], mi())
+        sons_ = [e for e in p.direita.vozes_por_compasso[0][0].eventos if isinstance(e, m.Som)]
+        self.assertEqual([(e.inicio, e.duracao) for e in sons_], [(F(0), F(1)), (F(1), F(1, 4))])
+        self.assertEqual(sons_[0].ligadas_depois, frozenset({60}))
+        self.assertEqual(sons_[1].ligadas_antes, frozenset({60}))
+
+    def test_todas_as_partes_sao_figuras(self):
+        # Durações fora de figura (31/16, 7/8, 13/12, 5/3) viram figuras ligadas, sem pontos demais.
+        notas = [nl((60,), 0, F(31, 16), 0), nl((62,), 4, F(7, 8), 0), nl((64,), 8, F(13, 12), 0),
+                 nl((48,), 0, F(5, 3), 1)]
+        p = m.atribuir(notas, mi(compassos=((0, 4, 4),)))
+        duracoes = [e.duracao for pauta in (p.direita, p.esquerda)
+                    for c in pauta.vozes_por_compasso for voz in c for e in voz.eventos]
+        self.assertTrue(duracoes)
+        self.assertTrue(all(d in m.FIGURAS for d in duracoes), duracoes)
 
 
 def mesma_pauta(alturas, faixa=0):
@@ -483,6 +536,34 @@ class ParaMusicxmlTest(XmlTest):
         texto = self.texto(xml)
         self.assertIn('<tie type="start" />', texto)
         self.assertIn('<tie type="stop" />', texto)
+
+    def test_ligadura_por_altura_no_acorde(self):
+        # 36 de 0 a 2, cortada pelo 60 no tempo 1 (de 1 a 1,25): a 36 do acorde fica ligada nas
+        # duas pontas, e a 60 não tem ligadura.
+        _, xml = self.converter(
+            faixa_com_nome("Piano right", (0, on(36)), (960, off(36)), (480, on(60)),
+                           (600, off(60))),
+            faixa_com_nome("Piano left", (0, on(24)), (1920, off(24))))
+        ties = {}
+        for nota in self.raiz(xml).iter("note"):
+            p = nota.find("pitch")
+            if p is None or nota.findtext("staff", "1") != "1":
+                continue
+            base = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+            midi = 12 * (int(p.findtext("octave")) + 1) + base[p.findtext("step")] + int(
+                float(p.findtext("alter", "0")))
+            ties.setdefault(midi, []).append({t.get("type") for t in nota.findall("tie")})
+        self.assertEqual(ties[36], [{"start"}, {"stop", "start"}, {"stop"}])
+        self.assertEqual(ties[60], [set()])
+
+    def test_nenhuma_nota_com_mais_de_um_ponto(self):
+        # Nota longa (31/8 de semínima, quase um compasso de 4/4): nenhuma figura com mais de um
+        # ponto no MusicXML.
+        _, xml = self.converter(
+            faixa_com_nome("Piano right", (0, on(60)), (1860, off(60))),
+            faixa_com_nome("Piano left", (0, on(36)), (1920, off(36))))
+        raiz = self.raiz(xml)
+        self.assertTrue(all(len(n.findall("dot")) <= 1 for n in raiz.iter("note")))
 
     def test_tercina_vira_tuplet_3_2(self):
         _, xml = self.converter(
