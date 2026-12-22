@@ -1,6 +1,6 @@
 # Passo 19 — Acervo do Mutopia (LilyPond → MusicXML)
 
-**Estado: em andamento (tarefas 1 a 3 feitas; falta a 4, publicar).** O conversor foi corrigido e medido nas 598 peças (2026-12-19:
+**Estado: concluído (tarefas 1 a 4; dados publicados e testados no celular).** O conversor foi corrigido e medido nas 598 peças (2026-12-19:
 87,3% batem com o MIDI). As 626 peças de piano já entram no índice de teste;
 publicar e escolher as licenças (decisão 2 abaixo) falta.
 
@@ -241,7 +241,7 @@ com pouca coisa hoje: Burgmüller (19 lá, 5 aqui), Dussek (6 e 1), Kuhlau (3 e 
 
 ### 4. Publicar
 
-- [ ] Nova release de dados, `sample_fetch.py` e teste no celular com 5 peças.
+- [x] Nova release de dados, `sample_fetch.py` e teste no celular com 5 peças.
   - [x] Release `dados-v2` (`mxl-000.zip`, `mid-000.zip`, `index.sqlite.gz`;
     texto em `docs/dados-v2.md`), 2026-12-21. O GitHub a marcou como "Latest"
     (`--latest=false` não surtiu efeito e a API também não desmarcou); não afeta
@@ -252,7 +252,8 @@ com pouca coisa hoje: Burgmüller (19 lá, 5 aqui), Dussek (6 e 1), Kuhlau (3 e 
     mesma chave da versão anterior (instala por cima, sem apagar os dados). Mandado
     para o celular pelo Hermes (`success: true`), **duas vezes** por engano (um
     comando repetido para ler o resultado); o mesmo arquivo.
-  - [ ] Teste no celular com 5 peças, feito pelo Maurício (só ele pode fazer):
+  - [x] Teste no celular com 5 peças, feito pelo Maurício (2026-12-22: ele
+    verificou várias partituras no aparelho e deu o item por testado):
     - Mutopia, domínio público: `mutopia-68` (Bach, Invention 15, nível 23);
     - Mutopia, CC BY 2.5: `mutopia-821` (Traditional, *Traditioner af Swenska
       Folk-Dansar*, nº 22, nível 11): conferir a licença e o crédito na ficha;
