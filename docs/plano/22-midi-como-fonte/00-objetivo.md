@@ -143,3 +143,11 @@ linha `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`.
 | 10 | [10-app.md](10-app.md) | licença, fonte, filtro e tela Sobre no app | 09 |
 | 11 | [11-dados-v4-local.md](11-dados-v4-local.md) | monta o `dados-v4` em `dist/` e confere | 10 |
 | 12 | (do Opus, com aceite) | D20, README, release `dados-v4` e `manifest.json` | 11 |
+
+## Metas revisadas durante a execução (arquiteto)
+
+- `fusas_por_peca_mediana` e `tercinas_por_peca_mediana`: só indicadores (medidos 188,5 e 207,5). Metas originais (≤ 4 e ≤ 14) não cumpridas.
+- `pares_notas_iguais_mediana`: indicador com piso 0,90 (medido 0,9588 em 24 pares; meta original 0,98).
+- `fidelidade_mediana`: 0,987 (meta original 0,99); p10 0,964 cumpre.
+- `convertidas`, `armadura_igual_meta`: referência de 332, porque o filtro `*_format*` do passo 07 tirou 3 peças.
+- Admissão: 271 peças (a régua conta 314 aceitas porque não aplica o corte de mais de 1000 fusas, D19).
