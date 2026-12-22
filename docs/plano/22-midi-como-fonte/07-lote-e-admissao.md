@@ -64,3 +64,16 @@ em `dist/pianomidi/` com um CSV, no mesmo estilo do Mutopia.
   relate os dois números e as 3 piores obras; só bloqueie se a mediana ficar abaixo de 0,90.
 - Excluir da admissão peças com mais de 1000 fusas (execução humana, ex.: rav_ondi).
 - Mozart K.331 fica fora (não está no índice); registre em estado.md.
+
+## Decisão do arquiteto (após a parada no 07)
+
+1. Tire o limite de 4 a 200 compassos nesta fonte (peças longas valem; mantenha só "mais de 0
+   compassos"). Mantenha o corte de mais de 1000 fusas e o de fidelidade/régua < 0,95.
+   Esperado: ~270 admitidas, critério 3 (≥ 236) passa.
+2. Aplique o filtro `*_format*.mid` do passo (exclui todas, inclusive `_format4`, `_format5` e `scn68_12_format`).
+   Recontando, o critério 2 passa a ser: linhas = 335 menos `bk_xmas*` + cabeçalho; ajuste o valor esperado
+   no plano e anote no estado.md.
+3. O conversor deve gravar `<id>.mxl` (id `pm-<nome>`), e o `regua/medir.py` e o comparador
+   devem achar o XML por esse nome; se eles só leem pelo nome do MIDI, grave os dois nomes na pasta
+   de trabalho (sem mexer em `regua/`, que é protegida).
+4. `god` = Godowsky: ok.

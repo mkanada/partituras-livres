@@ -13,6 +13,7 @@
 | 05 (junto com o 05b) | 3 (só validador; sem executor) | não refeito | APROVADO | não roda | — | Validador do 05 com os critérios 1 a 5 do 05: 66 testes OK no venv piloto; muss_4 com 31 `<rest>`; `just testes-tool` 180 passed, 2 skipped. Ressalvas: alterações não commitadas (esperado); teste renomeado `test_duracao_minima_e_um_passo_fino` (F(1,4) -> F(1,24)), que é o item 2 do 05b; o venv de `just testes-tool` não tem `mido`, então os 66 pulam nele. |
 | 05b | 3 (validador e medidor; sem executor) | não refeito | APROVADO | NO_RUMO | convertidas=335 compassos_fechados=335 clave_ok=335 armadura_igual_meta=335 vozes_max_2=335 fidelidade_mediana=0.9871 fidelidade_p10=0.9641 fusas_por_peca_mediana=187 tercinas_por_peca_mediana=202 pares_notas_iguais_mediana=0.3992 pares_medidos=7 aceitas=317 | Validador pelos critérios vigentes (Decisão final do 05b): 66 testes OK no venv piloto, 180 passed no just, convertidas 335, fidelidade 0.9871, p10 0.9641, aceitas 317. Medidor pela Decisão final, com 05 e 05b medidos juntos: fusas e tercinas só indicadores. Ressalva: a tabela de 00-objetivo ainda dá tolerância 0 para fusas e tercinas; por essa tabela seria DESVIOU. Medida na pasta dist/piloto-midi/passo05b_xml (números batem com a tentativa 3). Commit "Plano 22, passo 05b" com os passos 05 e 05b. |
 | 06 | 1 | FEITO | APROVADO | DESVIOU | pecas=335 convertidas=335 compassos_fechados=0 clave_ok=260 armadura_igual_meta=335 vozes_max_2=72 fidelidade_mediana=0.9754 fidelidade_p10=0.6918 fusas_por_peca_mediana=14 tercinas_por_peca_mediana=14 pares_notas_iguais_mediana=0.2783 pares_medidos=7 aceitas=0 | PARADA: o medidor deu DESVIOU sem piora em nenhum campo. O campo que o 06 diz que muda (pares_notas_iguais_mediana, "passa a ter valor") fica em 0.2783 com a variante do 00-objetivo, que usa so os 7 pares da linha de base. O 00-objetivo diz que nos passos 01 a 06 os numeros nao mudam. Nova tentativa nao feita: a variante e fixa (regua/ protegida). Ver Parada no passo 06. |
+| 07 | 1 | BLOQUEADO | não roda | não roda | — | PARADA: critério 3 do executor falhou (`dist/pianomidi.csv` tem 216 linhas; meta ≥ 236). Medidor não rodou. Ver Parada no passo 07 |
 
 Obs.: o código do passo 05 está commitado em 04b5200 (junto com o 05b, os textos da nota e a ordem); os números acima são de hoje.
 
@@ -339,3 +340,56 @@ FALTA_PARA_A_META: convertidas: 335 -> ≥330 (atingida); compassos_fechados: 0 
 ```
 
 Obs. do coordenador: os passos 07 a 11 não foram feitos. Os arquivos do 06 ficam como estão.
+
+## Parada no passo 07
+
+Motivo: o executor devolveu BLOQUEADO (critério 3). A tabela manda parar; o validador e o medidor não rodaram. Não houve commit. Os arquivos ficam no disco: `tool/pianomidi.py`, `tool/test_pianomidi.py`, `tool/pianomidi_compositores.csv` (não rastreados), e as saídas em `dist/pianomidi/` (`lista.csv`, `mxl/` com 335 .mxl e 335 .musicxml, `mid/`, `_resultado.csv`, `dist/pianomidi.csv` com 216 linhas). A seção Decisão do arquiteto do 07 foi passada ao executor de forma literal.
+
+Decisão para o arquiteto (o executor não escolheu nada):
+- Dos 335 convertidos entram 215 (`dist/pianomidi.csv` tem 216 linhas com o cabeçalho). Saem 59 por compassos fora de 4 a 200 (Armadilhas do 07), 43 por mais de 1000 fusas (decisão do arquiteto) e 18 por campos da régua ou fidelidade abaixo de 0,95.
+- Critério 3 pede ≥ 236 (70% de 335 + cabeçalho). Opções:
+  - A) tirar o limite de 200 compassos nesta fonte: admite 274 (82%), e o critério 3 passa;
+  - B) tirar só o limite de fusas: admite 258, e o critério 3 passa;
+  - C) manter tudo: admite 215 (64%); o critério 3 e a meta de 70% no CSV ficam sem cumprir. A medição do critério 4 dá aceitas 317 (95%), porque a régua não aplica esses dois filtros.
+
+Achados que o arquiteto precisa ver:
+1. Filtro da lista: o executor excluiu só `*_format0.mid` e `bk_xmas*`, e não `*_format*.mid` como o passo 07 manda (item 1 de O que fazer), porque o critério 2 pede 336 linhas. Consequência: `bor_ps1_format4`, `bor_ps1_format5` e `scn68_12_format` têm as mesmas notas que `bor_ps1` e `scn68_12` e foram admitidas como duplicatas. Se forem excluídas, a admissão cai para 212. O 00-objetivo fala em 335 peças, o que pede o filtro do passo.
+2. Nomes: o conversor grava `<arquivo>.mxl`, e não `<id>.mxl`. `regua/medir.py` e o comparador só acham o XML pelo nome do MIDI. O id `pm-<arquivo>` fica só no CSV.
+3. Tabela de compositores: o 00-objetivo citado no passo 07 não tem tabela de compositores. O executor montou `tool/pianomidi_compositores.csv` pelo prefixo do nome. Conferir sobretudo `god` (Godowsky), que cobre `god_alb_esp2` e `god_chpn_op10_e01` (transcrições de Albéniz e Chopin).
+4. Mozart K.331: `mz_331_1` (1493 fusas), `mz_331_2` (249 compassos) e `mz_331_3` (224 compassos) já ficam de fora pelas outras regras, então a decisão do arquiteto não muda o resultado. Sugestão do executor para este arquivo: "Mozart K.331 (mz_331_1, _2, _3) fora da admissão: já fora pelas regras de fusas e de compassos; não está no índice (work 3145 só tem o tema)."
+5. Pares (Decisão do arquiteto): `regua/medir.py` dá `pares_notas_iguais_mediana` 0,9588 (24 pares; piores chpn-p23 0,0346, appass_2 0,1421, chpn-p12 0,1421). O comparador dá `notas_iguais_mediana` 0,9067 (piores mz_545_3 0,0664, appass_2 0,1421, chpn-p12 0,1421). Nenhum dos dois está abaixo de 0,90.
+6. Tempo: a conversão levou cerca de 10 min com 4 processos, e a admissão cerca de 4 min.
+
+Resposta completa do executor (tentativa 1 do 07, agente a1254f6cc489dd6ad):
+
+```
+RESULTADO: BLOQUEADO
+
+ARQUIVOS: criados tool/pianomidi.py, tool/test_pianomidi.py, tool/pianomidi_compositores.csv (nada commitado). Gerados fora do git: dist/pianomidi/lista.csv, dist/pianomidi/mxl/ (335 .mxl e 335 .musicxml), dist/pianomidi/mid/ (335 cópias), dist/pianomidi/_resultado.csv, dist/pianomidi.csv (215 peças admitidas + cabeçalho). regua/, estado.md e o plano não foram tocados.
+
+CRITERIOS:
+1: passou (14 testes, pedido ≥ 6)
+2: passou (336 linhas)
+3: falhou (dist/pianomidi.csv tem 216 linhas; pedido ≥ 236, ou seja 235 admitidas)
+4: passou (convertidas 335 ≥ 330; aceitas 317 ≥ 235)
+5: passou (just testes-tool: 194 passed, 3 skipped; antes 180 passed)
+
+MOTIVO: o critério 3 não fecha com as regras do próprio passo. Dos 335, entram 215. Saem 59 por "compassos fora de 4 a 200" (Armadilhas), 43 por mais de 1000 fusas (decisão do arquiteto, implementada) e 18 por campos da régua ou fidelidade abaixo de 0,95. Parei e não mudei nenhuma regra. Escolhas para o arquiteto:
+- A) tirar o limite de 200 compassos nesta fonte: admite 274 (82%), e o critério 3 passa;
+- B) tirar só o limite de fusas: admite 258, e o critério 3 passa;
+- C) manter tudo: admite 215 (64%); o critério 3 e a meta de 70% no CSV ficam sem cumprir. A medição (critério 4) dá aceitas 317 (95%), porque a régua não aplica esses dois filtros.
+
+Pares (decisão do arquiteto; só bloqueia se a mediana for < 0,90, e não é o caso):
+- regua/medir.py: pares_notas_iguais_mediana = 0,9588 (24 pares). Piores: chpn-p23 (0,0346), appass_2 (0,1421), chpn-p12 (0,1421).
+- comparador (tool/midi_partitura_comparar.py): notas_iguais_mediana = 0,9067 (24 pares). Piores: mz_545_3 (0,0664), appass_2 (0,1421), chpn-p12 (0,1421).
+
+Itens do arquiteto:
+- Fusas acima de 1000: 43 peças saem (ex.: rav_ondi 6645, liz_donjuan 15180), com o motivo em _resultado.csv.
+- Mozart K.331: mz_331_1 (1493 fusas), mz_331_2 (249 compassos) e mz_331_3 (224 compassos) já ficam de fora pelas outras regras, então a decisão não muda o resultado. Para estado.md, sugiro: "Mozart K.331 (mz_331_1, _2, _3) fora da admissão: já fora pelas regras de fusas e de compassos; não está no índice (work 3145 só tem o tema)." Não escrevi em estado.md.
+
+Desvios e achados que o coordenador precisa ver:
+1. Filtro: excluí só `*_format0.mid` e `bk_xmas*`, não `*_format*.mid`, porque o critério 2 pede 336 linhas e o 00-objetivo conta 335. Consequência: bor_ps1_format4, bor_ps1_format5 e scn68_12_format têm as mesmas notas que bor_ps1 (655) e scn68_12 (1378) (mesmos inícios e durações). Estão no lote e foram admitidas como duplicatas. Se o arquiteto excluí-las, a admissão cai para 212.
+2. Nomes: o conversor grava <arquivo>.mxl, não <id>.mxl. O regua/medir.py e o comparador só acham o XML pelo nome do MIDI. O id pm-<arquivo> está só no CSV.
+3. Tabela de compositores: o 00-objetivo citado não tem tabela de compositores. Montei tool/pianomidi_compositores.csv pelo prefixo do nome. Confira, sobretudo god (Godowsky), que cobre god_alb_esp2 e god_chpn_op10_e01, transcrições de Albéniz e Chopin.
+4. Conversão: 335 de 335, sem erro; cerca de 10 min com 4 processos. admitir levou cerca de 4 min.
+```
