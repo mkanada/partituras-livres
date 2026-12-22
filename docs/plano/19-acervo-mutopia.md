@@ -277,8 +277,8 @@ com pouca coisa hoje: Burgmüller (19 lá, 5 aqui), Dussek (6 e 1), Kuhlau (3 e 
     - **Virada de página com animação enquanto toca.** A `ScoreView` não recebia
       a haste do player (`curtain:`), então a página trocava seca. Agora varre
       (como no zywny). As setas continuam virando sem animação.
-    - Animação da virada de página: testada no aparelho pelo Maurício
-      (2026-12-22). Não conferido no aparelho: o som do pedal.
+    - Animação da virada de página e som do pedal: testados no aparelho pelo
+      Maurício (2026-12-22).
 
 ## Decisões do Maurício
 
