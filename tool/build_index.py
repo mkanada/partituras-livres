@@ -14,6 +14,9 @@ Uso (passo 10, só piano e com nível):
 --niveis    JSONL do passo 08 (`nivelar`): level e level_why de cada obra.
             Obra sem nível (não medida) fica com level NULL.
 --escada    escada.json do passo 08: as versões da regra vão para `meta`
+--pianomidi pasta dist/ com pianomidi.csv e pianomidi-niveis.jsonl (passo 09):
+            as peças do piano-midi.de entram no índice, com licença e crédito
+            por obra; use o mesmo --pianomidi do build_shards
 
 Regras:
 - Só obras com subset:no_license_conflict == True (D1).
@@ -57,6 +60,9 @@ PDMX_VERSION = "v9"
 SCHEMA_VERSION = "3"
 PDMX = "PDMX"
 MUTOPIA = "Mutopia Project"
+PIANOMIDI = "piano-midi.de"
+LICENCA_PIANOMIDI = "cc-by-sa-3.0-de"  # vem do pianomidi.csv; aqui só se confere
+CREDITO_PIANOMIDI = "piano-midi.de (Bernd Krueger), CC BY-SA 3.0 DE"
 # O critério com que o nível foi aceito (D16), gravado em `meta`.
 CRITERIO_NIVEL = (
     "D16: na referência separada, >= 2/3 a até 20 níveis do alvo e <= 5% "
@@ -391,6 +397,54 @@ def ler_obras_mutopia(
     return obras
 
 
+def ler_obras_pianomidi(
+    pasta: Path, arquivos: dict[str, dict[str, Fatia]], niveis: dict[str, Nivel]
+) -> list[dict]:
+    """As peças do piano-midi.de (passo 09): `pasta/pianomidi.csv` (as aceitas, passo 07),
+    com licença, URL e atribuição por obra. O nível vem de [niveis] (o JSONL do passo 08).
+    Peça sem MXL e MIDI nas fatias, licença fora do previsto ou sem atribuição é erro.
+    Não se deduplica por título: `is_dedup` fica 1 (a peça não é duplicata)."""
+    obras: list[dict] = []
+    with open(pasta / "pianomidi.csv", newline="", encoding="utf-8") as f:
+        for linha in csv.DictReader(f):
+            h = linha["id"]
+            por_tipo = arquivos.get(h)
+            if not por_tipo or set(por_tipo) != set(KINDS):
+                raise ValueError(f"{h}: sem MXL e MIDI nas fatias; rode build_shards --pianomidi")
+            licenca = _texto(linha["licenca"])
+            if licenca != LICENCA_PIANOMIDI:
+                raise ValueError(f"{h}: licença do piano-midi.de fora do previsto: {licenca!r}")
+            atribuicao = _texto(linha["atribuicao"])
+            if atribuicao is None:
+                raise ValueError(f"{h}: sem atribuição (a licença CC BY-SA exige)")
+            titulo = _texto(linha["titulo"]) or h
+            nivel = niveis.get(h)
+            obra = {
+                "hash": h,
+                "song": titulo,
+                "title": titulo,
+                "composer": _texto(linha["compositor"]) or "",
+                "artist": None,
+                "genres": None,
+                "rating": None,
+                "n_ratings": None,
+                "n_views": None,
+                "is_dedup": 1,
+                "license": licenca,
+                "source": PIANOMIDI,
+                "source_url": _texto(linha["url"]),
+                "attribution": atribuicao,
+                "level": None if nivel is None else nivel.level,
+                "level_why": None if nivel is None else (nivel.why or None),
+            }
+            for kind in KINDS:
+                f_ = por_tipo[kind]
+                obra |= {f"{kind}_shard": f_.shard, f"{kind}_off": f_.off,
+                         f"{kind}_len": f_.len, f"{kind}_crc": f_.crc}
+            obras.append(obra)
+    return obras
+
+
 def ler_mxl(
     out: Path, fatias: dict[str, list[str]], arquivos: dict[str, dict[str, Fatia]], h: str
 ) -> bytes | None:
@@ -542,6 +596,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--escada", type=Path, help="escada.json do passo 08: versões em meta"
     )
+    ap.add_argument(
+        "--pianomidi",
+        type=Path,
+        help="pasta dist/ com as peças do piano-midi.de e os níveis (passo 09); "
+        "o mesmo valor do build_shards",
+    )
     args = ap.parse_args(argv)
 
     base_urls = args.base_urls or [BASE_URL_PADRAO]
@@ -573,14 +633,27 @@ def main(argv: list[str] | None = None) -> int:
         if args.escada is None
         else json.loads(args.escada.read_text(encoding="utf-8"))
     )
+    pianomidi = []
+    if args.pianomidi is not None:
+        pasta_pm = args.pianomidi.expanduser()
+        niveis_pm, versoes_pm = ler_niveis(pasta_pm / "pianomidi-niveis.jsonl")
+        niveis = {**(niveis or {}), **niveis_pm}  # ids pm-* não colidem com os do PDMX
+        versoes |= versoes_pm
+        if len(versoes) > 1:
+            raise ValueError(f"níveis de regras diferentes: {sorted(versoes)}")
+        pianomidi = ler_obras_pianomidi(pasta_pm, arquivos, niveis)
     mutopia = []
     if args.mutopia is not None:
         pasta_mutopia = args.mutopia.expanduser()
         mutopia = ler_obras_mutopia(pasta_mutopia, arquivos, niveis)
     obras, contagem = ler_obras(
-        csv_path, arquivos, lista, niveis, ignorar={o["hash"] for o in mutopia}
+        csv_path,
+        arquivos,
+        lista,
+        niveis,
+        ignorar={o["hash"] for o in mutopia + pianomidi},
     )
-    obras += mutopia
+    obras += mutopia + pianomidi
     limpeza = limpar_obras(obras, lambda h: ler_mxl(out, fatias, arquivos, h))
     composers = contar_compositores(obras)
     print(
@@ -590,6 +663,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  sem MXL nem MIDI, ficam de fora: {contagem['sem_arquivo']}")
     if mutopia:
         print(f"  do Mutopia: {len(mutopia)}")
+    if pianomidi:
+        print(f"  do piano-midi.de: {len(pianomidi)}")
     print(f"  nomes arrumados (passo 20): {limpeza}")
     print(f"  no índice: {len(obras)} (compositores distintos: {len(composers)})")
     if niveis is not None:
@@ -601,6 +676,8 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"Gravando {banco.name} ...")
     meta = meta_do_indice(obras, composers, date.today().isoformat())
+    if pianomidi:
+        meta["credit"] += f"; {CREDITO_PIANOMIDI}"
     if niveis is not None:
         meta |= meta_do_nivel(escada, versoes)
     gravar_banco(banco, obras, composers, meta)

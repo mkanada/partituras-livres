@@ -9,6 +9,8 @@ Uso:
 --out  pasta de saída (fora do git, ver .gitignore)
 --lista  CSV com a coluna `hash`: só essas obras (passo 10, as de piano do
          passo 06). Toda obra da lista tem de estar no filtro D1.
+--pianomidi  pasta dist/ com pianomidi.csv e pianomidi/mxl|mid (passo 09):
+         as peças do piano-midi.de entram nas mesmas fatias, como pm-*.
 
 Saída:
     mxl-000.zip, mxl-001.zip, ...  fatias de MusicXML; dentro, <hash>.mxl
@@ -267,6 +269,23 @@ def ler_mutopia(pasta: Path) -> dict[str, dict[str, Path]]:
     return extras
 
 
+def ler_pianomidi(pasta: Path) -> dict[str, dict[str, Path]]:
+    """{kind: {id: arquivo}} das peças de `pasta/pianomidi.csv` (passo 07): o arquivo é
+    `pasta/pianomidi/<kind>/<arquivo>.<kind>`; falta de arquivo ou id repetido é erro."""
+    extras: dict[str, dict[str, Path]] = {kind: {} for kind in KINDS}
+    with open(pasta / "pianomidi.csv", newline="", encoding="utf-8") as f:
+        for linha in csv.DictReader(f):
+            for kind in KINDS:
+                ident = linha["id"]
+                if ident in extras[kind]:
+                    raise ValueError(f"id repetido no pianomidi.csv: {ident}")
+                caminho = pasta / "pianomidi" / kind / f"{linha['arquivo']}.{kind}"
+                if not caminho.is_file():
+                    raise ValueError(f"falta {caminho}")
+                extras[kind][ident] = caminho
+    return extras
+
+
 def _remover_saidas_antigas(out_dir: Path) -> int:
     """Apaga fatias e índice de uma execução anterior (só arquivos gerados aqui)."""
     antigos = [p for kind in KINDS for p in out_dir.glob(f"{kind}-*.zip")]
@@ -310,6 +329,12 @@ def main(argv: list[str] | None = None) -> int:
         help="pasta com o mutopia-piano.csv e mutopia/<id>.mxl|mid (passo 19; "
         "geralmente dist/): põe essas peças nas mesmas fatias",
     )
+    ap.add_argument(
+        "--pianomidi",
+        type=Path,
+        help="pasta dist/ com as peças do piano-midi.de (passo 09): entram nas "
+        "mesmas fatias, com ids pm-*",
+    )
     args = ap.parse_args(argv)
     if args.shard_mb <= 0:
         ap.error("--shard-mb deve ser positivo")
@@ -344,6 +369,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.mutopia is not None:
         extras = ler_mutopia(args.mutopia.expanduser())
         print(f"Mutopia: {len(extras['mxl'])} MXL e {len(extras['mid'])} MIDI")
+    if args.pianomidi is not None:
+        pm = ler_pianomidi(args.pianomidi.expanduser())
+        for kind in KINDS:
+            repetidos = extras[kind].keys() & pm[kind].keys()
+            if repetidos:
+                raise ValueError(f"id do piano-midi.de repete outra fonte: {sorted(repetidos)[0]}")
+            extras[kind] |= pm[kind]
+        print(f"piano-midi.de: {len(pm['mxl'])} MXL e {len(pm['mid'])} MIDI")
 
     limite = int(args.shard_mb * 1024 * 1024)
     linhas: list[tuple] = []

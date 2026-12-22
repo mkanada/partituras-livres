@@ -321,3 +321,66 @@ def test_mutopia_sem_arquivo_e_erro(pdmx, tmp_path):
     (pasta / "mutopia" / "mutopia-4.mid").unlink()
     with pytest.raises(ValueError, match="falta"):
         bs.main(["--src", str(pdmx), "--out", str(tmp_path / "dist"), "--mutopia", str(pasta)])
+
+
+# Passo 09: as peças do piano-midi.de (pianomidi.csv e pianomidi/mxl|mid do passo 07).
+
+
+def _pasta_pianomidi(tmp_path: Path, arquivos: list[str]) -> Path:
+    pasta = tmp_path / "pm"
+    (pasta / "pianomidi" / "mxl").mkdir(parents=True)
+    (pasta / "pianomidi" / "mid").mkdir(parents=True)
+    with open(pasta / "pianomidi.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["id", "arquivo", "titulo"])
+        for a in arquivos:
+            w.writerow([f"pm-{a}", a, "x"])
+            (pasta / "pianomidi" / "mxl" / f"{a}.mxl").write_bytes(b"MXL-" + f"pm-{a}".encode())
+            (pasta / "pianomidi" / "mid" / f"{a}.mid").write_bytes(b"MID-" + f"pm-{a}".encode())
+    return pasta
+
+
+def test_pianomidi_entra_nas_mesmas_fatias(pdmx, tmp_path):
+    out = tmp_path / "dist"
+    arquivos = ["alb_esp1", "chpn_p19", "bach_x"]
+    pasta = _pasta_pianomidi(tmp_path, arquivos)
+    rc = bs.main(["--src", str(pdmx), "--out", str(out), "--pianomidi", str(pasta)])
+    assert rc == 0
+    entradas = _ler_entries(out)
+    pm = {(e["kind"], e["hash"]) for e in entradas if e["hash"].startswith("pm-")}
+    assert pm == {(k, f"pm-{a}") for k in ("mxl", "mid") for a in arquivos}
+    for e in entradas:
+        if not e["hash"].startswith("pm-"):
+            continue
+        with open(out / e["shard"], "rb") as f:
+            f.seek(int(e["data_offset"]))
+            dados = f.read(int(e["size"]))
+        assert zlib.crc32(dados) == int(e["crc32"])
+        assert dados == (b"MXL-" if e["kind"] == "mxl" else b"MID-") + e["hash"].encode()
+
+
+def test_pianomidi_sem_arquivo_e_erro(pdmx, tmp_path):
+    pasta = _pasta_pianomidi(tmp_path, ["alb_esp1"])
+    (pasta / "pianomidi" / "mid" / "alb_esp1.mid").unlink()
+    with pytest.raises(ValueError, match="falta"):
+        bs.main(["--src", str(pdmx), "--out", str(tmp_path / "dist"), "--pianomidi", str(pasta)])
+
+
+def test_pianomidi_id_repetido_e_erro(pdmx, tmp_path):
+    pasta = _pasta_pianomidi(tmp_path, ["alb_esp1"])
+    with open(pasta / "pianomidi.csv", "a", encoding="utf-8") as f:
+        f.write("pm-alb_esp1,alb_esp1,x\n")
+    with pytest.raises(ValueError, match="id repetido"):
+        bs.main(["--src", str(pdmx), "--out", str(tmp_path / "dist"), "--pianomidi", str(pasta)])
+
+
+def test_pianomidi_junto_com_mutopia(pdmx, tmp_path):
+    out = tmp_path / "dist"
+    mut = _pasta_mutopia(tmp_path, ["mutopia-4"])
+    pm = _pasta_pianomidi(tmp_path, ["alb_esp1"])
+    rc = bs.main(
+        ["--src", str(pdmx), "--out", str(out), "--mutopia", str(mut), "--pianomidi", str(pm)]
+    )
+    assert rc == 0
+    hashes = {e["hash"] for e in _ler_entries(out)}
+    assert {"mutopia-4", "pm-alb_esp1"} <= hashes

@@ -590,3 +590,115 @@ def test_ler_obras_mutopia(tmp_path):
     assert o["attribution"] == "Typeset by Fulano."
     with pytest.raises(ValueError, match="sem MXL e MIDI"):
         bi.ler_obras_mutopia(pasta, {}, None)
+
+
+# Passo 09: as peças do piano-midi.de (pianomidi.csv do passo 07 e o nível do passo 08).
+
+PM_CABECALHO = [
+    "id", "arquivo", "titulo", "compositor", "compassos", "notas",
+    "licenca", "fonte", "url", "atribuicao",
+]
+PM_ATRIBUICAO = (
+    "Bernd Krueger, piano-midi.de, CC BY-SA 3.0 DE. Partitura gerada automaticamente do MIDI."
+)
+# (hash, kind, shard, data_offset, size, crc32): o que o build_shards grava para as pm-*
+PM_ENTRADAS = [
+    ("pm-chpn_a", "mxl", "mxl-000.zip", 500, 300, 11),
+    ("pm-chpn_a", "mid", "mid-000.zip", 9700, 200, 22),
+    ("pm-bach_b", "mxl", "mxl-001.zip", 900, 100, 33),
+    ("pm-bach_b", "mid", "mid-000.zip", 9900, 50, 44),
+]
+
+
+def _pasta_pianomidi(tmp_path: Path, licenca: str = "cc-by-sa-3.0-de",
+                     atribuicao: str = PM_ATRIBUICAO) -> Path:
+    """dist/ sintético com 2 peças: pm-chpn_a (com nível) e pm-bach_b (sem nível)."""
+    pasta = tmp_path / "pm"
+    pasta.mkdir()
+    base = {
+        "compassos": "58", "notas": "700", "licenca": licenca, "fonte": "piano-midi.de",
+        "url": "http://www.piano-midi.de/", "atribuicao": atribuicao,
+    }
+    linhas = [
+        {"id": "pm-chpn_a", "arquivo": "chpn_a", "titulo": "Chopin — Chpn A",
+         "compositor": "Chopin", **base},
+        {"id": "pm-bach_b", "arquivo": "bach_b", "titulo": "Bach — Bach B",
+         "compositor": "Bach", **base},
+    ]
+    with open(pasta / "pianomidi.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=PM_CABECALHO)
+        w.writeheader()
+        w.writerows(linhas)
+    nivel = {"hash": "pm-chpn_a", "ok": True, "nivel": 53,
+             "codigos": ["key:1", "figure:6"], "versao": "escada x · regra 1"}
+    (pasta / "pianomidi-niveis.jsonl").write_text(
+        json.dumps(nivel, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    return pasta
+
+
+def _fatias_pianomidi() -> dict[str, dict[str, bi.Fatia]]:
+    return {
+        "pm-chpn_a": {"mxl": bi.Fatia(0, 500, 300, 11), "mid": bi.Fatia(0, 9700, 200, 22)},
+        "pm-bach_b": {"mxl": bi.Fatia(1, 900, 100, 33), "mid": bi.Fatia(0, 9900, 50, 44)},
+    }
+
+
+def _acrescentar_entries(path: Path, extra: list[tuple]) -> None:
+    with open(path, newline="", encoding="utf-8") as f:
+        atuais = [
+            (r["hash"], r["kind"], r["shard"], int(r["data_offset"]), int(r["size"]),
+             int(r["crc32"]))
+            for r in csv.DictReader(f)
+        ]
+    _escrever_entries(path, atuais + extra)
+
+
+def test_ler_obras_pianomidi_tem_fonte_licenca_credito_e_nivel(tmp_path):
+    pasta = _pasta_pianomidi(tmp_path)
+    niveis = {"pm-chpn_a": bi.Nivel(53, "key:1,figure:6")}
+    a, b = bi.ler_obras_pianomidi(pasta, _fatias_pianomidi(), niveis)
+    assert (a["hash"], a["source"], a["license"], a["is_dedup"]) == (
+        "pm-chpn_a", "piano-midi.de", "cc-by-sa-3.0-de", 1)
+    assert (a["composer"], a["song"], a["title"]) == ("Chopin", "Chopin — Chpn A", "Chopin — Chpn A")
+    assert a["attribution"] == PM_ATRIBUICAO
+    assert a["source_url"] == "http://www.piano-midi.de/"
+    assert (a["level"], a["level_why"]) == (53, "key:1,figure:6")
+    assert (a["mxl_shard"], a["mxl_off"], a["mxl_len"], a["mxl_crc"]) == (0, 500, 300, 11)
+    assert (b["level"], b["level_why"], b["mid_shard"]) == (None, None, 0)
+
+
+def test_pianomidi_sem_mxl_e_midi_nas_fatias_falha(tmp_path):
+    pasta = _pasta_pianomidi(tmp_path)
+    with pytest.raises(ValueError, match="sem MXL e MIDI"):
+        bi.ler_obras_pianomidi(pasta, {}, {})
+
+
+def test_licenca_do_piano_midi_fora_do_previsto_falha(tmp_path):
+    pasta = _pasta_pianomidi(tmp_path, licenca="cc-by-4.0")
+    with pytest.raises(ValueError, match="licença do piano-midi.de"):
+        bi.ler_obras_pianomidi(pasta, _fatias_pianomidi(), {})
+
+
+def test_pianomidi_sem_atribuicao_falha(tmp_path):
+    pasta = _pasta_pianomidi(tmp_path, atribuicao="NA")
+    with pytest.raises(ValueError, match="sem atribuição"):
+        bi.ler_obras_pianomidi(pasta, _fatias_pianomidi(), {})
+
+
+def test_pianomidi_entra_no_indice_sem_mudar_as_obras_do_pdmx(entrada, tmp_path):
+    src, out = entrada
+    _rodar(src, out)
+    consulta = "SELECT * FROM works WHERE source = 'PDMX' ORDER BY hash"
+    pdmx_antes = [dict(r) for r in _banco(out).execute(consulta)]
+    _acrescentar_entries(out / "entries.csv", PM_ENTRADAS)
+    _rodar(src, out, "--pianomidi", str(_pasta_pianomidi(tmp_path)))
+    con = _banco(out)
+    assert [dict(r) for r in con.execute(consulta)] == pdmx_antes
+    pm = {r["hash"]: dict(r) for r in con.execute(
+        "SELECT * FROM works WHERE source = 'piano-midi.de'")}
+    assert set(pm) == {"pm-chpn_a", "pm-bach_b"}
+    assert (pm["pm-chpn_a"]["level"], pm["pm-bach_b"]["level"]) == (53, None)
+    meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
+    assert meta["works"] == "5"
+    assert "CC-BY 4.0" in meta["credit"] and "piano-midi.de" in meta["credit"]
