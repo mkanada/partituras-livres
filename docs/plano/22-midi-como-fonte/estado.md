@@ -14,6 +14,8 @@
 | 05b | 3 (validador e medidor; sem executor) | não refeito | APROVADO | NO_RUMO | convertidas=335 compassos_fechados=335 clave_ok=335 armadura_igual_meta=335 vozes_max_2=335 fidelidade_mediana=0.9871 fidelidade_p10=0.9641 fusas_por_peca_mediana=187 tercinas_por_peca_mediana=202 pares_notas_iguais_mediana=0.3992 pares_medidos=7 aceitas=317 | Validador pelos critérios vigentes (Decisão final do 05b): 66 testes OK no venv piloto, 180 passed no just, convertidas 335, fidelidade 0.9871, p10 0.9641, aceitas 317. Medidor pela Decisão final, com 05 e 05b medidos juntos: fusas e tercinas só indicadores. Ressalva: a tabela de 00-objetivo ainda dá tolerância 0 para fusas e tercinas; por essa tabela seria DESVIOU. Medida na pasta dist/piloto-midi/passo05b_xml (números batem com a tentativa 3). Commit "Plano 22, passo 05b" com os passos 05 e 05b. |
 | 06 | 1 | FEITO | APROVADO | DESVIOU | pecas=335 convertidas=335 compassos_fechados=0 clave_ok=260 armadura_igual_meta=335 vozes_max_2=72 fidelidade_mediana=0.9754 fidelidade_p10=0.6918 fusas_por_peca_mediana=14 tercinas_por_peca_mediana=14 pares_notas_iguais_mediana=0.2783 pares_medidos=7 aceitas=0 | PARADA: o medidor deu DESVIOU sem piora em nenhum campo. O campo que o 06 diz que muda (pares_notas_iguais_mediana, "passa a ter valor") fica em 0.2783 com a variante do 00-objetivo, que usa so os 7 pares da linha de base. O 00-objetivo diz que nos passos 01 a 06 os numeros nao mudam. Nova tentativa nao feita: a variante e fixa (regua/ protegida). Ver Parada no passo 06. |
 | 07 | 1 | BLOQUEADO | não roda | não roda | — | PARADA: critério 3 do executor falhou (`dist/pianomidi.csv` tem 216 linhas; meta ≥ 236). Medidor não rodou. Ver Parada no passo 07 |
+| 07 | 2 | FEITO | REPROVADO | não roda | pecas=335 convertidas=332 compassos_fechados=332 clave_ok=332 armadura_igual_meta=332 vozes_max_2=332 fidelidade_mediana=0.9872 fidelidade_p10=0.9641 fusas_por_peca_mediana=188.5 tercinas_por_peca_mediana=207.5 pares_notas_iguais_mediana=0.9588 pares_medidos=24 aceitas=314 (números do executor e do validador, não do medidor) | Executor aplicou a Decisão do arquiteto após a parada no 07: filtro `*_format*.mid` (saem bor_ps1_format4, _format5 e scn68_12_format; universo 332), sem limite de compassos, XML `<arquivo>.mxl` e `pm-<arquivo>.mxl`, critério 2 do 07 ajustado de 336 para 333. Admissão: 271 entram; saem 43 por mais de 1000 fusas e 18 por régua/fidelidade < 0,95. Mozart K.331: mz_331_1 sai (1493 fusas); mz_331_2 e mz_331_3 entram (limite de compassos saiu), para o arquiteto confirmar. Validador REPROVOU só no passo 4: `docs/plano/22-midi-como-fonte/07-lote-e-admissao.md` alterado e fora de "Arquivos" (a edição é a da Decisão do arquiteto). Critérios 1 a 5 do validador passaram (14 testes; lista 333; admitidas 271; `just testes-tool` 194 passed, 3 skipped). Fusas e tercinas só indicadores. |
+| 07 | 3 (a última; executor, validador e medidor) | FEITO | APROVADO | DESVIOU | pecas=335 convertidas=332 compassos_fechados=332 clave_ok=332 armadura_igual_meta=332 vozes_max_2=332 fidelidade_mediana=0.9872 fidelidade_p10=0.9641 fusas_por_peca_mediana=188.5 tercinas_por_peca_mediana=207.5 pares_notas_iguais_mediana=0.9588 pares_medidos=24 aceitas=314 (números do medidor) | PARADA: DESVIOU por tolerância 0. Convertidas, clave_ok, armadura_igual_meta, vozes_max_2 e aceitas caem 3 cada: bor_ps1_format4, bor_ps1_format5 e scn68_12_format saem pelo filtro `*_format*.mid` da Decisão do arquiteto. Fidelidade, p10 e fusas/tercinas (indicadores) não pioram além do previsto. Tentativa 3 é a última: parada. Ver "Parada no passo 07 (segunda parada)" |
 
 Obs.: o código do passo 05 está commitado em 04b5200 (junto com o 05b, os textos da nota e a ordem); os números acima são de hoje.
 
@@ -393,3 +395,118 @@ Desvios e achados que o coordenador precisa ver:
 3. Tabela de compositores: o 00-objetivo citado não tem tabela de compositores. Montei tool/pianomidi_compositores.csv pelo prefixo do nome. Confira, sobretudo god (Godowsky), que cobre god_alb_esp2 e god_chpn_op10_e01, transcrições de Albéniz e Chopin.
 4. Conversão: 335 de 335, sem erro; cerca de 10 min com 4 processos. admitir levou cerca de 4 min.
 ```
+
+## Parada no passo 07 (segunda parada)
+
+Motivo: o medidor deu DESVIOU na tentativa 3, que é a última. Antes disso: a tentativa 2 do executor fez o passo com a Decisão do arquiteto (após a parada no 07), e o validador reprovou só no passo 4 (o `07-lote-e-admissao.md` foi alterado fora de "Arquivos"). Na tentativa 3, o coordenador aceitou explicitamente a edição (ela é a da Decisão) e pediu que o próprio 07 entrasse em "Arquivos"; o executor não mudou código. O validador aprovou a tentativa 3 (critérios 1 a 5). O medidor deu DESVIOU com tolerância 0 nos campos da tabela do 00-objetivo: convertidas, clave_ok, armadura_igual_meta, vozes_max_2 e aceitas caem 3 cada, porque as 3 peças `bor_ps1_format4`, `bor_ps1_format5` e `scn68_12_format` saem pelo filtro `*_format*.mid`. A régua continua contando 335 no denominador. Nada foi commitado. Os arquivos ficam como estão. Passos 08 a 11 não foram iniciados.
+
+Ressalva do medidor: o "Efeito na régua" do 07 só diz "não pode piorar: fidelidade_mediana". Com essa regra, o resultado seria NO_RUMO, porque nenhuma outra medida piora.
+
+Decisão para o arquiteto (e o usuário):
+(a) Aceitar que o 07 mede só o Efeito dele (fidelidade não piora) e tratar as 3 peças excluídas como decisão do plano, com o medidor em NO_RUMO. Depois, commit do passo 07 e seguir para o 08;
+(b) Manter a tolerância 0 da tabela do 00-objetivo: então o passo não passa, e a saída é corrigir o plano (a régua é protegida e não se muda pelos agentes);
+(c) Outra saída que o arquiteto ache melhor.
+
+Outros pontos para confirmar (não bloqueiam a decisão acima):
+- Mozart K.331: mz_331_1 sai (1493 fusas); mz_331_2 (249 compassos) e mz_331_3 (224 compassos) entram, porque o limite de compassos saiu. A Decisão após o passo 06 manda deixar K.331 fora, e o código não tem essa regra. O arquiteto confirma.
+- A Decisão após a parada no 07 (item 2) diz "335 menos `bk_xmas*`", mas os 335 já não têm `bk_xmas`. O valor certo é 333 (332 peças mais o cabeçalho). Foi o que o executor aplicou.
+- "Fusas e tercinas são só indicadores" (regra do usuário) e o corte de mais de 1000 fusas (43 peças fora da admissão): o executor manteve o corte por ser regra de admissão da Decisão. O usuário confirma.
+- Edições no passo 07 feitas pela Decisão e pelas tentativas 2 e 3: critério 2 (336 para 333), limite de compassos (removido), menção a `<arquivo>.mxl` e `mid/<arquivo>.mid` no item 2 de "O que fazer", e a linha em "Arquivos" (acrescentada na tentativa 3).
+
+Resposta completa do executor (tentativa 3):
+
+```
+RESULTADO: FEITO
+
+ARQUIVOS: docs/plano/22-midi-como-fonte/07-lote-e-admissao.md (editado). Nenhum outro arquivo foi alterado por mim. Sem commit, push, nem toque em regua/, estado.md ou dist/. Não rodei a conversão.
+
+O que mudou nesta tentativa:
+- Passo 1: acrescentei na seção "Arquivos" a linha pedida, exatamente como foi escrita. Nenhum outro texto foi mexido.
+- Obs.: o executor.md proíbe tocar no plano; fiz essa edição porque quem chamou a autorizou de forma explícita.
+- estado.md não foi atualizado. A Decisão do arquiteto (item 2) manda anotar lá o novo valor do critério 2; isso fica pendente para quem tem permissão de editar o estado.
+
+Passo 2 (git diff do 07 depois da edição, 4 inserções e 3 remoções):
+- Arquivos: linha nova (a pedida).
+- O que fazer, item 2: a linha trocou `mxl/<id>.mxl` por `mxl/<id>.mxl` e `mxl/<arquivo>.mxl` (ok, conforme a Decisão). Na mesma linha, `mid/<id>.mid` virou `mid/<arquivo>.mid`. Essa troca do `.mid` NÃO está na Decisão do arquiteto, que só fala do `.mxl`. Não corrigi; fica para decisão.
+- Armadilha: "Sem limite de compassos nesta fonte (decisão do arquiteto após a parada no 07): só peça sem compasso sai." (ok, conforme a Decisão, item 1).
+- Critério 2: `333` (332 + cabeçalho), conforme a Decisão.
+Não há outras mudanças no arquivo.
+
+Passo 3: critério 1 passou. Comando: cd tool && ../dist/piloto-midi/venv/bin/python -m unittest test_pianomidi -v. Saída: "Ran 14 tests", "OK", exit 0 (meta: ≥ 6).
+
+CRITERIOS:
+1: passou (14 testes, OK)
+2: não rodado nesta tentativa (o pedido era só o critério 1)
+3: não rodado nesta tentativa
+4: não rodado nesta tentativa
+5: não rodado nesta tentativa
+
+MOTIVO: não se aplica (FEITO). Ponto para decisão: a troca `mid/<id>.mid` -> `mid/<arquivo>.mid` no item 2 do 07, citada acima.
+```
+
+Resposta completa do validador (tentativa 3):
+
+```
+RESULTADO: APROVADO
+
+CRITERIOS:
+1. passou | esperado: passam, ≥ 6 | obtido: "Ran 14 tests in 0.005s / OK" (exit 0; os 14 testes de test_pianomidi rodaram, nenhum pulado)
+2. passou | esperado: 333 | obtido: "lista: 332 peças em dist/pianomidi/lista.csv" e "333 dist/pianomidi/lista.csv"
+3. passou | esperado: ≥ 236 | obtido: "converter: 332 de 332 convertidas, 0 com erro" / "admitir: 271 de 332 admitidas em dist/pianomidi.csv" / "272 dist/pianomidi.csv"
+4. passou | esperado: aceitas ≥ 235 (70% de 335) e convertidas ≥ 330 | obtido: aceitas=314, convertidas=332; também compassos_fechados=332, clave_ok=332, armadura_igual_meta=332, vozes_max_2=332, fidelidade_mediana=0.9872, fidelidade_p10=0.9641, fusas_por_peca_mediana=188.5, tercinas_por_peca_mediana=207.5, pares_notas_iguais_mediana=0.9588, pares_medidos=24
+5. passou | esperado: passa | obtido: "194 passed, 3 skipped in 4.16s" (exit 0)
+
+FALHAS: nenhuma nos critérios 1 a 5. Sha256 da regua/ conferido (3 SUCESSO). Observações para o coordenador, sem bloquear:
+- Passo 4 (arquivos): alterados são 07-lote-e-admissao.md, tool/pianomidi.py, tool/test_pianomidi.py e tool/pianomidi_compositores.csv (todos na seção Arquivos da cópia de trabalho), e estado.md (isento). A versão commitada do passo não lista o próprio 07-lote-e-admissao.md em Arquivos: a linha foi acrescentada pela Decisão do arquiteto. Li isso como dentro da seção. Se a conferência for pela versão commitada, o passo 4 vira REPROVADO, que é o motivo da reprovação anterior citada em estado.md.
+- Passo 5 (diff): nenhum arquivo de teste rastreado foi alterado. tool/test_pianomidi.py:66 tem skipTest, só ativo se ~/dados/piano-midi.de/midis faltar; aqui não disparou (unittest deu OK, sem skip). tool/pianomidi.py não reconhece casos por nome; os limiares batem com o plano (fidelidade ≥ 0,95 em :49, mais de 1000 fusas em :50 e :172, sem limite de 4 a 200 compassos).
+- Contagem do 333: 669 .mid na pasta; sem _format0 e bk_xmas, 335; sem os 3 _format restantes (bor_ps1_format4, bor_ps1_format5, scn68_12_format), 332. A frase "335 menos bk_xmas*" da Decisão do arquiteto está errada, porque os 335 já não têm bk_xmas. O 333 está certo.
+- aceitas=314 (medir.py) contra 271 no CSV: a diferença são as 43 peças com mais de 1000 fusas, que a tabela de critérios não conta. Está como o plano pede.
+- Mozart K.331: a Decisão após o passo 06 manda deixar K.331 de fora, e o código não tem essa regra. mz_331_2 e mz_331_3 entram; mz_331_1 sai só por fusas (1493). estado.md já pede confirmação do arquiteto.
+- estado.md: a linha 07 (tentativa 2) ainda diz REPROVADO. Pelo resultado desta conferência, o coordenador precisa registrar a nova conferência. Não editei nada.
+
+Os comandos dos critérios regravaram dist/pianomidi/ e dist/pianomidi.csv (saídas do próprio critério). git status e git diff --stat ficaram iguais antes e depois da conferência.
+```
+
+Resposta completa do medidor (tentativa 3):
+
+```
+RESULTADO: DESVIOU
+
+REGUA (comando da régua exatamente como escrito, sem argumentos; saiu com 0; nada editado): pecas=335 convertidas=332 compassos_fechados=332 clave_ok=332 armadura_igual_meta=332 vozes_max_2=332 fidelidade_mediana=0.9872 fidelidade_p10=0.9641 fusas_por_peca_mediana=188.5 tercinas_por_peca_mediana=207.5 pares_notas_iguais_mediana=0.9588 pares_medidos=24 aceitas=314
+
+Referência "antes": última medida NO_RUMO do estado.md (passo 05b, tentativa 3).
+
+COMPARACAO:
+- convertidas: 335 -> 332 | >= 330 (tolerância de piora 0) | meta ok; piorou 3
+- compassos_fechados: 335 -> 332 | = convertidas (332) | ok
+- clave_ok: 335 -> 332 (99,1%) | >= 98% (tolerância 0) | meta ok; piorou 3
+- armadura_igual_meta: 335 -> 332 (99,1%) | 100% (tolerância 0) | meta não atingida; piorou 3
+- vozes_max_2: 335 -> 332 (99,1%) | >= 95% (tolerância 0) | meta ok; piorou 3
+- fidelidade_mediana: 0,9871 -> 0,9872 | não piorar além de 0,005 | ok
+- fidelidade_p10: 0,9641 -> 0,9641 | ok
+- fusas_por_peca_mediana (indicador): 187 -> 188,5 | <= 4 | subiu 1,5; indicador, não conta para DESVIOU
+- tercinas_por_peca_mediana (indicador): 202 -> 207,5 | <= 14 | subiu 5,5; indicador, não conta para DESVIOU
+- pares_notas_iguais_mediana: 0,3992 (7 pares) -> 0,9588 (24 pares) | >= 0,98 | não comparável (o número de pares mudou). Indicador neste passo (decisão do 06, que está no arquivo do 07): régua 0,9588, comparador 0,9067 (rodado por mim com tool/midi_partitura_comparar.py). Só bloqueia abaixo de 0,90; não bloqueia.
+- aceitas: 317 -> 314 | >= 235 (70% de 335) | meta ok; piorou 3 (tolerância 0)
+
+MOTIVO DO DESVIOU: cinco campos com tolerância 0 caíram 3 cada (convertidas, clave_ok, armadura_igual_meta, vozes_max_2, aceitas). As 3 peças que faltam são bor_ps1_format4, bor_ps1_format5 e scn68_12_format, excluídas pelo filtro `*_format*.mid` deste passo. Verificado: não estão em dist/pianomidi/lista.csv (333 linhas, nenhuma com "format"), não têm linha em _resultado.csv e não têm MXL. A régua continua contando 335 peças no denominador (lista sem _format0 e bk_xmas). Não decido se isso é piora aceitável; quem decide é o arquiteto.
+
+RESSALVA: o "Efeito na régua" do 07 só diz "não pode piorar: fidelidade_mediana". Apliquei a tolerância da tabela do 00-objetivo (0) aos demais campos, como manda o medidor. Se o arquiteto entender que vale o Efeito do 07, o resultado é NO_RUMO, porque não há outra piora.
+
+PARES (indicador): piores pelo comparador: mz_545_3 (0,0664), appass_2 (0,1421), chpn-p12 (0,1421). A régua não imprime por par; o relatório do executor do 07 dá chpn-p23 (0,0346) como pior pela régua. Não verifiquei esse número aqui.
+
+FALTA_PARA_A_META:
+- convertidas: 332 -> >= 330 (atingida)
+- compassos_fechados: 332 -> 332 (atingida)
+- clave_ok: 332 (99,1%) -> >= 98% (atingida)
+- armadura_igual_meta: 332 (99,1%) -> 100% (faltam 3 peças, as do filtro)
+- vozes_max_2: 332 (99,1%) -> >= 95% (atingida)
+- fidelidade_mediana: 0,9872 -> >= 0,99 (faltam 0,0028)
+- fidelidade_p10: 0,9641 -> >= 0,95 (atingida)
+- fusas_por_peca_mediana: 188,5 -> <= 4 (indicador; faltam 184,5)
+- tercinas_por_peca_mediana: 207,5 -> <= 14 (indicador; faltam 193,5)
+- pares_notas_iguais_mediana: 0,9588 -> >= 0,98 (faltam 0,0212; indicador; comparador 0,9067)
+- aceitas: 314 -> >= 235 (atingida; 93,7%). Obs.: dist/pianomidi.csv tem 271 admitidas. A régua não aplica o corte de mais de 1000 fusas (43 peças).
+```
+
+O coordenador não commitou nada e não fez push.
