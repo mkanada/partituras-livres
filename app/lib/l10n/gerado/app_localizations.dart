@@ -326,6 +326,12 @@ abstract class AppLocalizations {
   /// **'Mutopia'**
   String get filtrosOrigemMutopia;
 
+  /// No description provided for @filtrosOrigemPianoMidi.
+  ///
+  /// In en, this message translates to:
+  /// **'piano-midi.de'**
+  String get filtrosOrigemPianoMidi;
+
   /// No description provided for @filtrosEstrelasDica.
   ///
   /// In en, this message translates to:
@@ -703,6 +709,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Creative Commons Attribution-ShareAlike {versao}'**
   String licCcBySa(String versao);
+
+  /// No description provided for @licCcBySaDe.
+  ///
+  /// In en, this message translates to:
+  /// **'Creative Commons Attribution-ShareAlike {versao} Germany'**
+  String licCcBySaDe(Object versao);
 
   /// No description provided for @detOrigem.
   ///
@@ -1339,6 +1351,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scores from the Mutopia Project, with the license and credit of each work.'**
   String get sobreMutopia;
+
+  /// No description provided for @sobrePianoMidi.
+  ///
+  /// In en, this message translates to:
+  /// **'Piano scores generated automatically from the MIDI files of Bernd Krueger (piano-midi.de), CC BY-SA 3.0 DE license. They may have spelling or rhythm errors.'**
+  String get sobrePianoMidi;
 
   /// No description provided for @verPagina.
   ///

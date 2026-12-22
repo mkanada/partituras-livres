@@ -96,6 +96,7 @@
   "filtrosOrigemTodas": "Todas",
   "filtrosOrigemPdmx": "PDMX (MuseScore)",
   "filtrosOrigemMutopia": "Mutopia",
+  "filtrosOrigemPianoMidi": "piano-midi.de",
   "filtrosEstrelasDica": "Obras sem avaliação somem quando há um mínimo",
   "ajustesTitulo": "Ajustes",
   "ajustesPasta": "Pasta das partituras",
@@ -211,6 +212,7 @@
       }
     }
   },
+  "licCcBySaDe": "Creative Commons Atribuição-CompartilhaIgual {versao} Alemanha",
   "detOrigem": "Origem",
   "detCredito": "Crédito",
   "detLinkPeca": "Página da peça",
@@ -338,6 +340,7 @@
   "sobreZywny": "Desenho da partitura e som: zywny-comum, BSD 2 cláusulas (mkanada).",
   "sobreSoundFont": "Som: SoundFont TimGM6mb, GPL-2.0 (Tim Brechbill e David Bolton).",
   "sobreMutopia": "Partituras do Mutopia Project, com a licença e o crédito de cada obra.",
+  "sobrePianoMidi": "Partituras de piano geradas automaticamente a partir dos MIDIs de Bernd Krueger (piano-midi.de), licença CC BY-SA 3.0 DE. Podem ter erros de grafia ou de ritmo.",
   "verPagina": "Página {atual} de {total}",
   "verPaginaAnterior": "Página anterior",
   "verProximaPagina": "Próxima página",

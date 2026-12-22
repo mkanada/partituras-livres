@@ -96,6 +96,7 @@
   "filtrosOrigemTodas": "All",
   "filtrosOrigemPdmx": "PDMX (MuseScore)",
   "filtrosOrigemMutopia": "Mutopia",
+  "filtrosOrigemPianoMidi": "piano-midi.de",
   "filtrosEstrelasDica": "Works without a rating are hidden when there is a minimum",
   "ajustesTitulo": "Settings",
   "ajustesPasta": "Folder for scores",
@@ -211,6 +212,7 @@
       }
     }
   },
+  "licCcBySaDe": "Creative Commons Attribution-ShareAlike {versao} Germany",
   "detOrigem": "Source",
   "detCredito": "Credit",
   "detLinkPeca": "Piece page",
@@ -338,6 +340,7 @@
   "sobreZywny": "Rendering and sound: zywny-comum, BSD 2-Clause (mkanada).",
   "sobreSoundFont": "Sound: SoundFont TimGM6mb, GPL-2.0 (Tim Brechbill and David Bolton).",
   "sobreMutopia": "Scores from the Mutopia Project, with the license and credit of each work.",
+  "sobrePianoMidi": "Piano scores generated automatically from the MIDI files of Bernd Krueger (piano-midi.de), CC BY-SA 3.0 DE license. They may have spelling or rhythm errors.",
   "verPagina": "Page {atual} of {total}",
   "verPaginaAnterior": "Previous page",
   "verProximaPagina": "Next page",

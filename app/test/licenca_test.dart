@@ -37,6 +37,22 @@ void main() {
     expect(licencaPorExtenso(pt, 'publicdomain'), 'Domínio público');
   });
 
+  test(
+    'piano-midi.de: CC BY-SA 3.0 DE na lista e na ficha, nos dois idiomas',
+    () {
+      expect(licencaCurta(pt, 'cc-by-sa-3.0-de'), 'CC BY-SA 3.0 DE');
+      expect(licencaCurta(en, 'cc-by-sa-3.0-de'), 'CC BY-SA 3.0 DE');
+      expect(
+        licencaPorExtenso(pt, 'cc-by-sa-3.0-de'),
+        'Creative Commons Atribuição-CompartilhaIgual 3.0 Alemanha',
+      );
+      expect(
+        licencaPorExtenso(en, 'cc-by-sa-3.0-de'),
+        'Creative Commons Attribution-ShareAlike 3.0 Germany',
+      );
+    },
+  );
+
   test('código desconhecido aparece como veio, nos dois textos', () {
     expect(licencaCurta(pt, 'gpl-3.0'), 'gpl-3.0');
     expect(licencaPorExtenso(pt, 'gpl-3.0'), 'gpl-3.0');

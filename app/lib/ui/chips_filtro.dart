@@ -32,12 +32,11 @@ class ChipsFiltro extends StatelessWidget {
               () => estado.definirFiltro(f.copiarCom(estrelasMin: 0)),
             ),
           if (f.origem != null)
-            _chip(
-              f.origem == kOrigemMutopia
-                  ? l.filtrosOrigemMutopia
-                  : l.filtrosOrigemPdmx,
-              () => estado.definirFiltro(f.copiarCom(todasOrigens: true)),
-            ),
+            _chip(switch (f.origem) {
+              kOrigemMutopia => l.filtrosOrigemMutopia,
+              kOrigemPianoMidi => l.filtrosOrigemPianoMidi,
+              _ => l.filtrosOrigemPdmx,
+            }, () => estado.definirFiltro(f.copiarCom(todasOrigens: true))),
           if (!f.semDuplicatas)
             _chip(
               l.chipComDuplicatas,

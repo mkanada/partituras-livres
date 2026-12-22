@@ -161,6 +161,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get filtrosOrigemMutopia => 'Mutopia';
 
   @override
+  String get filtrosOrigemPianoMidi => 'piano-midi.de';
+
+  @override
   String get filtrosEstrelasDica =>
       'Obras sem avaliação somem quando há um mínimo';
 
@@ -382,6 +385,11 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String licCcBySa(String versao) {
     return 'Creative Commons Atribuição-CompartilhaIgual $versao';
+  }
+
+  @override
+  String licCcBySaDe(Object versao) {
+    return 'Creative Commons Atribuição-CompartilhaIgual $versao Alemanha';
   }
 
   @override
@@ -745,6 +753,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get sobreMutopia =>
       'Partituras do Mutopia Project, com a licença e o crédito de cada obra.';
+
+  @override
+  String get sobrePianoMidi =>
+      'Partituras de piano geradas automaticamente a partir dos MIDIs de Bernd Krueger (piano-midi.de), licença CC BY-SA 3.0 DE. Podem ter erros de grafia ou de ritmo.';
 
   @override
   String verPagina(Object atual, Object total) {

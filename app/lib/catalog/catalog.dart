@@ -5,6 +5,7 @@ import '../diag/diag_log.dart';
 /// Origens das obras, como estão na coluna `source` do índice (passo 19).
 const kOrigemPdmx = 'PDMX';
 const kOrigemMutopia = 'Mutopia Project';
+const kOrigemPianoMidi = 'piano-midi.de';
 
 /// Ordem da lista de obras.
 enum Ordem {
