@@ -57,3 +57,9 @@ não conta; real com 2 compassos a mais não derruba; arquivo faltando vira erro
 
 - Muda: `pares_notas_iguais_mediana` (passa a ter valor).
 - Não pode piorar: o resto.
+
+## Decisão do arquiteto (após a parada)
+
+O campo `pares_notas_iguais_mediana` só tem valor a partir do passo 07 (a variante dos passos 01 a 06
+usa os 7 pares da linha de base). Neste passo ele não muda, e isso vale como "sem mudança". Aceite o 06
+pelos critérios 1 a 4 e pelo medidor "sem piora"; não rode o executor de novo.

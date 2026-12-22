@@ -12,6 +12,7 @@
 | 05b | 4 | BLOQUEADO | não roda | não roda | convertidas=335 fidelidade_mediana=0.9871 fidelidade_p10=0.9641 fusas_por_peca_mediana=187 tercinas_por_peca_mediana=202 aceitas=317 compassos_fechados=335 clave_ok=335 vozes_max_2=335 armadura_igual_meta=335 (números do executor, não do medidor; código igual ao da tentativa 3) | BLOQUEADO pelos critérios 3e e 3f pela segunda vez. A tentativa 4 é a última que a Revisão do arquiteto autoriza. O executor testou uma tolerância de 15% (não é a do plano): fusas não caem (187), tercinas caem para 184, fidelidade igual. Não é adotada. Pasta de experimento dist/piloto-midi/passo05b_var15_xml/ (670 arquivos, 413 MB, fora do git) criada pelo executor. Sem commit. Decisão para o arquiteto (ver Parada no passo 05b, segunda parada). |
 | 05 (junto com o 05b) | 3 (só validador; sem executor) | não refeito | APROVADO | não roda | — | Validador do 05 com os critérios 1 a 5 do 05: 66 testes OK no venv piloto; muss_4 com 31 `<rest>`; `just testes-tool` 180 passed, 2 skipped. Ressalvas: alterações não commitadas (esperado); teste renomeado `test_duracao_minima_e_um_passo_fino` (F(1,4) -> F(1,24)), que é o item 2 do 05b; o venv de `just testes-tool` não tem `mido`, então os 66 pulam nele. |
 | 05b | 3 (validador e medidor; sem executor) | não refeito | APROVADO | NO_RUMO | convertidas=335 compassos_fechados=335 clave_ok=335 armadura_igual_meta=335 vozes_max_2=335 fidelidade_mediana=0.9871 fidelidade_p10=0.9641 fusas_por_peca_mediana=187 tercinas_por_peca_mediana=202 pares_notas_iguais_mediana=0.3992 pares_medidos=7 aceitas=317 | Validador pelos critérios vigentes (Decisão final do 05b): 66 testes OK no venv piloto, 180 passed no just, convertidas 335, fidelidade 0.9871, p10 0.9641, aceitas 317. Medidor pela Decisão final, com 05 e 05b medidos juntos: fusas e tercinas só indicadores. Ressalva: a tabela de 00-objetivo ainda dá tolerância 0 para fusas e tercinas; por essa tabela seria DESVIOU. Medida na pasta dist/piloto-midi/passo05b_xml (números batem com a tentativa 3). Commit "Plano 22, passo 05b" com os passos 05 e 05b. |
+| 06 | 1 | FEITO | APROVADO | DESVIOU | pecas=335 convertidas=335 compassos_fechados=0 clave_ok=260 armadura_igual_meta=335 vozes_max_2=72 fidelidade_mediana=0.9754 fidelidade_p10=0.6918 fusas_por_peca_mediana=14 tercinas_por_peca_mediana=14 pares_notas_iguais_mediana=0.2783 pares_medidos=7 aceitas=0 | PARADA: o medidor deu DESVIOU sem piora em nenhum campo. O campo que o 06 diz que muda (pares_notas_iguais_mediana, "passa a ter valor") fica em 0.2783 com a variante do 00-objetivo, que usa so os 7 pares da linha de base. O 00-objetivo diz que nos passos 01 a 06 os numeros nao mudam. Nova tentativa nao feita: a variante e fixa (regua/ protegida). Ver Parada no passo 06. |
 
 Obs.: o código do passo 05 está commitado em 04b5200 (junto com o 05b, os textos da nota e a ordem); os números acima são de hoje.
 
@@ -257,3 +258,84 @@ Decisão para o arquiteto:
 Obs.: o 05b não tem as seções "Antes de começar" e "Arquivos" (já notado pelo executor anterior).
 ```
 
+
+## Parada no passo 06
+
+Motivo: o medidor deu DESVIOU na tentativa 1 do executor, com validador APROVADO. A tabela manda nova tentativa, mas o coordenador não a faz: ela não muda o número que causou o DESVIOU. A variante da régua do 00-objetivo (`--xml dist/piloto-midi/ticks_snap --pares regua/pares_linha_de_base.csv`) fixa `pares_notas_iguais_mediana` em 0,2783 (os 7 pares da linha de base), e `regua/` está protegida pelo SHA256SUMS. O 06 diz "Muda: pares_notas_iguais_mediana (passa a ter valor)", mas o 00-objetivo diz que nos passos 01 a 06 "os números não mudaram" e que "os campos novos só passam a ter valor no 07". Os dois textos se contradizem.
+
+Estado dos arquivos: nada foi commitado. Os 3 arquivos do 06 (`tool/midi_partitura_comparar.py`, `tool/test_midi_partitura_comparar.py`, `tool/pianomidi_pares.csv`) ficam no disco, sem commit. Os passos 07 a 11 não foram iniciados.
+
+Decisão para o arquiteto:
+(a) aceitar o 06 pela regra do 00-objetivo (passos 01 a 06: números não mudam e nenhum piora), commitar "Plano 22, passo 06" e seguir;
+(b) corrigir o "Efeito na régua" do 06 (o campo passa a ter valor só no 07) e rodar só o medidor de novo;
+(c) mudar a variante para usar `tool/pianomidi_pares.csv` (24 pares). Medido pelo medidor fora do comando: pares_notas_iguais_mediana = 0,9588 (pares_medidos=24), abaixo da meta 0,98.
+
+Também para o arquiteto, antes do 07 (que usa a meta 0,98): o comparador alinha pelo início do primeiro compasso, como a regra do passo pede. O `regua/medir.py` alinha pela primeira nota. Mesmos 24 pares: 0,9067 pelo comparador contra 0,9588 pela régua. Pares baixos nas duas medidas: chpn-p23, mz_545_1, appass_2, pathetique_2, chpn-p12, chpn-p7 (alinhamento), chpn-p19 (alinhamento). Mozart K.331 não entrou no CSV: o índice só tem o work 3145 ("Thème du 1er mouvement da sonate K.331"), e nenhuma linha explica a omissão.
+
+Resposta completa do executor (tentativa 1 do 06, agente a0f278ed82f6bdcb4):
+
+```
+RESULTADO: FEITO
+
+ARQUIVOS (criados, sem commit; o commit fica para quem coordena, como nos passos 01 a 05b):
+- /home/mauricio/IdeaProjects/musescore_browser/tool/midi_partitura_comparar.py: `comparar(xml_gerado, xml_real) -> dict` (music21) com `notas_iguais`, `compassos_iguais`, `figuras_iguais`, `notas_reais`, `compassos_comparados`; CLI com --pares, --gerado, --real-pdmx, --real-mutopia e --index (padrão dist/index.sqlite). Ligadura por altura: num acorde, a nota que continua não conta como ataque.
+- /home/mauricio/IdeaProjects/musescore_browser/tool/test_midi_partitura_comparar.py: 8 testes (iguais dão 1,0; nota que falta; nota deslocada 1 semínima; real com 2 compassos a mais; figura diferente; ornamento ignorado; arquivo faltando dá FileNotFoundError com o caminho; CLI com mediana). Pulam se music21 faltar.
+- /home/mauricio/IdeaProjects/musescore_browser/tool/pianomidi_pares.csv: 24 linhas `certa` + 1 `provavel` (mond_1 ↔ 2967). Escolhas por título do índice: Chopin Op.28 No.n (18 pares, sem as versões "Transposed"), bach_846 ↔ 80, bach_847 ↔ 3747, mz_545_1 ↔ 999, mz_545_3 ↔ 1181, appass_2 ↔ 5745, pathetique_2 ↔ 5746. Não há no índice: chpn-p5, 9, 10, 14, 17, 22; bach_850; mz_545_2; mz_331/332/333/311/330/570 (3145 é só o tema do K.331, deixado de fora).
+- Pasta de teste /tmp/claude-1000/p22 (caminho do critério 3): 25 MIDIs dos pares convertidos com tool/midi_partitura.py (chpn-p2 e chpn-p3 agora convertem sem erro). Havia um muss_4 de antes na mesma pasta; não mexi nele.
+
+CRITERIOS:
+1: passou. `cd tool && ../dist/piloto-midi/venv/bin/python -m unittest test_midi_partitura_comparar -v`: Ran 8 tests, OK.
+2: passou. `grep -c certa tool/pianomidi_pares.csv` = 24 (meta >= 10).
+3: passou. A CLI sai com 0 e imprime `notas_iguais_mediana=0.9067 pares_medidos=24`, uma linha por par.
+4: passou. `just testes-tool`: 180 passed, 3 skipped, saída 0 (antes 180 passed, 2 skipped; o 3º skip é o novo módulo, que pula no venv do just porque lá não há music21). Os 179 da base continuam passando.
+
+MOTIVO: não se aplica (FEITO). Observações para o coordenador/arquiteto (não bloqueiam o passo):
+(a) Alinhamento: segui a regra escrita, "início do primeiro compasso". Ela piora pares com anacruse ou compasso inicial com pausa. Mesmos 24 pares, medidos com a função da régua (regua/medir.py `notas_iguais`, que alinha pela primeira nota; só importei, não alterei nada): mediana 0,9588 contra 0,9067 aqui. Exemplos: chpn-p7 0,22 aqui e 0,96 na régua; chpn-p19 0,24 e 0,88; mz_545_3 0,07 e 0,18. Decisão para o arquiteto: manter a regra ou alinhar pela primeira nota, como a régua.
+(b) Pares baixos nas duas medidas, provavelmente por repetições escritas uma vez ou por outra edição: chpn-p23 (0,03 na régua), mz_545_1 (0,40), appass_2 (0,14), pathetique_2 (0,26), chpn-p12 (0,14). A meta de 0,98 de pares_notas_iguais_mediana não é alcançada por esses pares.
+(c) A tabela do passo diz "compare até o menor número de compassos escritos"; segui isso, com o fim de cada compasso como limite.
+(d) Estado não tocado: regua/ (SHA256SUMS confere: medir.py, test_medir.py e pares_linha_de_base.csv SUCESSO), estado.md e o plano.
+```
+
+Resposta completa do validador (tentativa 1 do 06, agente ab649268acf64d34b):
+
+```
+RESULTADO: APROVADO
+CRITERIOS:
+1. passou | esperado: passam, ≥ 5 | obtido: "Ran 8 tests in 0.388s ... OK" (8 testes, nenhum pulado)
+2. passou | esperado: ≥ 10 | obtido: 24
+3. passou | esperado: imprime notas_iguais mediana (número) | obtido: "notas_iguais_mediana=0.9067 pares_medidos=24" (nenhuma linha ERRO), exit=0
+4. passou | esperado: passa | obtido: "180 passed, 3 skipped in 3.89s", exit=0
+
+Verificações extras:
+- `sha256sum -c SHA256SUMS` em `docs/plano/22-midi-como-fonte/regua/`: 3 de 3 SUCESSO.
+- `git status --short`: só `?? tool/midi_partitura_comparar.py`, `?? tool/pianomidi_pares.csv`, `?? tool/test_midi_partitura_comparar.py`. `git diff --stat` vazio. Os três estão na seção "Arquivos" do passo; nada alterado fora dela.
+- Leitura dos três arquivos: nenhum teste apagado, pulado ou afrouxado. O único `SkipTest` é o guarda de music21 ausente (`tool/test_midi_partitura_comparar.py:18`, mesmo padrão de `tool/test_midi_partitura.py:19`); com music21 presente os 8 testes rodaram. O código é genérico: não reconhece work_id nem arquivo do teste.
+- Testes exigidos pelo passo presentes: XML iguais dá 1,0; nota faltando dá < 1; nota deslocada em 1 semínima não conta; real com 2 compassos a mais não derruba; arquivo faltando dá erro claro.
+
+FALHAS (não reprovam, mas o próximo executor precisa saber):
+1. O alinhamento pelo início do primeiro compasso, pedido no passo, erra quando a real começa com anacruse e o MIDI com silêncio inicial. Exemplo chpn-p7: o MIDI começa a primeira nota em 2,0 semínimas (lido com mido); a real tem um primeiro compasso de 1 tempo (fim 1,0) e o gerado tem 3 tempos com a nota em 2,0. Resultado: notas_iguais=0,2189 e compassos_iguais=0,8235, valores incoerentes entre si. Diagnóstico feito fora do projeto, sem gravar nada: alinhando pela primeira nota, chpn-p7 vai a 0,9586 e chpn-p19 de 0,2421 a 0,8755. Mas chpn-p23 piora (0,2998 para 0,0349, deslocamento de -3,75), então alinhar pela primeira nota também não basta. Com esse alinhamento a mediana seria 0,9588 (contra 0,9067 atual). Os demais pares baixos (chpn-p12 0,1421; appass_2 0,1421; mz_545_1 0,3992; mz_545_3 0,0664; pathetique_2 0,2555) não são deslocamento e não foram investigados aqui.
+2. A mediana 0,9067 foi medida sobre os XML que já estão em /tmp/claude-1000/p22; não regerei nenhum.
+3. CSV: as 12 obras "Op.28 No." do índice estão todas no CSV (24 certas no total). Mozart K.331 não entrou: o índice só tem o work 3145 ("Thème du 1er mouvement da sonate K.331") e nenhuma linha do CSV ou nota explica a omissão. BWV 848 não existe no índice. Sem palpite, mas vale registrar.
+```
+
+Resposta completa do medidor (tentativa 1 do 06, agente aa656411a74e47549):
+
+```
+Medidor, passo 06 (pares e comparador). Nada foi editado; só leituras e a régua.
+
+Observações (antes do bloco final):
+- Rodei o comando da variante (passos 01 a 06), exatamente como escrito no 00-objetivo.md: `dist/piloto-midi/venv/bin/python docs/plano/22-midi-como-fonte/regua/medir.py --xml dist/piloto-midi/ticks_snap --pares docs/plano/22-midi-como-fonte/regua/pares_linha_de_base.csv`. Saiu com 0. Os arquivos da régua conferem com o SHA256SUMS.
+- Por que DESVIOU: não houve piora em nenhum campo. O único campo que o passo 06 diz que muda (pares_notas_iguais_mediana, "passa a ter valor") ficou em 0.2783, igual à linha de base. A variante fixa `--pares regua/pares_linha_de_base.csv` (7 pares). Os pares do passo 06 (`tool/pianomidi_pares.csv`: 24 certa, 1 provavel) não entram nessa medida.
+- Medição extra, fora do comando escrito, só para o arquiteto: `--xml dist/piloto-midi/passo05b_xml --pares tool/pianomidi_pares.csv` dá pares_notas_iguais_mediana=0.9588 (pares_medidos=24), com fidelidade 0.9871, fusas 187, tercinas 202 e aceitas 317. Ou seja, com o CSV completo o campo ganha valor, mas fica abaixo da meta 0.98 (falta 0.022).
+- medir.py tem a sua própria função notas_iguais e não importa tool/midi_partitura_comparar.py. São dois códigos para a mesma métrica. Não conferi se dão o mesmo número.
+- A última linha NO_RUMO do estado.md (05b, tentativa 3) mede o XML do conversor, não a variante (ticks_snap). Por isso comparei com a linha de base, como o 00-objetivo manda para os passos 01 a 06. Comparar com aquela linha daria uma queda de fidelidade (0.9871 para 0.9754) que é efeito da variante, não do código.
+- O 00-objetivo diz que "os campos novos só passam a ter valor no 07", o que contradiz o efeito declarado no passo 06. Cabe ao arquiteto escolher: usar o CSV completo na variante do passo 06, ou aceitar que o efeito só aparece no 07.
+- Os arquivos do passo 06 (tool/midi_partitura_comparar.py, tool/pianomidi_pares.csv, tool/test_midi_partitura_comparar.py) ainda não estão commitados.
+
+RESULTADO: DESVIOU
+REGUA: pecas=335 convertidas=335 compassos_fechados=0 clave_ok=260 armadura_igual_meta=335 vozes_max_2=72 fidelidade_mediana=0.9754 fidelidade_p10=0.6918 fusas_por_peca_mediana=14 tercinas_por_peca_mediana=14 pares_notas_iguais_mediana=0.2783 pares_medidos=7 aceitas=0
+COMPARACAO: pecas: 335 -> 335 | sem mudança | ok; convertidas: 335 -> 335 | sem mudança | ok; compassos_fechados: 0 -> 0 | sem mudança | ok; clave_ok: 260 -> 260 | sem mudança | ok; armadura_igual_meta: 335 -> 335 | sem mudança | ok; vozes_max_2: 72 -> 72 | sem mudança | ok; fidelidade_mediana: 0.9754 -> 0.9754 | sem mudança (tolerância 0.005) | ok; fidelidade_p10: 0.6918 -> 0.6918 | sem mudança | ok; fusas_por_peca_mediana: 14 -> 14 | sem mudança | ok; tercinas_por_peca_mediana: 14 -> 14 | sem mudança | ok; pares_notas_iguais_mediana: 0.2783 -> 0.2783 | passa a ter valor (já tinha na linha de base) | não atingiu; pares_medidos: 7 -> 7 | sem mudança | ok; aceitas: 0 -> 0 | sem mudança | ok
+FALTA_PARA_A_META: convertidas: 335 -> ≥330 (atingida); compassos_fechados: 0 -> 335; clave_ok: 260 (78%) -> ≥98%; armadura_igual_meta: 335 -> 100% (atingida); vozes_max_2: 72 (21%) -> ≥95%; fidelidade_mediana: 0.9754 -> ≥0.99; fidelidade_p10: 0.6918 -> ≥0.95; fusas_por_peca_mediana: 14 -> ≤4; tercinas_por_peca_mediana: 14 -> ≤14 (atingida); pares_notas_iguais_mediana: 0.2783 -> ≥0.98; aceitas: 0 -> ≥235 (70% de 335)
+```
+
+Obs. do coordenador: os passos 07 a 11 não foram feitos. Os arquivos do 06 ficam como estão.

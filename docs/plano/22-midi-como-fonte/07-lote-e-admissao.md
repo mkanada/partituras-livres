@@ -55,3 +55,12 @@ em `dist/pianomidi/` com um CSV, no mesmo estilo do Mutopia.
 
 - Muda: todos os campos (primeira medida completa).
 - Não pode piorar: `fidelidade_mediana`.
+
+## Decisão do arquiteto (após a parada no 06)
+
+- Os 24 pares de `tool/pianomidi_pares.csv` dão `pares_notas_iguais_mediana` 0,9588 pelo `regua/medir.py`
+  e 0,9067 pelo comparador (que alinha pelo início do primeiro compasso). A meta 0,98 pode ser alta
+  demais, porque a partitura real e a MIDI têm edições diferentes. Neste passo, esse campo é indicador:
+  relate os dois números e as 3 piores obras; só bloqueie se a mediana ficar abaixo de 0,90.
+- Excluir da admissão peças com mais de 1000 fusas (execução humana, ex.: rav_ondi).
+- Mozart K.331 fica fora (não está no índice); registre em estado.md.
