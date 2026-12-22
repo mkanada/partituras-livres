@@ -1,8 +1,8 @@
 # Passo 19 — Acervo do Mutopia (LilyPond → MusicXML)
 
 **Estado: concluído (tarefas 1 a 4; dados publicados e testados no celular).** O conversor foi corrigido e medido nas 598 peças (2026-12-19:
-87,3% batem com o MIDI). As 626 peças de piano já entram no índice de teste;
-publicar e escolher as licenças (decisão 2 abaixo) falta.
+87,3% batem com o MIDI). As 626 peças de piano estão publicadas desde a
+release `dados-v2`, com todas as licenças (decisão 2 abaixo).
 
 **Objetivo:** acrescentar ao catálogo peças de piano do
 [Mutopia](https://www.mutopiaproject.org), que publica em LilyPond (`.ly`),
@@ -277,7 +277,8 @@ com pouca coisa hoje: Burgmüller (19 lá, 5 aqui), Dussek (6 e 1), Kuhlau (3 e 
     - **Virada de página com animação enquanto toca.** A `ScoreView` não recebia
       a haste do player (`curtain:`), então a página trocava seca. Agora varre
       (como no zywny). As setas continuam virando sem animação.
-    - Não conferido no aparelho: o som do pedal e a animação.
+    - Animação da virada de página: testada no aparelho pelo Maurício
+      (2026-12-22). Não conferido no aparelho: o som do pedal.
 
 ## Decisões do Maurício
 
