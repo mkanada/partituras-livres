@@ -6,6 +6,7 @@ Uso, a partir da raiz do projeto (converter e admitir precisam do venv do piloto
   dist/piloto-midi/venv/bin/python tool/pianomidi.py converter --out dist/pianomidi
   dist/piloto-midi/venv/bin/python tool/pianomidi.py admitir --out dist/pianomidi
   python3 tool/pianomidi.py xml --out dist/pianomidi
+  dist/piloto-midi/venv/bin/python tool/pianomidi.py conferir --out dist/dados-v4
 
 lista      OUT/lista.csv: arquivo,compositor,titulo
 converter  OUT/mxl/<arquivo>.mxl, .musicxml e pm-<arquivo>.mxl (tool/midi_partitura.converter),
@@ -15,6 +16,9 @@ admitir    grava OUT.csv (dist/pianomidi.csv) com as aceitas e acrescenta a
            OUT/_resultado.csv o veredito e o motivo de quem ficou de fora.
 xml        OUT/musicxml/<id>.musicxml: a partitura de cada aceita (OUT.csv), tirada de
            OUT/mxl/<id>.mxl como tool/extrai_xml.py faz (passo 08; só biblioteca padrão).
+conferir   (passo 11) OUT é o dados-v4: confere o index.sqlite, as contagens por fonte (PDMX e
+           Mutopia iguais às do dist/index.sqlite), as piano-midi.de contra o pianomidi.csv e
+           5 obras lidas por faixa das fatias (CRC32 e conteúdo). Sai com OK ou com erro.
 
 O XML sai em dois nomes: `<arquivo>.mxl` (chpn-p19.mxl), que regua/medir.py e
 tool/midi_partitura_comparar.py acham pelo nome do MIDI, e `pm-<arquivo>.mxl` (o `id` do CSV).
@@ -32,10 +36,13 @@ import fnmatch
 import importlib.util
 import multiprocessing
 import os
+import random
 import re
 import shutil
+import sqlite3
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 
 TOOL = Path(__file__).resolve().parent
@@ -248,6 +255,106 @@ def xml(out: Path) -> tuple[int, list[str]]:
     return gravados, erros
 
 
+# ---------------------------------------------------------------- conferir
+
+def ler_faixa(caminho: Path, off: int, tamanho: int) -> bytes:
+    """Os bytes [off, off+tamanho) do arquivo: o mesmo que um `Range` do app (D3)."""
+    with open(caminho, "rb") as f:
+        f.seek(off)
+        return f.read(tamanho)
+
+
+def conferir(out: Path, n_amostra: int = 5, semente: int = 1) -> list[str]:
+    """Confere o dados-v4 (passo 11) e imprime a contagem por fonte e licença. Devolve os
+    problemas (vazia = OK):
+    - o index.sqlite íntegro, e as fatias e o entries.csv presentes;
+    - PDMX e Mutopia com as mesmas contagens do dist/index.sqlite (a pasta pai de OUT);
+    - as obras piano-midi.de são as aceitas do pianomidi.csv, com MXL e MID no entries.csv;
+    - n_amostra dessas obras, sorteadas com a semente, lidas por faixa das fatias: CRC32 do
+      índice e conteúdo (MXL é ZIP com META-INF/container.xml; MID começa com MThd)."""
+    import sample_fetch  # tool/sample_fetch.py: os testes de conteúdo do passo 05
+
+    erros: list[str] = []
+    for nome in ("index.sqlite", "index.sqlite.gz", "entries.csv"):
+        if not (out / nome).is_file():
+            erros.append(f"falta {nome} em {out}")
+    for kind in ("mxl", "mid"):
+        if not list(out.glob(f"{kind}-*.zip")):
+            erros.append(f"sem fatia {kind}-*.zip em {out}")
+    if erros:
+        return erros
+
+    con = sqlite3.connect(f"file:{out / 'index.sqlite'}?mode=ro", uri=True)
+    try:
+        integridade = con.execute("PRAGMA integrity_check").fetchone()[0]
+        por_fonte = con.execute(
+            "SELECT source, license, COUNT(*) FROM works GROUP BY 1, 2 ORDER BY 1, 2"
+        ).fetchall()
+        pm = con.execute(
+            "SELECT hash, mxl_shard, mxl_off, mxl_len, mxl_crc, mid_shard, mid_off, mid_len, mid_crc "
+            "FROM works WHERE source = ? ORDER BY hash", (FONTE,)
+        ).fetchall()
+    finally:
+        con.close()
+    if integridade != "ok":
+        erros.append(f"PRAGMA integrity_check = {integridade}")
+    for fonte, licenca, n in por_fonte:
+        print(f"{fonte} | {licenca}: {n}")
+    print(f"total: {sum(n for _, _, n in por_fonte)} obras")
+
+    referencia = out.parent / "index.sqlite"
+    if not referencia.is_file():
+        erros.append(f"sem {referencia} para comparar PDMX e Mutopia")
+    else:
+        con = sqlite3.connect(f"file:{referencia}?mode=ro", uri=True)
+        try:
+            antes = con.execute(
+                "SELECT source, license, COUNT(*) FROM works WHERE source <> ? "
+                "GROUP BY 1, 2 ORDER BY 1, 2", (FONTE,)
+            ).fetchall()
+        finally:
+            con.close()
+        agora = [linha for linha in por_fonte if linha[0] != FONTE]
+        if antes != agora:
+            erros.append(f"PDMX e Mutopia diferem de {referencia}: {antes} x {agora}")
+
+    aceitas = {linha["id"] for linha in ler_csv(out.parent / "pianomidi.csv")}
+    ids = {linha[0] for linha in pm}
+    if ids != aceitas:
+        erros.append(f"piano-midi.de no índice ({len(ids)}) diferem das aceitas do "
+                     f"pianomidi.csv ({len(aceitas)})")
+    entradas: dict[tuple[str, str], list[dict]] = {}
+    for linha in ler_csv(out / "entries.csv"):
+        entradas.setdefault((linha["hash"], linha["kind"]), []).append(linha)
+    for h in sorted(ids):
+        for kind in ("mxl", "mid"):
+            n = len(entradas.get((h, kind), []))
+            if n != 1:
+                erros.append(f"{h}: {n} entradas {kind} no entries.csv, esperado 1")
+    print(f"piano-midi.de: {len(ids)} obras (aceitas no pianomidi.csv: {len(aceitas)})")
+
+    amostra = random.Random(semente).sample(pm, min(n_amostra, len(pm)))
+    for h, ms, mo, ml, mc, ds, do, dl, dc in amostra:
+        for kind, shard, off, tamanho, crc in (("mxl", ms, mo, ml, mc), ("mid", ds, do, dl, dc)):
+            nome = f"{kind}-{shard:03d}.zip"
+            corpo = ler_faixa(out / nome, off, tamanho)
+            problemas = []
+            if len(corpo) != tamanho:
+                problemas.append(f"{len(corpo)} bytes na faixa, esperado {tamanho}")
+            elif zlib.crc32(corpo) & 0xFFFFFFFF != crc & 0xFFFFFFFF:
+                problemas.append("CRC32 diferente do índice")
+            ent = entradas.get((h, kind), [])
+            if ent and (ent[0]["shard"], int(ent[0]["data_offset"]), int(ent[0]["size"]),
+                        int(ent[0]["crc32"])) != (nome, off, tamanho, crc & 0xFFFFFFFF):
+                problemas.append("índice e entries.csv divergem")
+            problemas += (sample_fetch.conferir_mxl(corpo) if kind == "mxl"
+                          else sample_fetch.conferir_midi(corpo))
+            erros += [f"{h} {kind}: {p}" for p in problemas]
+    print(f"amostra: {len(amostra)} peças piano-midi.de (semente {semente}): "
+          "MXL e MID por faixa, CRC32 e conteúdo")
+    return erros
+
+
 # ---------------------------------------------------------------- CLI
 
 def main(argv=None) -> int:
@@ -266,6 +373,8 @@ def main(argv=None) -> int:
     p_adm.add_argument("--processos", type=int, default=4)
     p_xml = sub.add_parser("xml", help="descompacta o MXL das aceitas para musicxml/")
     p_xml.add_argument("--out", type=Path, required=True)
+    p_conf = sub.add_parser("conferir", help="confere o dados-v4 (índice, fatias e CRC)")
+    p_conf.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
 
     if a.cmd == "lista":
@@ -279,6 +388,14 @@ def main(argv=None) -> int:
         for e in erros:
             print("  " + e, file=sys.stderr)
         return 1 if erros else 0
+    elif a.cmd == "conferir":
+        erros = conferir(a.out)
+        for e in erros:
+            print("ERRO " + e, file=sys.stderr)
+        if erros:
+            print(f"conferir: {len(erros)} problema(s)")
+            return 1
+        print("OK")
     else:
         n, total = admitir(a.src, a.out, a.processos)
         print(f"admitir: {n} de {total} admitidas em {a.out.parent / (a.out.name + '.csv')}")
