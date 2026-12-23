@@ -98,6 +98,19 @@ class AdmissaoTest(unittest.TestCase):
         self.assertIn("não convertida", motivo)
 
 
+def test_ataques_ignora_ligadura_e_duracao():
+    def nota(passo, dur, extra="", antes=""):
+        return (f"<note>{antes}<pitch><step>{passo}</step><octave>4</octave></pitch>"
+                f"<duration>{dur}</duration>{extra}</note>")
+    cab = "<score-partwise><part><measure><attributes><divisions>4</divisions></attributes>"
+    fim = "</measure></part></score-partwise>"
+    a = cab + nota("C", 4) + nota("E", 4, antes="<chord/>") + nota("D", 4) + fim
+    b = (cab + nota("C", 2, '<tie type="start"/>') + nota("E", 2, antes="<chord/>")
+         + nota("C", 2, '<tie type="stop"/>') + nota("D", 1) + fim)
+    assert pm.ataques(a.encode()) == pm.ataques(b.encode()) == [
+        (0, 0, 60), (0, 0, 64), (0, 1, 62)]
+
+
 def mxl_com(xml: bytes) -> bytes:
     """Um MXL mínimo: container.xml apontando para partitura.xml."""
     buf = io.BytesIO()

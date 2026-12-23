@@ -109,6 +109,7 @@ def main() -> int:
     DESTINO.parent.mkdir(parents=True, exist_ok=True)
     if DESTINO.exists():
         DESTINO.unlink()
+    bi.numerar(obras, {})
     bi.gravar_banco(DESTINO, obras, compositores, meta)
     print(f"{DESTINO}: {len(obras)} obras, {len(compositores)} compositores")
     return 0

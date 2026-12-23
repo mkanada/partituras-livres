@@ -412,6 +412,66 @@ class GrafiaTest(unittest.TestCase):
                                          altura % 12, msg)
 
 
+def destacar(*notas, compassos=((0, 4, 4),)):
+    """notas da direita: (altura, início, duração) -> ({(início, duração)}, {inícios com ponto})."""
+    p = m.atribuir([nl((a,), i, d) for a, i, d in notas] + [nl((36,), 0, 4, 1)],
+                   mi(compassos=compassos), staccato=True)
+    return ({(i, d) for _, i, d in sons(p.direita)}, {i for mao, _, i in p.staccatos})
+
+
+class DestacarTest(unittest.TestCase):
+    def test_curta_antes_da_proxima_colcheia_vira_colcheia_com_ponto(self):
+        figuras, pontos = destacar((72, 0, F(1, 8)), (72, F(1, 2), F(1, 4)), (79, 1, 3))
+        self.assertEqual(figuras, {(0, F(1, 2)), (F(1, 2), F(1, 2)), (1, 3)})
+        self.assertEqual(pontos, {0, F(1, 2)})
+
+    def test_tres_oitavos_com_um_tempo_livre_vira_seminima(self):
+        figuras, pontos = destacar((67, 0, F(3, 8)), (67, 1, F(3, 8)), (72, 2, 2))
+        self.assertEqual(figuras, {(0, 1), (1, 1), (2, 2)})
+        self.assertEqual(pontos, {0, 1})
+
+    def test_semicolcheia_com_um_tempo_livre_vira_colcheia_e_pausa(self):
+        figuras, pontos = destacar((67, 0, F(1, 4)), (72, 1, 3))
+        self.assertEqual((figuras, pontos), ({(0, F(1, 2)), (1, 3)}, {0}))
+
+    def test_colcheia_exata_com_pausa_fica_como_esta(self):
+        figuras, pontos = destacar((67, 0, F(1, 2)), (72, 1, 3))
+        self.assertEqual((figuras, pontos), ({(0, F(1, 2)), (1, 3)}, set()))
+
+    def test_colcheias_em_tempos_seguidos_viram_seminimas_com_ponto(self):
+        figuras, pontos = destacar((69, 0, 1), *((81, t, F(1, 2)) for t in (1, 2, 3)))
+        self.assertEqual((figuras, pontos), ({(t, 1) for t in range(4)}, {1, 2, 3}))
+        # no contratempo, ou com outra nota no meio do tempo, ficam como estão
+        _, pontos = destacar(*((81, F(1, 2) + t, F(1, 2)) for t in range(3)))
+        self.assertEqual(pontos, set())
+        _, pontos = destacar(*((81, t, F(1, 2)) for t in range(3)),
+                             *((81, t + F(11, 12), F(1, 12)) for t in range(3)))
+        self.assertEqual(pontos, set())
+        _, pontos = destacar(*((81, F(t, 2), F(1, 2)) for t in range(8)))
+        self.assertEqual(pontos, set())
+
+    def test_fim_de_sequencia_de_semicolcheias_nao_e_destacado(self):
+        notas = [(60 + k, F(k, 4), F(1, 4)) for k in range(5)]
+        figuras, pontos = destacar(*notas, (72, 2, 2))
+        self.assertIn((1, F(1, 4)), figuras)
+        self.assertEqual(pontos, set())
+
+    def test_nao_passa_da_barra_nem_sai_da_divisao(self):
+        figuras, pontos = destacar((67, F(15, 4), F(1, 8)), (72, 5, 1))
+        self.assertIn((F(15, 4), F(1, 8)), figuras)
+        self.assertEqual(pontos, set())
+
+    def test_nota_longa_segurada_na_mesma_mao_continua(self):
+        figuras, pontos = destacar((60, 0, 4), (72, 0, F(1, 4)), (74, F(1, 2), F(1, 4)),
+                                   (76, 1, 3))
+        self.assertEqual(pontos, {0, F(1, 2)})
+
+    def test_sem_a_opcao_nada_muda(self):
+        p = m.atribuir([nl((72,), 0, F(1, 8)), nl((72,), F(1, 2), F(1, 8))], mi())
+        self.assertEqual(p.staccatos, frozenset())
+        self.assertEqual({d for _, _, d in sons(p.direita)}, {F(1, 8)})
+
+
 def faixa_com_nome(nome, *eventos):
     return trilha((0, mido.MetaMessage("track_name", name=nome)), *eventos)
 
@@ -556,6 +616,18 @@ class ParaMusicxmlTest(XmlTest):
         self.assertEqual(ties[36], [{"start"}, {"stop", "start"}, {"stop"}])
         self.assertEqual(ties[60], [set()])
 
+    def test_tercinas_repetidas_sobre_nota_ligada_nao_se_fundem(self):
+        # 53 três vezes em tercina sobre a 41 segurada: o music21 fundia as três numa semínima.
+        repetidas = [x for k in range(3) for x in ((160 * k, on(53)), (160 * (k + 1), off(53)))]
+        _, xml = self.converter(
+            faixa_com_nome("Piano right", (0, on(72)), (1920, off(72))),
+            faixa_com_nome("Piano left", *sorted([(0, on(41)), (480, off(41)), *repetidas],
+                                                 key=lambda x: (x[0], x[1].type == "note_on"))))
+        fas = [n for n in self.raiz(xml).iter("note")
+               if (n.findtext("pitch/step"), n.findtext("pitch/octave")) == ("F", "3")]
+        self.assertEqual(len(fas), 3)
+        self.assertFalse(any(n.findall("tie") for n in fas))
+
     def test_nenhuma_nota_com_mais_de_um_ponto(self):
         # Nota longa (31/8 de semínima, quase um compasso de 4/4): nenhuma figura com mais de um
         # ponto no MusicXML.
@@ -583,6 +655,20 @@ class ParaMusicxmlTest(XmlTest):
         escritas = alturas_xml(self.raiz(xml))
         self.assertEqual([midi for midi, _, _ in escritas], alturas)
         self.assertEqual((escritas[0][1], escritas[0][2]), ("F", 1))
+
+    def test_staccato_no_xml_e_so_na_versao_do_catalogo(self):
+        faixas = (faixa_com_nome("Piano right", (0, on(67)), (180, off(67)), (480, on(67)),
+                                 (660, off(67)), (960, on(72)), (1920, off(72))),
+                  faixa_com_nome("Piano left", (0, on(36)), (1920, off(36))))
+        _, literal = self.converter(*faixas)
+        self.assertNotIn("<staccato", self.texto(literal))
+        r = m.converter(os.path.join(self.pasta, "x.mid"), self.pasta, staccato=True, prefixo="pm-")
+        self.assertEqual(r["staccatos"], 2)
+        direita = [n for n in self.raiz(os.path.join(self.pasta, "pm-x.musicxml")).iter("note")
+                   if n.findtext("staff", "1") == "1"]
+        self.assertEqual([(n.findtext("type"), n.find(".//staccato") is not None)
+                          for n in direita],
+                         [("quarter", True), ("quarter", True), ("half", False)])
 
     def test_erro_vira_dicionario(self):
         r = m.converter(os.path.join(self.pasta, "nao_existe.mid"), os.path.join(self.pasta, "s"))

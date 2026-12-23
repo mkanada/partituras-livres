@@ -47,6 +47,7 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -55,7 +56,7 @@ from nomes_catalogo import limpar_obras
 
 KINDS = ("mxl", "mid")
 NA = "NA"
-DATASET_VERSION = "pdmx-v9-piano-5"  # o número da release dados-vN
+DATASET_VERSION = "pdmx-v9-piano-6"  # o número da release dados-vN
 PDMX_VERSION = "v9"
 SCHEMA_VERSION = "3"
 PDMX = "PDMX"
@@ -122,13 +123,13 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
 
 INSERIR_OBRA = """
 INSERT INTO works (
-  hash, song, title, composer, artist, genres, rating, n_ratings,
+  id, hash, song, title, composer, artist, genres, rating, n_ratings,
   n_views, is_dedup, license, source, source_url, attribution,
   level, level_why,
   mxl_shard, mxl_off, mxl_len, mxl_crc,
   mid_shard, mid_off, mid_len, mid_crc
 ) VALUES (
-  :hash, :song, :title, :composer, :artist, :genres, :rating,
+  :id, :hash, :song, :title, :composer, :artist, :genres, :rating,
   :n_ratings, :n_views, :is_dedup, :license, :source, :source_url,
   :attribution, :level, :level_why,
   :mxl_shard, :mxl_off, :mxl_len, :mxl_crc,
@@ -519,6 +520,22 @@ def meta_do_indice(obras: list[dict], composers: dict[str, int], hoje: str) -> d
     }
 
 
+def ler_ids(indice: Path) -> dict[str, int]:
+    """hash -> id de um índice já publicado."""
+    with closing(sqlite3.connect(f"{indice.resolve().as_uri()}?mode=ro", uri=True)) as con:
+        return dict(con.execute("SELECT hash, id FROM works"))
+
+
+def numerar(obras: list[dict], ids: dict[str, int]) -> None:
+    """Dá o id de cada obra. O app liga o arquivo baixado à obra pelo id, então a obra já
+    publicada (`ids`) mantém o dela, e a nova recebe um número que nunca foi usado."""
+    proximo = max(ids.values(), default=0) + 1
+    for o in obras:
+        o["id"] = ids.get(o["hash"])
+        if o["id"] is None:
+            o["id"], proximo = proximo, proximo + 1
+
+
 def gravar_banco(
     caminho: Path, obras: list[dict], composers: dict[str, int], meta: dict[str, str]
 ) -> None:
@@ -626,6 +643,12 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="pasta dist/ com nifc.csv e nifc-niveis.jsonl (Instituto Chopin, D21)",
     )
+    ap.add_argument(
+        "--ids",
+        type=Path,
+        help="index.sqlite da última release: as obras dela mantêm o id. Obrigatório para "
+        "publicar: sem ele, os arquivos baixados no app podem apontar para outra obra",
+    )
     args = ap.parse_args(argv)
 
     base_urls = args.base_urls or [BASE_URL_PADRAO]
@@ -636,12 +659,14 @@ def main(argv: list[str] | None = None) -> int:
     csv_path = args.src.expanduser() / "PDMX.csv"
     out = args.out.expanduser()
     entries = out / "entries.csv"
-    for caminho in (csv_path, entries, args.lista, args.niveis, args.escada):
+    for caminho in (csv_path, entries, args.lista, args.niveis, args.escada, args.ids):
         if caminho is not None and not caminho.is_file():
             ap.error(f"arquivo não encontrado: {caminho}")
     if args.escada is not None and args.niveis is None:
         ap.error("--escada só vale com --niveis")
 
+    # Lido antes de apagar os arquivos antigos: --ids pode ser o índice da própria --out.
+    ids = {} if args.ids is None else ler_ids(args.ids)
     banco = out / "index.sqlite"
     gz = out / "index.sqlite.gz"
     manifesto = out / "manifest.json"
@@ -688,6 +713,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     obras += mutopia + pianomidi + nifc
     limpeza = limpar_obras(obras, lambda h: ler_mxl(out, fatias, arquivos, h))
+    numerar(obras, ids)
     composers = contar_compositores(obras)
     print(
         f"Obras no filtro (no_license_conflict"
@@ -708,6 +734,12 @@ def main(argv: list[str] | None = None) -> int:
         for ini in range(1, 101, 10):
             n = sum(1 for x in com if ini <= x < ini + 10)
             print(f"    {ini:3d}-{ini + 9:3d}: {n:5d} {'#' * round(60 * n / max(1, len(com)))}")
+
+    if ids:
+        novas = sum(1 for o in obras if o["hash"] not in ids)
+        print(f"  ids mantidos: {len(obras) - novas}; obras novas: {novas}")
+    else:
+        print("  AVISO: sem --ids; não publique este índice (os ids podem mudar)")
 
     print(f"Gravando {banco.name} ...")
     meta = meta_do_indice(obras, composers, date.today().isoformat())

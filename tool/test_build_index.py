@@ -246,7 +246,7 @@ def test_meta_tem_versao_contagens_e_credito(entrada):
     src, out = entrada
     _rodar(src, out, "--base-url", "http://localhost:8080/")
     meta = dict(_banco(out).execute("SELECT key, value FROM meta").fetchall())
-    assert meta["dataset_version"] == "pdmx-v9-piano-5"
+    assert meta["dataset_version"] == "pdmx-v9-piano-6"
     assert meta["works"] == "3"
     assert meta["works_mxl"] == "2"
     assert meta["works_mid"] == "3"
@@ -263,7 +263,7 @@ def test_gz_e_manifest_batem_com_o_banco(entrada):
     assert banco.startswith(b"SQLite format 3\x00")
 
     manifesto = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
-    assert manifesto["dataset_version"] == "pdmx-v9-piano-5"
+    assert manifesto["dataset_version"] == "pdmx-v9-piano-6"
     assert manifesto["index"] == {
         "url": "index.sqlite.gz",
         "sha256": hashlib.sha256(gz.read_bytes()).hexdigest(),
@@ -285,6 +285,27 @@ def test_mesmo_dia_gera_os_mesmos_bytes(entrada):
     _rodar(src, out)
     assert (out / "index.sqlite.gz").read_bytes() == gz1
     assert (out / "manifest.json").read_bytes() == man1
+
+
+def test_ids_da_release_anterior_sao_mantidos_e_os_novos_vem_depois(entrada, tmp_path):
+    # O app liga o arquivo baixado à obra pelo id: ele não pode mudar entre versões dos dados.
+    src, out = entrada
+    antigo = tmp_path / "antigo.sqlite"
+    with sqlite3.connect(antigo) as con:
+        con.execute("CREATE TABLE works (id INTEGER PRIMARY KEY, hash TEXT)")
+        # Z saiu do catálogo: o id dela não volta a ser usado.
+        con.executemany(
+            "INSERT INTO works VALUES (?, ?)", [(1, _h("C")), (2, _h("A")), (7, _h("Z"))]
+        )
+    con.close()
+    assert _rodar(src, out, "--ids", str(antigo)) == 0
+    with _banco(out) as con:
+        ids = {h: i for h, i in con.execute("SELECT hash, id FROM works")}
+        assert ids == {_h("C"): 1, _h("A"): 2, _h("B"): 8}
+        achou = con.execute(
+            "SELECT rowid FROM works_fts WHERE works_fts MATCH 'dvorak'"
+        ).fetchall()
+        assert [r[0] for r in achou] == [2]
 
 
 def test_hash_do_entries_fora_do_filtro_falha(entrada):

@@ -341,6 +341,37 @@ conversão para MusicXML e a admissão estão em `tool/nifc.py` (ids `nifc-ch-*`
 
 ---
 
+## D22 — Staccato: tocado pelo app e escrito nas partituras de MIDI (2026-12-22)
+
+- **Tocar:** o MIDI do Verovio dá à nota com ponto a duração inteira. O app encurta só
+  o som (`app/lib/viewer/articulacao.dart`): ponto 1/2, staccatissimo 1/4, ponto com
+  tenuto 3/4, nunca menos de 50 ms. O destaque na partitura segue a duração escrita.
+  Nota ligada a outra e ornamento ficam como estão. Vale para todas as fontes.
+- **Mutopia:** a conversão do LilyPond já trazia o staccato (212 de 212 peças cuja fonte
+  o tem). A Sonatina Op. 36 n.º 1 (804) não tem nenhum na fonte; nada foi inventado.
+- **piano-midi.de:** nota curta seguida de silêncio na mesma mão vira figura cheia com
+  ponto (`_destacar`, em `tool/midi_partitura.py`), só nos compassos em que isso não
+  aumenta o número de notas e pausas. A régua do plano 22 continua medindo a versão com
+  as durações do MIDI (`<arquivo>.mxl`); o catálogo leva a `pm-<arquivo>.mxl`, com os
+  mesmos ataques e alturas, o que o lote confere peça a peça.
+- **Notas perdidas na conversão:** o music21 fundia três tercinas iguais quando uma só nota
+  do acorde estava ligada, e 10 das 332 peças perdiam ataques (5 delas publicadas desde o
+  `dados-v4`). Corrigido em `_elemento`: os ataques das 332 conferem com os do MIDI. Com
+  isso a admissão passa de 271 para **273** (entram a Patética, 2.º mov., e a Sonata D960
+  de Schubert, 1.º mov.).
+- **Níveis:** 258 das 271 ficam com o mesmo; 13 mudam, quase todas para baixo, porque saem
+  fusas que não existiam (Sonatina Op. 36 n.º 1, 3.º mov.: de 53 para 11).
+- **Id das obras:** o app liga o arquivo baixado à obra pelo `id` do índice. Obra nova no
+  meio da lista deslocava os ids de 967 obras; `build_index.py --ids <index.sqlite da
+  última release>` mantém os publicados e dá número novo só às obras novas. Use sempre
+  ao preparar uma release.
+- **Como a regra foi escolhida:** comparação com a partitura real em 27 peças. Figuras
+  iguais às da real na Sonatina Op. 36 n.º 1: de 0,86, 0,78 e 0,89 para 0,95, 0,96 e
+  0,99. **Limite:** em três das 27 piora até 0,02 (semicolcheia que era mesmo
+  semicolcheia).
+
+---
+
 ## Licença dos dados
 
 O pacote PDMX é distribuído sob **CC-BY 4.0**: redistribuir é permitido

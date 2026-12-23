@@ -24,6 +24,7 @@ import 'package:zywny_comum/render/layout_options.dart';
 import 'package:zywny_comum/render/score_renderer.dart';
 
 import '../diag/diag_log.dart';
+import 'articulacao.dart';
 import 'visualizador_estado.dart';
 
 /// Abre o motor de som. Injetável para os testes (que não têm áudio).
@@ -182,7 +183,7 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
     scoreCubit.attachDocument(doc);
     final temTimemap = doc.timemap?.isNotEmpty ?? false;
     if (temTimemap) {
-      _track = PerformanceTrack.fromDocument(doc);
+      _track = PerformanceTrack.fromDocument(comStaccatoNoSom(doc));
       final player = ScorePlayer(
         document: doc,
         controller: scoreCubit,

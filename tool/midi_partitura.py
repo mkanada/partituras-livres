@@ -348,6 +348,7 @@ class Partitura:
     esquerda: Pauta
     armadura: int = 0  # nº de sustenidos (negativo = bemóis), por escolher_armadura
     menor: bool = False
+    staccatos: frozenset = frozenset()  # (mão, altura, início) das notas com ponto
 
     def vozes_max(self) -> tuple[int, int]:
         """(máximo de vozes na direita, na esquerda)."""
@@ -647,8 +648,95 @@ def _voz(numero: int, sons, c: Compasso) -> Voz:
     return Voz(numero, [parte for e in eventos for parte in _em_figuras(e)])
 
 
-def atribuir(notas, midi: Midi) -> Partitura:
-    """Mãos, vozes e pausas. `notas` é a saída de `limpar(midi)`.
+# Nota mais curta que isto, com silêncio depois, é um toque destacado. A colcheia exata seguida de
+# pausa só é destacada quando se repete em tempos seguidos (`_colcheias_destacadas`): nos pares
+# com partitura real, a isolada é colcheia e pausa mesmo.
+LIMITE_DESTACADA = Fraction(9, 20)
+SEMICOLCHEIA = Fraction(1, 4)
+COLCHEIA = Fraction(1, 2)
+COLCHEIA_PONTUADA = Fraction(3, 4)
+COLCHEIA_DE_TERCINA = Fraction(1, 3)
+STACCATO_ATE = Fraction(7, 10)  # acima disto a nota quase enche a figura: sem ponto
+
+
+def _figura_destacada(ini: Fraction, dur: Fraction, livre: Fraction,
+                      c: Compasso) -> Fraction | None:
+    """Figura que a partitura real usa para a nota curta com silêncio até a próxima da mesma mão
+    (`livre`, contado do início dela), ou None para deixar a nota como está.
+
+    As regras saíram de 27 peças do piano-midi.de comparadas com a partitura real: até a
+    semicolcheia vira colcheia, também quando sobra pausa; 3/8 de semínima com um tempo livre vira
+    semínima. A figura começa na divisão dela e não passa da próxima nota nem da barra.
+    """
+    livre = min(livre, c.fim - ini)
+    if dur >= LIMITE_DESTACADA or livre <= dur:
+        return None
+    pos = ini - c.inicio
+    if livre in (COLCHEIA_DE_TERCINA, COLCHEIA_PONTUADA):
+        cabe = dur <= livre * STACCATO_ATE and pos % 1 + livre <= 1
+        return livre if cabe else None
+    if pos % COLCHEIA != 0 or livre < COLCHEIA:
+        return None
+    if dur > SEMICOLCHEIA and livre >= 1 and pos % 1 == 0:
+        return Fraction(1)
+    return COLCHEIA
+
+
+def _colcheias_destacadas(eventos, inicios) -> set[Fraction]:
+    """Inícios das colcheias seguidas de pausa de colcheia, em dois ou mais tempos seguidos: na
+    partitura real, em geral são semínimas com ponto."""
+    colcheias = {ini for _, ini, dur in eventos if dur == COLCHEIA}
+    outras = {ini for _, ini, dur in eventos if dur != COLCHEIA}
+    proxima = dict(zip(inicios, inicios[1:]))
+    sos = {i for i in colcheias - outras if proxima.get(i, i + 1) >= i + 1}
+    return {i for i in sos if i + 1 in sos or i - 1 in sos}
+
+
+def _destacar(eventos, compassos: list[Compasso]):
+    """(eventos, {(altura, início)} das notas com ponto) de uma mão: a nota curta seguida de
+    silêncio ganha a figura cheia e o staccato, nos compassos em que isso não aumenta o número de
+    notas e pausas escritas."""
+    inicios = sorted({ini for _, ini, _ in eventos})
+    tocadas = {(ini, dur) for _, ini, dur in eventos}
+    repetidas = _colcheias_destacadas(eventos, inicios)
+    barras = [c.inicio for c in compassos]
+    por_compasso = [([], [], set()) for _ in compassos]  # (como estava, destacado, pontos)
+    for alturas, ini, dur in eventos:
+        k = max(0, bisect.bisect_right(barras, ini) - 1)
+        antes, depois, pontos = por_compasso[k]
+        antes.append((alturas, ini, dur))
+        j = bisect.bisect_right(inicios, ini)
+        proxima = inicios[j] if j < len(inicios) else compassos[k].fim
+        figura = None
+        c = compassos[k]
+        if ini in repetidas and (ini - c.inicio) % 1 == 0 and ini + 1 <= c.fim:
+            figura = Fraction(1)
+        # A última de quatro ou mais notas iguais e seguidas soa como as outras: não é destacada.
+        elif not all((ini - n * dur, dur) in tocadas for n in (1, 2, 3)):
+            figura = _figura_destacada(ini, dur, proxima - ini, c)
+        depois.append((alturas, ini, figura or dur))
+        if figura and dur <= figura * STACCATO_ATE:
+            pontos.update((a, ini) for a in alturas)
+    saida, marcas = [], set()
+    for c, (antes, depois, pontos) in zip(compassos, por_compasso):
+        if antes == depois:
+            saida += antes
+            continue
+        novos = _juntar_mesma_nota(depois)
+        figuras = [_figuras_das_vozes(_vozes_do_compasso(sons, c), c) for sons in (
+            [Som(alt, ini, min(dur, c.fim - ini)) for alt, ini, dur in lista]
+            for lista in (antes, novos))]
+        if figuras[1] <= figuras[0]:
+            saida += novos
+            marcas |= pontos
+        else:
+            saida += antes
+    return saida, marcas
+
+
+def atribuir(notas, midi: Midi, staccato: bool = False) -> Partitura:
+    """Mãos, vozes e pausas. `notas` é a saída de `limpar(midi)`. Com `staccato`, a nota curta
+    seguida de silêncio vira figura cheia com ponto (`_destacar`).
 
     Duas faixas com "right" e "left" no nome (ou, sem nome, a de média mais aguda é a direita)
     dividem as mãos por faixa. Outros casos dividem por altura: acima de 62 direita, abaixo de
@@ -658,14 +746,19 @@ def atribuir(notas, midi: Midi) -> Partitura:
     compassos = _compassos(midi, fim)
     eventos = _eventos_por_mao(notas, midi)
     pautas = {}
+    pontos = set()
     for mao in MAOS:
+        if staccato:
+            eventos[mao], marcas = _destacar(eventos[mao], compassos)
+            pontos |= {(mao, altura, ini) for altura, ini in marcas}
         por_compasso = _recortar(eventos[mao], compassos)
         vozes_por_compasso = []
         for c, sons in zip(compassos, por_compasso):
             vozes = _vozes_do_compasso(sons, c)
             vozes_por_compasso.append([_voz(k + 1, v, c) for k, v in enumerate(vozes)])
         pautas[mao] = Pauta(mao, vozes_por_compasso)
-    return Partitura(compassos, pautas["direita"], pautas["esquerda"])
+    return Partitura(compassos, pautas["direita"], pautas["esquerda"],
+                     staccatos=frozenset(pontos))
 
 
 # --- Passo 04: clave, armadura e grafia ---------------------------------------------------
@@ -810,9 +903,10 @@ def escolher_armadura(partitura: Partitura, midi: Midi) -> None:
 
 # --- Passo 05: MusicXML e MXL -------------------------------------------------------------
 
-def _elemento(e, armadura: int, menor: bool, anterior: int | None):
-    """Nota, acorde ou pausa do music21 para um evento. `anterior`: altura da nota anterior da voz."""
-    from music21 import chord, duration, note, pitch, tie
+def _elemento(e, armadura: int, menor: bool, anterior: int | None, ponto: bool = False):
+    """Nota, acorde ou pausa do music21 para um evento. `anterior`: altura da nota anterior da voz.
+    `ponto`: com staccato."""
+    from music21 import articulations, chord, duration, note, pitch, tie
 
     dur = duration.Duration(e.duracao)
     if isinstance(e, Pausa):
@@ -827,6 +921,8 @@ def _elemento(e, armadura: int, menor: bool, anterior: int | None):
         nomes.append(pitch.Pitch(f"{letra}{sinal}{oitava}"))
     el = note.Note(nomes[0]) if len(nomes) == 1 else chord.Chord(nomes)
     el.duration = dur
+    if ponto:
+        el.articulations.append(articulations.Staccato())
     # ligadura por altura: cada nota do acorde leva a sua (a ordem de el.notes é a de nomes)
     for nota, altura in zip([el] if len(nomes) == 1 else el.notes, e.alturas):
         antes, depois = altura in e.ligadas_antes, altura in e.ligadas_depois
@@ -836,6 +932,13 @@ def _elemento(e, armadura: int, menor: bool, anterior: int | None):
             nota.tie = tie.Tie("stop")
         elif depois:
             nota.tie = tie.Tie("start")
+    # O music21 funde três tercinas iguais se `el.tie` existe, e num acorde basta uma nota ligada
+    # para isso: as outras perderiam o ataque. Com a figura dada como escolhida, ele não funde.
+    alturas = set(e.alturas)
+    if any(ligadas and not alturas <= set(ligadas)
+           for ligadas in (e.ligadas_antes, e.ligadas_depois)):
+        _ = el.duration.components  # calcula a figura antes de travá-la
+        el.duration.expressionIsInferred = False
     return el
 
 
@@ -871,8 +974,11 @@ def para_musicxml(partitura: Partitura):
                 v = stream.Voice(id=voz.numero)
                 anterior = None
                 for e in voz.eventos:
-                    v.insert(e.inicio - c.inicio,
-                             _elemento(e, partitura.armadura, partitura.menor, anterior))
+                    ponto = (isinstance(e, Som) and not e.ligadas_antes and not e.ligadas_depois
+                             and all((pauta.nome, a, e.inicio) in partitura.staccatos
+                                     for a in e.alturas))
+                    v.insert(e.inicio - c.inicio, _elemento(
+                        e, partitura.armadura, partitura.menor, anterior, ponto))
                     if isinstance(e, Som):
                         anterior = min(e.alturas)
                 m.insert(0, v)
@@ -903,8 +1009,10 @@ def _gravar_mxl(xml: str, caminho_mxl: str, nome: str) -> None:
         z.writestr(f"{nome}.musicxml", xml.encode("utf-8"))
 
 
-def converter(entrada, saida_dir) -> dict:
-    """Grava `<nome>.musicxml` e `<nome>.mxl` de um MIDI em `saida_dir`.
+def converter(entrada, saida_dir, staccato: bool = False, prefixo: str = "") -> dict:
+    """Grava `<prefixo><nome>.musicxml` e `.mxl` de um MIDI em `saida_dir`. Com `staccato`, a nota
+    curta seguida de silêncio vira figura cheia com ponto; sem ele, as durações são as do MIDI (é
+    a versão que a régua mede).
 
     Devolve `notas_midi` (notas lidas), `notas_xml` (cabeças de nota escritas, ligadas inclusive),
     `segundos`, `tamanho_kb` (do .musicxml), `grade` (passo da grade, ex.: "1/24") e `vozes_max`
@@ -913,14 +1021,14 @@ def converter(entrada, saida_dir) -> dict:
     inicio = time.perf_counter()
     try:
         midi = ler_midi(entrada)
-        partitura = atribuir(limpar(midi), midi)
+        partitura = atribuir(limpar(midi), midi, staccato)
         if not partitura.compassos:
             raise ValueError("MIDI sem compassos")
         escolher_claves(partitura)
         escolher_armadura(partitura, midi)
         sc = para_musicxml(partitura)
         os.makedirs(saida_dir, exist_ok=True)
-        nome = os.path.splitext(os.path.basename(entrada))[0]
+        nome = prefixo + os.path.splitext(os.path.basename(entrada))[0]
         caminho_xml = os.path.join(saida_dir, nome + ".musicxml")
         sc.write("musicxml", fp=caminho_xml)
         with open(caminho_xml, encoding="utf-8") as fh:
@@ -936,6 +1044,7 @@ def converter(entrada, saida_dir) -> dict:
             "tamanho_kb": round(os.path.getsize(caminho_xml) / 1024, 1),
             "grade": str(passo),
             "vozes_max": max(partitura.vozes_max()),
+            "staccatos": xml.count("<staccato"),
         }
     except Exception as erro:  # um MIDI ruim não derruba o lote
         return {"erro": f"{type(erro).__name__}: {erro}"}

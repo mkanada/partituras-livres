@@ -20,8 +20,10 @@ conferir   (passo 11) OUT é o dados-v4: confere o index.sqlite, as contagens po
            Mutopia iguais às do dist/index.sqlite), as piano-midi.de contra o pianomidi.csv e
            5 obras lidas por faixa das fatias (CRC32 e conteúdo). Sai com OK ou com erro.
 
-O XML sai em dois nomes: `<arquivo>.mxl` (chpn-p19.mxl), que regua/medir.py e
-tool/midi_partitura_comparar.py acham pelo nome do MIDI, e `pm-<arquivo>.mxl` (o `id` do CSV).
+O XML sai em duas versões: `<arquivo>.mxl` (chpn-p19.mxl), com as durações do MIDI, que
+regua/medir.py e tool/midi_partitura_comparar.py acham pelo nome do MIDI, e `pm-<arquivo>.mxl` (o
+`id` do CSV), a do catálogo, em que a nota curta seguida de silêncio vira figura cheia com
+staccato (D22). As duas têm os mesmos ataques, ou a peça sai com erro.
 
 Filtro de peças (decisão do arquiteto após a parada no 07): sem `*_format*.mid` (todas, inclusive
 _format4, _format5 e scn68_12_format) e sem `bk_xmas*`: 332 peças.
@@ -41,8 +43,10 @@ import re
 import shutil
 import sqlite3
 import sys
+import xml.etree.ElementTree as ET
 import zipfile
 import zlib
+from fractions import Fraction
 from pathlib import Path
 
 TOOL = Path(__file__).resolve().parent
@@ -59,6 +63,7 @@ URL = "http://www.piano-midi.de/"
 ATRIBUICAO = "Bernd Krueger, piano-midi.de, CC BY-SA 3.0 DE. Partitura gerada automaticamente do MIDI."
 FIDELIDADE_MINIMA = 0.95  # o mesmo LIMITE_ACEITE de regua/medir.py
 LIMITE_FUSAS = 1000  # mais que isso é execução humana (decisão do arquiteto, passo 07)
+PASSO = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 CAMPOS_REGUA = ("compassos_fechados", "clave_ok", "armadura_igual_meta", "vozes_max_2")
 COLUNAS_CSV = ["id", "arquivo", "titulo", "compositor", "compassos", "notas",
                "licenca", "fonte", "url", "atribuicao"]
@@ -134,23 +139,56 @@ def lista(src: Path, out: Path) -> int:
 
 # ---------------------------------------------------------------- converter
 
+def ataques(xml: bytes) -> list[tuple]:
+    """(compasso, início, altura MIDI) de cada nota atacada, sem a continuação das ligaduras."""
+    saida, divisoes = [], 1
+    for parte in ET.fromstring(xml).iter("part"):
+        for n, medida in enumerate(parte.iter("measure")):
+            t = inicio = 0
+            for el in medida:
+                dur = int(el.findtext("duration", "0"))
+                if el.tag == "attributes":
+                    divisoes = int(el.findtext("divisions", "0")) or divisoes
+                elif el.tag == "backup":
+                    t -= dur
+                elif el.tag == "forward":
+                    t += dur
+                elif el.tag == "note":
+                    if el.find("chord") is None:
+                        inicio, t = t, t + dur
+                    p = el.find("pitch")
+                    if p is not None and all(x.get("type") != "stop" for x in el.iter("tie")):
+                        altura = (12 * (int(p.findtext("octave")) + 1) + PASSO[p.findtext("step")]
+                                  + int(float(p.findtext("alter", "0"))))
+                        saida.append((n, Fraction(inicio, divisoes), altura))
+    return sorted(saida)
+
+
 def _converter_um(tarefa):
     import midi_partitura  # music21 e mido: venv do piloto
 
     arquivo, src, out = tarefa
     origem = Path(src) / f"{arquivo}.mid"
-    r = midi_partitura.converter(str(origem), str(out / "mxl"))
+    mxl = out / "mxl"
+    r = midi_partitura.converter(str(origem), str(mxl))
     if "erro" not in r:
+        final = midi_partitura.converter(str(origem), str(mxl), staccato=True, prefixo="pm-")
+        if "erro" in final:
+            return {"arquivo": arquivo, **final}
+        nome = id_de(arquivo)
+        if (ataques((mxl / f"{arquivo}.musicxml").read_bytes())
+                != ataques((mxl / f"{nome}.musicxml").read_bytes())):
+            return {"arquivo": arquivo, "erro": "o staccato mudou o ataque de alguma nota"}
+        r["staccatos"] = final["staccatos"]
         shutil.copyfile(origem, out / "mid" / f"{arquivo}.mid")
-        shutil.copyfile(out / "mxl" / f"{arquivo}.mxl", out / "mxl" / f"{id_de(arquivo)}.mxl")
     return {"arquivo": arquivo, **r}
 
 
-def converter(src: Path, out: Path, processos: int = 4) -> dict:
+def converter(src: Path, out: Path, processos: int = 4, refazer: bool = False) -> dict:
     (out / "mxl").mkdir(parents=True, exist_ok=True)
     (out / "mid").mkdir(parents=True, exist_ok=True)
     feitas = {}
-    for linha in ler_csv(out / "_resultado.csv"):
+    for linha in [] if refazer else ler_csv(out / "_resultado.csv"):
         a = linha["arquivo"]
         if (not linha.get("erro") and (out / "mxl" / f"{a}.mxl").is_file()
                 and (out / "mxl" / f"{id_de(a)}.mxl").is_file()
@@ -367,6 +405,7 @@ def main(argv=None) -> int:
     p_conv.add_argument("--src", type=Path, default=SRC_PADRAO)
     p_conv.add_argument("--out", type=Path, required=True)
     p_conv.add_argument("--processos", type=int, default=4)
+    p_conv.add_argument("--refazer", action="store_true", help="converte de novo as já feitas")
     p_adm = sub.add_parser("admitir", help="aplica a régua e grava o CSV das aceitas")
     p_adm.add_argument("--src", type=Path, default=SRC_PADRAO)
     p_adm.add_argument("--out", type=Path, required=True)
@@ -380,7 +419,7 @@ def main(argv=None) -> int:
     if a.cmd == "lista":
         print(f"lista: {lista(a.src, a.out)} peças em {a.out / 'lista.csv'}")
     elif a.cmd == "converter":
-        r = converter(a.src, a.out, a.processos)
+        r = converter(a.src, a.out, a.processos, a.refazer)
         print(f"converter: {r['convertidas']} de {r['pecas']} convertidas, {r['erros']} com erro")
     elif a.cmd == "xml":
         gravados, erros = xml(a.out)

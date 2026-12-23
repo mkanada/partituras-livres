@@ -7,9 +7,12 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:partituras_livres/viewer/articulacao.dart';
 import 'package:partituras_livres/viewer/visualizador_cubit.dart';
 import 'package:partituras_livres/viewer/visualizador_estado.dart';
 import 'package:path/path.dart' as p;
+import 'package:score_bridge/score_bridge.dart';
+import 'package:zywny_audio/performance_track.dart';
 import 'package:zywny_audio/silent_sound_engine.dart';
 import 'package:zywny_audio/sound_engine.dart';
 import 'package:zywny_clock/zywny_clock.dart';
@@ -109,6 +112,44 @@ void main() {
           expect(cubit.state.tocando, isTrue);
         },
       );
+
+      test('staccato encurta o som, nas duas passagens da repetição', () async {
+        final cubit = _criar(_fixture('staccato.mxl'));
+        addTearDown(cubit.close);
+        await _abrir(cubit, _caixaEmPe);
+
+        final doc = cubit.documento!;
+        List<double> duracoes(VsbDocument d) => [
+          for (final e in PerformanceTrack.fromDocument(d).events)
+            (e.offMs - e.onMs).roundToDouble(),
+        ];
+        final antes = duracoes(doc);
+        final depois = duracoes(comStaccatoNoSom(doc));
+        // 120 por minuto: semínima de 500 ms. Dó com ponto, Ré sem nada, Mi com
+        // cunha, Fá com ponto e tenuto; acorde com ponto; Sol ligado; Lá.
+        const compassos = [250, 500, 125, 375, 250, 250, 1000, 500];
+        expect(antes, [
+          for (var i = 0; i < 2; i++) ...[
+            500,
+            500,
+            500,
+            500,
+            500,
+            500,
+            1000,
+            500,
+          ],
+        ]);
+        expect(depois, [...compassos, ...compassos]);
+      });
+
+      test('sem staccato, o documento do som é o mesmo', () async {
+        final cubit = _criar(_fixture('minueto_petzold.mxl'));
+        addTearDown(cubit.close);
+        await _abrir(cubit, _caixaEmPe);
+        final doc = cubit.documento!;
+        expect(comStaccatoNoSom(doc), same(doc));
+      });
 
       test('MXL corrompido vira erro, sem travar', () async {
         final cubit = _criar(_fixture('corrompido.mxl'));
