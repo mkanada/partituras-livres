@@ -536,6 +536,12 @@ abstract class AppLocalizations {
   /// **'Could not download: {erro}'**
   String baixarErro(Object erro);
 
+  /// No description provided for @salvasAtualizadas.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 downloaded score was updated to the corrected version} other{{count} downloaded scores were updated to the corrected version}}'**
+  String salvasAtualizadas(int count);
+
   /// No description provided for @baixarObrasN.
   ///
   /// In en, this message translates to:

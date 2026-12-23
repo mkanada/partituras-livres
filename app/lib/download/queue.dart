@@ -85,6 +85,7 @@ class FilaDownload {
   final Queue<int> _pendentes = Queue<int>();
   final Set<int> _emCurso = <int>{};
   Future<void>? _execucao;
+  Future<int>? _atualizacao;
   bool _parando = false;
 
   final StreamController<void> _mudou = StreamController<void>.broadcast();
@@ -309,6 +310,154 @@ CREATE TABLE fila (
     _mudou.add(null);
   }
 
+  /// Baixa de novo os arquivos salvos que mudaram no catálogo (partitura
+  /// corrigida) e devolve quantas obras foram atualizadas.
+  ///
+  /// A versão de um arquivo é o CRC-32 dele: a fila guarda o do que foi baixado
+  /// e o catálogo traz o atual. O arquivo antigo continua valendo até o novo
+  /// chegar inteiro. Se um download falhar, para ali; a próxima abertura do app
+  /// tenta de novo.
+  Future<int> atualizarSalvos({
+    required Future<List<Work>> Function(Iterable<int> ids) buscarObras,
+    required Manifest manifest,
+  }) => _atualizacao ??= _atualizarSalvos(
+    buscarObras,
+    manifest,
+  ).whenComplete(() => _atualizacao = null);
+
+  Future<int> _atualizarSalvos(
+    Future<List<Work>> Function(Iterable<int> ids) buscarObras,
+    Manifest manifest,
+  ) async {
+    _parando = false;
+    final linhas = await _db.query(
+      'fila',
+      where: 'situacao = ?',
+      whereArgs: [Situacao.ok.name],
+      orderBy: 'id',
+    );
+    if (linhas.isEmpty) return 0;
+    final obras = {
+      for (final o in await buscarObras(linhas.map((l) => l['obra_id'] as int)))
+        o.id: o,
+    };
+    // Versões antigas do app davam o mesmo nome a obras diferentes do Mutopia:
+    // só a última baixada ficou no arquivo, então todas são baixadas de novo.
+    final usos = <String, int>{};
+    for (final l in linhas) {
+      final n = (l['nome'] as String).toLowerCase();
+      usos[n] = (usos[n] ?? 0) + 1;
+    }
+    final atualizadas = <int>{};
+    for (final l in linhas) {
+      if (_parando) break;
+      final obra = obras[l['obra_id'] as int];
+      final nome = l['nome'] as String;
+      final tipo = l['tipo'] as String;
+      final arq = tipo == 'mxl' ? obra?.mxl : obra?.mid;
+      if (obra == null || arq == null || !_mesmaObra(nome, obra.hash)) continue;
+      final repetido = usos[nome.toLowerCase()]! > 1;
+      if (arq.crc == l['crc'] && arq.len == l['tamanho'] && !repetido) continue;
+      final id = l['id'] as int;
+      if (!_emCurso.add(id)) continue;
+      try {
+        final existe = await _db.query(
+          'fila',
+          columns: ['id'],
+          where: 'id = ? AND situacao = ?',
+          whereArgs: [id, Situacao.ok.name],
+        );
+        if (existe.isEmpty) continue; // apagada enquanto as outras baixavam
+        await _trocar(l, obra, arq, manifest, novoNome: repetido);
+        atualizadas.add(obra.id);
+      } catch (e) {
+        DiagLog.log('download', 'atualizar $nome falhou: $e');
+        break;
+      } finally {
+        _emCurso.remove(id);
+      }
+    }
+    if (atualizadas.isNotEmpty) {
+      DiagLog.log('download', '${atualizadas.length} obras atualizadas');
+      _mudou.add(null);
+    }
+    return atualizadas.length;
+  }
+
+  /// O nome termina com o começo do hash da obra (ver [nomeLegivel]).
+  static bool _mesmaObra(String nome, String hash) {
+    final base = p.basenameWithoutExtension(nome);
+    final i = base.lastIndexOf('__');
+    return i >= 0 && hash.startsWith(base.substring(i + 2));
+  }
+
+  /// Baixa a versão atual de um arquivo salvo e põe no lugar da antiga.
+  Future<void> _trocar(
+    Map<String, Object?> linha,
+    Work obra,
+    Arquivo arq,
+    Manifest manifest, {
+    required bool novoNome,
+  }) async {
+    final tipo = linha['tipo'] as String;
+    final antigo = linha['nome'] as String;
+    final nome = novoNome
+        ? nomeLegivel(
+            composerDisplay: obra.composerDisplay,
+            song: obra.song,
+            hash: obra.hash,
+            ext: tipo,
+          )
+        : antigo;
+    final url = _urlDaFatia(manifest, tipo, arq.shard);
+    final caminho = p.join(dirDestino, nome);
+    await _fetcher.baixar(
+      Trecho(url: url, inicio: arq.off, tamanho: arq.len, crc: arq.crc),
+      caminho,
+    );
+    final salvo = _destino == null
+        ? null
+        : await _destino.salvar(caminho, nome, mimeDoTipo(tipo));
+    await _db.update(
+      'fila',
+      {
+        'nome': nome,
+        'url': url.toString(),
+        'inicio': arq.off,
+        'tamanho': arq.len,
+        'crc': arq.crc,
+        'destino': salvo,
+      },
+      where: 'id = ?',
+      whereArgs: [linha['id']],
+    );
+
+    // A cópia antiga só sai se nenhuma outra linha ainda aponta para ela. Se
+    // não der para apagar, sobra um arquivo, mas a versão nova está salva.
+    final destino = linha['destino'] as String?;
+    if (destino != null && destino != salvo && _destino != null) {
+      if (!await _emUso('destino', destino)) {
+        try {
+          await _destino.apagar(destino);
+        } catch (e) {
+          DiagLog.log('download', 'cópia antiga de $nome não apagada: $e');
+        }
+      }
+    }
+    if (nome != antigo && !await _emUso('nome', antigo)) {
+      final copia = File(p.join(dirDestino, antigo));
+      if (await copia.exists()) await copia.delete();
+    }
+  }
+
+  Future<bool> _emUso(String coluna, String valor) async => (await _db.query(
+    'fila',
+    columns: ['id'],
+    where: '$coluna = ?',
+    whereArgs: [valor],
+    limit: 1,
+  )).isNotEmpty;
+
   /// Os itens com erro voltam para a fila; chame [iniciar] depois.
   Future<int> tentarDeNovo() async {
     final n = await _db.update(
@@ -325,6 +474,7 @@ CREATE TABLE fila (
   /// (cancelar um download no meio não compensa); o resto fica "aguardando".
   Future<void> pausar() async {
     _parando = true;
+    await _atualizacao;
     await _execucao;
     _pendentes.clear();
     _emCurso.clear();

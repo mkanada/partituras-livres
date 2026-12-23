@@ -408,12 +408,176 @@ void main() {
       await fila.fechar();
     });
 
+    /// Catálogo "novo" em que o MXL da obra 1 foi corrigido (outros bytes).
+    Work corrigida(Work o) {
+      final novo = bytesDeTeste(350, 77);
+      final fatia = catalogo.arquivos[_mxlShard]!;
+      catalogo.arquivos[_mxlShard] = Uint8List.fromList([...fatia, ...novo]);
+      catalogo.conteudo[o.id] = (novo, catalogo.conteudo[o.id]!.$2);
+      return _copia(
+        o,
+        mxl: Arquivo(
+          shard: 0,
+          off: fatia.length,
+          len: novo.length,
+          crc: getCrc32(novo),
+        ),
+      );
+    }
+
+    test(
+      'partitura corrigida no catálogo é baixada de novo, e só ela',
+      () async {
+        final destino = _DestinoFalso();
+        final fila = await abrirComDestino(destino);
+        await fila.adicionar(catalogo.obras.take(3), manifest: manifesto());
+        await fila.iniciar();
+        final antes = (await fila.itens()).firstWhere(
+          (i) => i.obraId == 1 && i.tipo == 'mxl',
+        );
+        final obras = [
+          corrigida(catalogo.obras[0]),
+          ...catalogo.obras.skip(1).take(2),
+        ];
+        servidor.pedidos.clear();
+
+        Future<int> atualizar() => fila.atualizarSalvos(
+          buscarObras: (_) async => obras,
+          manifest: manifesto(),
+        );
+        expect(await atualizar(), 1);
+
+        final depois = (await fila.itens()).firstWhere((i) => i.id == antes.id);
+        expect(servidor.pedidos.length, 1);
+        expect(depois.situacao, Situacao.ok);
+        expect(depois.caminho, antes.caminho);
+        expect(
+          await File(depois.caminho).readAsBytes(),
+          catalogo.conteudo[1]!.$1,
+        );
+        expect(depois.destino, isNot(antes.destino));
+        expect(destino.apagados, [antes.destino]);
+        // Já está na versão atual: não baixa outra vez.
+        expect(await atualizar(), 0);
+        expect(servidor.pedidos.length, 1);
+        await fila.fechar();
+      },
+    );
+
+    test('sem rede, a versão antiga continua salva e tenta depois', () async {
+      final fila = await abrir();
+      await fila.adicionar(catalogo.obras.take(1), manifest: manifesto());
+      await fila.iniciar();
+      final velho = catalogo.conteudo[1]!.$1;
+      final obras = [corrigida(catalogo.obras[0])];
+      Future<int> atualizar() => fila.atualizarSalvos(
+        buscarObras: (_) async => obras,
+        manifest: manifesto(),
+      );
+      servidor.regra = (req, _) async {
+        req.response.statusCode = 503;
+        await req.response.close();
+        return true;
+      };
+      expect(await atualizar(), 0);
+      final item = (await fila.itens()).firstWhere((i) => i.tipo == 'mxl');
+      expect(item.situacao, Situacao.ok);
+      expect(await File(item.caminho).readAsBytes(), velho);
+
+      servidor.regra = null;
+      expect(await atualizar(), 1);
+      expect(await File(item.caminho).readAsBytes(), catalogo.conteudo[1]!.$1);
+      await fila.fechar();
+    });
+
+    test('id que agora é de outra obra não troca o arquivo', () async {
+      final fila = await abrir();
+      await fila.adicionar(catalogo.obras.take(1), manifest: manifesto());
+      await fila.iniciar();
+      final outra = _copia(corrigida(catalogo.obras[0]), hash: 'QmOUTRA0abc');
+      expect(
+        await fila.atualizarSalvos(
+          buscarObras: (_) async => [outra],
+          manifest: manifesto(),
+        ),
+        0,
+      );
+      await fila.fechar();
+    });
+
+    test('arquivos que dividiam o mesmo nome ganham um cada', () async {
+      final obras = [
+        for (var i = 0; i < 2; i++)
+          _copia(catalogo.obras[i], hash: 'mutopia-99-${i + 1}', song: 'Suíte'),
+      ];
+      final iguais = [for (final o in obras) _copia(o, composer: 'Bach')];
+      final fila = await abrir();
+      await fila.adicionar(iguais, manifest: manifesto(), mid: false);
+      await fila.iniciar();
+      // Como uma versão antiga do app deixou: as duas linhas no mesmo arquivo.
+      const velho = 'Bach - Suíte__mutopia-.mxl';
+      final itens = await fila.itens();
+      await File(itens[0].caminho).delete();
+      await File(itens[1].caminho).rename(p.join(pastaBaixados, velho));
+      await fila.fechar();
+      final db = await openDatabase(banco);
+      await db.update('fila', {'nome': velho});
+      await db.close();
+
+      final reaberta = await abrir();
+      expect(
+        await reaberta.atualizarSalvos(
+          buscarObras: (_) async => iguais,
+          manifest: manifesto(),
+        ),
+        2,
+      );
+      final novos = await reaberta.itens();
+      expect(novos.map((i) => p.basename(i.caminho)), [
+        'Bach - Suíte__mutopia-99-1.mxl',
+        'Bach - Suíte__mutopia-99-2.mxl',
+      ]);
+      for (final i in novos) {
+        expect(
+          await File(i.caminho).readAsBytes(),
+          catalogo.conteudo[i.obraId]!.$1,
+        );
+      }
+      expect(await File(p.join(pastaBaixados, velho)).exists(), isFalse);
+      await reaberta.fechar();
+    });
+
     test('mimeDoTipo: MXL e MIDI', () {
       expect(mimeDoTipo('mxl'), 'application/vnd.recordare.musicxml');
       expect(mimeDoTipo('mid'), 'audio/midi');
     });
   });
 }
+
+Work _copia(
+  Work o, {
+  String? hash,
+  String? song,
+  String? composer,
+  Arquivo? mxl,
+}) => Work(
+  id: o.id,
+  hash: hash ?? o.hash,
+  song: song ?? o.song,
+  title: o.title,
+  composer: composer ?? o.composer,
+  artist: o.artist,
+  genres: o.genres,
+  rating: o.rating,
+  nRatings: o.nRatings,
+  nViews: o.nViews,
+  isDedup: o.isDedup,
+  license: o.license,
+  level: o.level,
+  levelWhy: o.levelWhy,
+  mxl: mxl ?? o.mxl,
+  mid: o.mid,
+);
 
 class _Salvo {
   _Salvo(this.caminho, this.nome, this.mime, this.destino);

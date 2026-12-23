@@ -276,6 +276,18 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String salvasAtualizadas(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count partituras baixadas foram atualizadas para a versão corrigida',
+      one: '1 partitura baixada foi atualizada para a versão corrigida',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String baixarObrasN(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

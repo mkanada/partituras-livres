@@ -28,6 +28,28 @@ class CascaPrincipal extends StatefulWidget {
 class _CascaPrincipalState extends State<CascaPrincipal> {
   int _aba = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    widget.estado.salvasAtualizadas.addListener(_avisarAtualizadas);
+  }
+
+  @override
+  void dispose() {
+    widget.estado.salvasAtualizadas.removeListener(_avisarAtualizadas);
+    super.dispose();
+  }
+
+  void _avisarAtualizadas() {
+    if (!mounted) return;
+    final n = widget.estado.salvasAtualizadas.value;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.of(context).salvasAtualizadas(n)),
+      ),
+    );
+  }
+
   void _irPara(int aba) => setState(() => _aba = aba);
 
   @override

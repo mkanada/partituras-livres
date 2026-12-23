@@ -138,6 +138,14 @@
   "jaNaFila": "Esta obra já está nos downloads.",
   "baixandoObra": "Baixando {titulo}...",
   "baixarErro": "Não foi possível baixar: {erro}",
+  "salvasAtualizadas": "{count, plural, =1{1 partitura baixada foi atualizada para a versão corrigida} other{{count} partituras baixadas foram atualizadas para a versão corrigida}}",
+  "@salvasAtualizadas": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "baixarObrasN": "{count, plural, =1{1 obra foi para os downloads} other{{count} obras foram para os downloads}}",
   "@baixarObrasN": {
     "placeholders": {

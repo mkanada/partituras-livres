@@ -22,6 +22,17 @@ void main() {
     expect(a, '(Desconhecido) - Helvic Head__QmbbhLww.mid');
   });
 
+  test('fora do PDMX, o nome leva o identificador inteiro', () {
+    String nome(String hash) => nomeLegivel(
+      composerDisplay: 'J. S. Bach',
+      song: 'Menuet',
+      hash: hash,
+      ext: 'mxl',
+    );
+    expect(nome('mutopia-74'), 'J. S. Bach - Menuet__mutopia-74.mxl');
+    expect(nome('mutopia-75'), isNot(nome('mutopia-74')));
+  });
+
   test('nome longo é cortado em 100 caracteres; vazio vira "partitura"', () {
     final longo = nomeLegivel(
       composerDisplay: 'A' * 150,

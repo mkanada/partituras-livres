@@ -387,6 +387,23 @@ class Catalog {
     }, resumo: (lista) => '${lista.length} grupos');
   }
 
+  /// As obras com estes ids; os que não existem ficam de fora.
+  Future<List<Work>> worksByIds(Iterable<int> ids) async {
+    final todos = ids.toSet().toList();
+    final obras = <Work>[];
+    // Em lotes: o SQLite do Android aceita até 999 parâmetros por consulta.
+    for (var i = 0; i < todos.length; i += 500) {
+      final lote = todos.skip(i).take(500).toList();
+      final linhas = await _db.query(
+        'works',
+        where: 'id IN (${List.filled(lote.length, '?').join(',')})',
+        whereArgs: lote,
+      );
+      obras.addAll(linhas.map(Work.fromRow));
+    }
+    return obras;
+  }
+
   /// Todas as obras, lidas uma vez e guardadas.
   Future<List<_Entrada>> _carregarTodas() async {
     if (_todas != null) return _todas!;

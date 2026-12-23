@@ -8,6 +8,7 @@ import '../catalog/catalog.dart';
 import '../diag/diag_log.dart';
 import '../download/abrir_fila.dart';
 import '../download/queue.dart';
+import '../remote/manifest.dart';
 
 /// Etapa de abertura do catálogo, para a tela inicial.
 enum FaseCatalogo { preparando, baixando, atualizando, pronto, erro }
@@ -120,6 +121,9 @@ class EstadoApp extends ChangeNotifier {
   /// IDs das obras que já têm arquivo na fila (para marcar nas listas).
   final Set<int> baixadas = {};
 
+  /// Quantas obras salvas foram trocadas pela versão corrigida nesta abertura.
+  final ValueNotifier<int> salvasAtualizadas = ValueNotifier(0);
+
   Future<FilaDownload>? _fila;
   bool _abrindo = false;
 
@@ -166,17 +170,34 @@ class EstadoApp extends ChangeNotifier {
     await antigo?.close();
   }
 
-  /// Versão nova dos dados: baixa em segundo plano e troca o catálogo. Sem rede
-  /// ou sem versão nova, não faz nada.
+  /// Versão nova dos dados: baixa em segundo plano e troca o catálogo. Depois,
+  /// baixa de novo as partituras salvas que mudaram. Sem rede ou sem novidade,
+  /// não faz nada.
   Future<void> _atualizarDepois() async {
     try {
       final nova = await atualizarEmSegundoPlano(
         onProgresso: (r, t) => _progresso(FaseCatalogo.atualizando, r, t),
       );
-      if (nova == null) return;
-      await _definirCatalogo(nova);
+      if (nova != null) await _definirCatalogo(nova);
     } catch (e, pilha) {
       DiagLog.erro('atualizar catálogo', e, pilha);
+    }
+    await atualizarSalvas(manifestParaDownload);
+  }
+
+  /// Troca as partituras salvas que foram corrigidas no catálogo e guarda em
+  /// [salvasAtualizadas] quantas foram, para a tela avisar.
+  Future<void> atualizarSalvas(Future<Manifest> Function() manifest) async {
+    final cat = catalogo;
+    if (cat == null) return;
+    try {
+      final n = await (await fila()).atualizarSalvos(
+        buscarObras: cat.worksByIds,
+        manifest: await manifest(),
+      );
+      if (n > 0) salvasAtualizadas.value = n;
+    } catch (e, pilha) {
+      DiagLog.erro('atualizar partituras salvas', e, pilha);
     }
   }
 
@@ -271,6 +292,7 @@ class EstadoApp extends ChangeNotifier {
   void dispose() {
     catalogo?.close();
     _fila?.then((f) => f.fechar());
+    salvasAtualizadas.dispose();
     super.dispose();
   }
 }

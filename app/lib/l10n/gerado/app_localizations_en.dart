@@ -275,6 +275,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String salvasAtualizadas(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count downloaded scores were updated to the corrected version',
+      one: '1 downloaded score was updated to the corrected version',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String baixarObrasN(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

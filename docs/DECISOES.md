@@ -372,6 +372,24 @@ conversão para MusicXML e a admissão estão em `tool/nifc.py` (ids `nifc-ch-*`
 
 ---
 
+## D23 — Partitura baixada se atualiza sozinha (2026-12-23)
+
+- **Versão:** cada arquivo tem a sua, o CRC-32, que já estava no índice (`mxl_crc`,
+  `mid_crc`) e na fila de downloads do app. Uma correção muda só o CRC das peças
+  corrigidas; não há número de versão para manter à mão, nem mudança no índice.
+- **Atualizar:** ao abrir, depois de checar o catálogo, o app compara os dois e baixa de
+  novo só o que mudou (`FilaDownload.atualizarSalvos`), no app e na pasta pública, e
+  avisa quantas partituras trocou. A versão antiga vale até a nova chegar inteira; sem
+  rede, tenta na próxima abertura. Uma edição feita à mão no arquivo da pasta pública
+  se perde quando aquela peça é corrigida.
+- **Depende do id estável** (`build_index.py --ids`, D22). O app ainda confere o hash no
+  nome do arquivo antes de trocar.
+- **Nome do arquivo:** fora do PDMX leva o identificador inteiro. Com só 8 letras, 168
+  obras (30 grupos, quase todas do Mutopia) dividiam o nome e uma sobrescrevia a outra;
+  as já baixadas assim são baixadas de novo, cada uma no seu arquivo.
+
+---
+
 ## Licença dos dados
 
 O pacote PDMX é distribuído sob **CC-BY 4.0**: redistribuir é permitido

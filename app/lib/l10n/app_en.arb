@@ -138,6 +138,14 @@
   "jaNaFila": "This work is already in downloads.",
   "baixandoObra": "Downloading {titulo}…",
   "baixarErro": "Could not download: {erro}",
+  "salvasAtualizadas": "{count, plural, =1{1 downloaded score was updated to the corrected version} other{{count} downloaded scores were updated to the corrected version}}",
+  "@salvasAtualizadas": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "baixarObrasN": "{count, plural, =1{1 work sent to downloads} other{{count} works sent to downloads}}",
   "@baixarObrasN": {
     "placeholders": {
