@@ -44,6 +44,7 @@ void main() {
 
     expect(find.textContaining('Bernd Krueger'), findsOneWidget);
     expect(find.textContaining('piano-midi.de'), findsOneWidget);
+    expect(find.textContaining('chopinscores.org'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -54,6 +55,7 @@ void main() {
 
     expect(find.textContaining('Bernd Krueger'), findsOneWidget);
     expect(find.textContaining('piano-midi.de'), findsOneWidget);
+    expect(find.textContaining('chopinscores.org'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -164,6 +164,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get filtrosOrigemPianoMidi => 'piano-midi.de';
 
   @override
+  String get filtrosOrigemInstitutoChopin => 'Instituto Chopin';
+
+  @override
   String get filtrosEstrelasDica =>
       'Obras sem avaliação somem quando há um mínimo';
 
@@ -757,6 +760,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get sobrePianoMidi =>
       'Partituras de piano geradas automaticamente a partir dos MIDIs de Bernd Krueger (piano-midi.de), licença CC BY-SA 3.0 DE. Podem ter erros de grafia ou de ritmo.';
+
+  @override
+  String get sobreInstitutoChopin =>
+      'Primeiras edições de Chopin e música polonesa para piano: partituras digitais do Instituto Fryderyk Chopin (chopinscores.org e polishscores.org), licença CC BY 4.0, convertidas de Humdrum para MusicXML.';
 
   @override
   String verPagina(Object atual, Object total) {

@@ -11,6 +11,8 @@ Uso:
          passo 06). Toda obra da lista tem de estar no filtro D1.
 --pianomidi  pasta dist/ com pianomidi.csv e pianomidi/mxl|mid (passo 09):
          as peças do piano-midi.de entram nas mesmas fatias, como pm-*.
+--nifc   pasta dist/ com nifc.csv e nifc/mxl|mid (tool/nifc.py, D21): as do
+         Instituto Chopin, como nifc-*.
 
 Saída:
     mxl-000.zip, mxl-001.zip, ...  fatias de MusicXML; dentro, <hash>.mxl
@@ -269,21 +271,31 @@ def ler_mutopia(pasta: Path) -> dict[str, dict[str, Path]]:
     return extras
 
 
-def ler_pianomidi(pasta: Path) -> dict[str, dict[str, Path]]:
-    """{kind: {id: arquivo}} das peças de `pasta/pianomidi.csv` (passo 07): o arquivo é
-    `pasta/pianomidi/<kind>/<arquivo>.<kind>`; falta de arquivo ou id repetido é erro."""
+def _ler_extras(pasta: Path, fonte: str, coluna: str) -> dict[str, dict[str, Path]]:
+    """{kind: {id: arquivo}} das peças de `pasta/<fonte>.csv`: o arquivo é
+    `pasta/<fonte>/<kind>/<coluna>.<kind>`; falta de arquivo ou id repetido é erro."""
     extras: dict[str, dict[str, Path]] = {kind: {} for kind in KINDS}
-    with open(pasta / "pianomidi.csv", newline="", encoding="utf-8") as f:
+    with open(pasta / f"{fonte}.csv", newline="", encoding="utf-8") as f:
         for linha in csv.DictReader(f):
             for kind in KINDS:
                 ident = linha["id"]
                 if ident in extras[kind]:
-                    raise ValueError(f"id repetido no pianomidi.csv: {ident}")
-                caminho = pasta / "pianomidi" / kind / f"{linha['arquivo']}.{kind}"
+                    raise ValueError(f"id repetido no {fonte}.csv: {ident}")
+                caminho = pasta / fonte / kind / f"{linha[coluna]}.{kind}"
                 if not caminho.is_file():
                     raise ValueError(f"falta {caminho}")
                 extras[kind][ident] = caminho
     return extras
+
+
+def ler_pianomidi(pasta: Path) -> dict[str, dict[str, Path]]:
+    """As peças de `pasta/pianomidi.csv` (passo 07)."""
+    return _ler_extras(pasta, "pianomidi", "arquivo")
+
+
+def ler_nifc(pasta: Path) -> dict[str, dict[str, Path]]:
+    """As peças de `pasta/nifc.csv` (Instituto Chopin, D21)."""
+    return _ler_extras(pasta, "nifc", "id")
 
 
 def _remover_saidas_antigas(out_dir: Path) -> int:
@@ -335,6 +347,11 @@ def main(argv: list[str] | None = None) -> int:
         help="pasta dist/ com as peças do piano-midi.de (passo 09): entram nas "
         "mesmas fatias, com ids pm-*",
     )
+    ap.add_argument(
+        "--nifc",
+        type=Path,
+        help="pasta dist/ com as peças do Instituto Chopin (D21), com ids nifc-*",
+    )
     args = ap.parse_args(argv)
     if args.shard_mb <= 0:
         ap.error("--shard-mb deve ser positivo")
@@ -369,14 +386,19 @@ def main(argv: list[str] | None = None) -> int:
     if args.mutopia is not None:
         extras = ler_mutopia(args.mutopia.expanduser())
         print(f"Mutopia: {len(extras['mxl'])} MXL e {len(extras['mid'])} MIDI")
-    if args.pianomidi is not None:
-        pm = ler_pianomidi(args.pianomidi.expanduser())
+    for nome, pasta, ler in (
+        ("piano-midi.de", args.pianomidi, ler_pianomidi),
+        ("Instituto Chopin", args.nifc, ler_nifc),
+    ):
+        if pasta is None:
+            continue
+        novos = ler(pasta.expanduser())
         for kind in KINDS:
-            repetidos = extras[kind].keys() & pm[kind].keys()
+            repetidos = extras[kind].keys() & novos[kind].keys()
             if repetidos:
-                raise ValueError(f"id do piano-midi.de repete outra fonte: {sorted(repetidos)[0]}")
-            extras[kind] |= pm[kind]
-        print(f"piano-midi.de: {len(pm['mxl'])} MXL e {len(pm['mid'])} MIDI")
+                raise ValueError(f"id do {nome} repete outra fonte: {sorted(repetidos)[0]}")
+            extras[kind] |= novos[kind]
+        print(f"{nome}: {len(novos['mxl'])} MXL e {len(novos['mid'])} MIDI")
 
     limite = int(args.shard_mb * 1024 * 1024)
     linhas: list[tuple] = []

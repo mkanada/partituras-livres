@@ -82,6 +82,22 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('escolher Instituto Chopin e confirmar liga o filtro de origem', (
+    tester,
+  ) async {
+    final estado = EstadoApp();
+    await _abrir(tester, estado);
+
+    await tester.ensureVisible(find.text('Instituto Chopin'));
+    await tester.tap(find.text('Instituto Chopin'));
+    await tester.pump();
+    await tester.tap(find.text('Pronto'));
+    await tester.pumpAndSettle();
+
+    expect(estado.filtro.origem, kOrigemInstitutoChopin);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'o chip da origem piano-midi.de mostra o rótulo e desfaz o filtro',
     (tester) async {

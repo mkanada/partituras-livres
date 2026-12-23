@@ -76,6 +76,8 @@ class TelaSobre extends StatelessWidget {
           Text(l.sobreMutopia),
           const SizedBox(height: 4),
           Text(l.sobrePianoMidi),
+          const SizedBox(height: 4),
+          Text(l.sobreInstitutoChopin),
           const Divider(height: 32),
           Text(l.sobreNivelTitulo, style: tema.textTheme.titleMedium),
           const SizedBox(height: 4),

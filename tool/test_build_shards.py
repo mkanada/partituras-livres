@@ -384,3 +384,16 @@ def test_pianomidi_junto_com_mutopia(pdmx, tmp_path):
     assert rc == 0
     hashes = {e["hash"] for e in _ler_entries(out)}
     assert {"mutopia-4", "pm-alb_esp1"} <= hashes
+
+
+def test_nifc_entra_nas_mesmas_fatias(pdmx, tmp_path):
+    pasta = tmp_path / "fonte"
+    for kind in ("mxl", "mid"):
+        (pasta / "nifc" / kind).mkdir(parents=True)
+        (pasta / "nifc" / kind / f"nifc-ch-1.{kind}").write_bytes(b"dado-" + kind.encode())
+    (pasta / "nifc.csv").write_text("id,titulo\nnifc-ch-1,Mazurka\n", encoding="utf-8")
+    out = tmp_path / "dist"
+    assert bs.main(["--src", str(pdmx), "--out", str(out), "--nifc", str(pasta)]) == 0
+    with open(out / "entries.csv", newline="", encoding="utf-8") as f:
+        kinds = [l["kind"] for l in csv.DictReader(f) if l["hash"] == "nifc-ch-1"]
+    assert sorted(kinds) == ["mid", "mxl"]

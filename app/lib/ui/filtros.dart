@@ -44,12 +44,15 @@ class _FolhaFiltrosState extends State<_FolhaFiltros> {
     (kOrigemPdmx, _pdmx),
     (kOrigemMutopia, _mutopia),
     (kOrigemPianoMidi, _pianoMidi),
+    (kOrigemInstitutoChopin, _institutoChopin),
   ];
 
   static String _todas(AppLocalizations l) => l.filtrosOrigemTodas;
   static String _pdmx(AppLocalizations l) => l.filtrosOrigemPdmx;
   static String _mutopia(AppLocalizations l) => l.filtrosOrigemMutopia;
   static String _pianoMidi(AppLocalizations l) => l.filtrosOrigemPianoMidi;
+  static String _institutoChopin(AppLocalizations l) =>
+      l.filtrosOrigemInstitutoChopin;
 
   static String _padrao(AppLocalizations l) => l.ordemPadrao;
   static String _nome(AppLocalizations l) => l.ordemNome;

@@ -246,7 +246,7 @@ def test_meta_tem_versao_contagens_e_credito(entrada):
     src, out = entrada
     _rodar(src, out, "--base-url", "http://localhost:8080/")
     meta = dict(_banco(out).execute("SELECT key, value FROM meta").fetchall())
-    assert meta["dataset_version"] == "pdmx-v9-piano-3"
+    assert meta["dataset_version"] == "pdmx-v9-piano-5"
     assert meta["works"] == "3"
     assert meta["works_mxl"] == "2"
     assert meta["works_mid"] == "3"
@@ -263,7 +263,7 @@ def test_gz_e_manifest_batem_com_o_banco(entrada):
     assert banco.startswith(b"SQLite format 3\x00")
 
     manifesto = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
-    assert manifesto["dataset_version"] == "pdmx-v9-piano-3"
+    assert manifesto["dataset_version"] == "pdmx-v9-piano-5"
     assert manifesto["index"] == {
         "url": "index.sqlite.gz",
         "sha256": hashlib.sha256(gz.read_bytes()).hexdigest(),
@@ -702,3 +702,16 @@ def test_pianomidi_entra_no_indice_sem_mudar_as_obras_do_pdmx(entrada, tmp_path)
     meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
     assert meta["works"] == "5"
     assert "CC-BY 4.0" in meta["credit"] and "piano-midi.de" in meta["credit"]
+
+
+def test_ler_obras_nifc_tem_fonte_licenca_e_dedup(tmp_path):
+    (tmp_path / "nifc.csv").write_text(
+        "id,titulo,compositor,dedup,licenca,url,atribuicao\n"
+        "n1,Mazurka,Frédéric Chopin,0,cc-by-4.0,https://x/1,NIFC\n"
+        "n2,Walc,Anonymous,1,cc-by-4.0,https://x/2,NIFC\n", encoding="utf-8")
+    fatia = bi.Fatia(0, 0, 1, 1)
+    arquivos = {h: {"mxl": fatia, "mid": fatia} for h in ("n1", "n2")}
+    a, b = bi.ler_obras_nifc(tmp_path, arquivos, {"n1": bi.Nivel(40, "key:1")})
+    assert (a["source"], a["license"], a["is_dedup"], a["level"]) == (
+        "Chopin Institute", "cc-by-4.0", 0, 40)
+    assert (b["is_dedup"], b["level"], b["attribution"]) == (1, None, "NIFC")

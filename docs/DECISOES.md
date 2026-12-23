@@ -313,6 +313,34 @@ MIDI de execução). O conversor está em `tool/midi_partitura.py`, a admissão 
 
 ---
 
+## D21 — Instituto Chopin entra como fonte, convertida por nós (2026-12-22)
+
+O Instituto Fryderyk Chopin publica em Humdrum, com **CC BY 4.0**, as primeiras
+edições de Chopin (chopinscores.org) e música polonesa (polishscores.org). A
+conversão para MusicXML e a admissão estão em `tool/nifc.py` (ids `nifc-ch-*` e
+`nifc-pl-*`, licença `cc-by-4.0`, fonte `Chopin Institute`).
+
+- **Admitidas: 901 obras** de 1.162 convertidas: 182 de Chopin e 719 polonesas.
+  Fica **uma edição por obra** (237 eram outras edições). Fora: 15 que não
+  converteram, 4 com poucas notas na pauta de baixo, 3 por fidelidade, 1 com duas
+  partes e 1 que derruba o Verovio. Obras com orquestra, trio ou dois pianos não
+  entram.
+- **71 já existem em outra fonte** (69 de Chopin): entram com `is_dedup = 0`. São
+  830 obras novas no catálogo.
+- **Fidelidade:** as notas do MusicXML são comparadas compasso a compasso com as do
+  Humdrum; exige alturas ≥ 0,98 e ritmo ≥ 0,95 (medianas 1,0). Todas as admitidas
+  abrem e são desenhadas na `libverovio.so` do app sem quebra
+  (`tool/verovio_seguro.py`).
+- **Limites:** 26 obras ficam sem nível (o medidor não as leu), como 153 do PDMX;
+  o nível tem confiança baixa em 846; o desenho foi comparado a olho só em algumas
+  peças; o rótulo do RISM às vezes é de outra peça, e nesse caso o título vem do
+  número da peça no opus.
+- **CC BY:** a ficha da obra e a tela Sobre citam o Instituto, o endereço de origem
+  e que houve conversão.
+- Dados: `docs/dados-v5.md`.
+
+---
+
 ## Licença dos dados
 
 O pacote PDMX é distribuído sob **CC-BY 4.0**: redistribuir é permitido

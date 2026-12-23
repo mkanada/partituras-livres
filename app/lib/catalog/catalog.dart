@@ -6,6 +6,7 @@ import '../diag/diag_log.dart';
 const kOrigemPdmx = 'PDMX';
 const kOrigemMutopia = 'Mutopia Project';
 const kOrigemPianoMidi = 'piano-midi.de';
+const kOrigemInstitutoChopin = 'Chopin Institute';
 
 /// Ordem da lista de obras.
 enum Ordem {

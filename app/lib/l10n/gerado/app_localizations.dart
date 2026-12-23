@@ -332,6 +332,12 @@ abstract class AppLocalizations {
   /// **'piano-midi.de'**
   String get filtrosOrigemPianoMidi;
 
+  /// No description provided for @filtrosOrigemInstitutoChopin.
+  ///
+  /// In en, this message translates to:
+  /// **'Chopin Institute'**
+  String get filtrosOrigemInstitutoChopin;
+
   /// No description provided for @filtrosEstrelasDica.
   ///
   /// In en, this message translates to:
@@ -1357,6 +1363,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Piano scores generated automatically from the MIDI files of Bernd Krueger (piano-midi.de), CC BY-SA 3.0 DE license. They may have spelling or rhythm errors.'**
   String get sobrePianoMidi;
+
+  /// No description provided for @sobreInstitutoChopin.
+  ///
+  /// In en, this message translates to:
+  /// **'Chopin first editions and Polish piano music: digital scores by the Fryderyk Chopin Institute (chopinscores.org and polishscores.org), CC BY 4.0 license, converted from Humdrum to MusicXML.'**
+  String get sobreInstitutoChopin;
 
   /// No description provided for @verPagina.
   ///
