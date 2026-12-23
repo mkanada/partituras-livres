@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:partituras_livres/catalog/catalog.dart';
+import 'package:partituras_livres/download/queue.dart';
 import 'package:partituras_livres/l10n/gerado/app_localizations.dart';
 import 'package:partituras_livres/ui/casca.dart';
 import 'package:partituras_livres/ui/estado_app.dart';
@@ -131,6 +132,78 @@ void main() {
     expect(find.text('• triplets'), findsOneWidget);
     expect(find.text('• load: leaps'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ficha da obra: Ver e Tocar só com o MXL já baixado', (
+    tester,
+  ) async {
+    final w = await obra(tester, 7);
+    late Directory tmp;
+    late FilaDownload fila;
+    late Database db;
+    await tester.runAsync(() async {
+      tmp = await Directory.systemTemp.createTemp('ficha_teste');
+      fila = await FilaDownload.abrir(
+        caminhoBanco: '${tmp.path}/d.db',
+        dirDestino: '${tmp.path}/b',
+      );
+      // Mesma conexão da fila (o sqflite guarda uma por caminho).
+      db = await openDatabase('${tmp.path}/d.db');
+    });
+    Future<void> salvar(String tipo) => db.insert('fila', {
+      'obra_id': w.id,
+      'tipo': tipo,
+      'nome': 'x.$tipo',
+      'url': 'http://localhost/x',
+      'inicio': 0,
+      'tamanho': 1,
+      'crc': 0,
+      'situacao': 'erro',
+    });
+    // tentarDeNovo avisa a tela, como o fim de um download de verdade.
+    Future<void> concluir(String tipo) async {
+      await tester.runAsync(() async {
+        await salvar(tipo);
+        await fila.tentarDeNovo();
+        await db.update('fila', {'situacao': 'ok'});
+      });
+      await _esperarBanco(tester);
+    }
+
+    await _pumpEm(
+      tester,
+      TelaDetalhe(
+        estado: EstadoApp(abrirFila: () async => fila),
+        obra: w,
+      ),
+    );
+    await _esperarBanco(tester);
+    expect(find.text('Baixar MXL'), findsOneWidget);
+    expect(find.byIcon(Icons.visibility_outlined), findsNothing);
+    expect(find.byIcon(Icons.play_arrow), findsNothing);
+
+    await concluir('mid');
+    expect(find.byIcon(Icons.download_done), findsOneWidget);
+    expect(find.byIcon(Icons.play_arrow), findsNothing);
+
+    await concluir('mxl');
+    expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+
+    await tester.runAsync(() async {
+      for (final i in await fila.itens()) {
+        await fila.remover(i.id);
+      }
+    });
+    await _esperarBanco(tester);
+    expect(find.byIcon(Icons.play_arrow), findsNothing);
+    expect(find.byIcon(Icons.download_done), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() async {
+      await fila.fechar();
+      await tmp.delete(recursive: true);
+    });
   });
 
   testWidgets('ficha da obra: o último botão fica acima da barra do sistema', (

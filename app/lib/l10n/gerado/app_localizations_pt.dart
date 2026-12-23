@@ -745,9 +745,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Esta partitura não tem dados de música para tocar; dá só para ler.';
 
   @override
-  String get verNaoBaixada => 'Baixe antes o arquivo MXL para ver a partitura.';
-
-  @override
   String get baixadosVerPartitura => 'Ver partitura';
 
   @override

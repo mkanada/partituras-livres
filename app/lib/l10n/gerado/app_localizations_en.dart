@@ -744,9 +744,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'This score has no playable music data, so it can only be read.';
 
   @override
-  String get verNaoBaixada => 'Download the MXL file first to view the score.';
-
-  @override
   String get baixadosVerPartitura => 'View score';
 
   @override

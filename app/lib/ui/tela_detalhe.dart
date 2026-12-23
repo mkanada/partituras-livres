@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../catalog/catalog.dart';
+import '../diag/diag_log.dart';
 import '../download/queue.dart';
 import '../l10n/gerado/app_localizations.dart';
 import '../viewer/tela_partitura.dart';
@@ -10,15 +13,64 @@ import 'licenca.dart';
 import 'motivo_nivel.dart';
 
 /// Ficha da obra (passos 16 e 20): o nível exato (D16) e, logo abaixo, as
-/// ações (ver, tocar, baixar MXL e MIDI), visíveis sem rolar; depois o motivo
+/// ações (baixar MXL e MIDI; com o MXL já baixado, também ver e tocar),
+/// visíveis sem rolar; depois o motivo
 /// do nível e os dados. Deitado, duas colunas: nível e ações à esquerda,
 /// motivo e dados à direita. Campos vazios não aparecem; a explicação do
 /// nível fica atrás do ⓘ.
-class TelaDetalhe extends StatelessWidget {
+class TelaDetalhe extends StatefulWidget {
   const TelaDetalhe({super.key, required this.estado, required this.obra});
 
   final EstadoApp estado;
   final Work obra;
+
+  @override
+  State<TelaDetalhe> createState() => _TelaDetalheState();
+}
+
+class _TelaDetalheState extends State<TelaDetalhe> {
+  EstadoApp get estado => widget.estado;
+  Work get obra => widget.obra;
+
+  /// Os arquivos desta obra já salvos no app, por tipo (`mxl` e `mid`).
+  Map<String, ItemDownload> _salvos = const {};
+  StreamSubscription<void>? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_acompanharFila());
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  /// Lê o que já foi baixado e relê a cada mudança na fila: "Ver" e "Tocar"
+  /// aparecem assim que o download termina.
+  Future<void> _acompanharFila() async {
+    try {
+      final fila = await estado.fila();
+      if (!mounted) return;
+      _sub = fila.mudancas.listen((_) => _lerSalvos(fila));
+      await _lerSalvos(fila);
+    } catch (e, pilha) {
+      DiagLog.erro('ler downloads da obra', e, pilha);
+    }
+  }
+
+  Future<void> _lerSalvos(FilaDownload fila) async {
+    final itens = await fila.itens(situacao: Situacao.ok);
+    if (!mounted) return;
+    setState(() {
+      _salvos = {
+        for (final i in itens)
+          if (i.obraId == obra.id) i.tipo: i,
+      };
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +81,7 @@ class TelaDetalhe extends StatelessWidget {
       body: ListenableBuilder(
         listenable: estado,
         builder: (context, _) {
-          final baixada = estado.baixadas.contains(obra.id);
+          final baixada = _salvos.isNotEmpty;
           final motivos = obra.level == null
               ? const <String>[]
               : motivoDoNivel(l, obra.levelWhy);
@@ -87,25 +139,25 @@ class TelaDetalhe extends StatelessWidget {
     ),
   );
 
-  /// Ver, tocar, baixar MXL e baixar MIDI. Em pé, um embaixo do outro;
-  /// deitado ([emGrade]), dois por linha.
+  /// Baixar MXL e baixar MIDI; antes deles, ver e tocar, que só existem com o
+  /// MXL já baixado. Em pé, um embaixo do outro; deitado ([emGrade]), dois por
+  /// linha.
   List<Widget> _acoes(
     BuildContext context,
     AppLocalizations l,
     ThemeData tema, {
     required bool emGrade,
   }) {
+    final salvo = _salvos['mxl'];
     final ver = FilledButton.tonalIcon(
       icon: const Icon(Icons.visibility_outlined),
       label: Text(l.verPartitura),
-      onPressed: obra.mxl == null ? null : () => _verPartitura(context),
+      onPressed: salvo == null ? null : () => _verPartitura(salvo),
     );
     final tocar = FilledButton.tonalIcon(
       icon: const Icon(Icons.play_arrow),
       label: Text(l.verPlay),
-      onPressed: obra.mxl == null
-          ? null
-          : () => _verPartitura(context, tocar: true),
+      onPressed: salvo == null ? null : () => _verPartitura(salvo, tocar: true),
     );
     final mxl = FilledButton.icon(
       icon: const Icon(Icons.description_outlined),
@@ -138,10 +190,14 @@ class TelaDetalhe extends StatelessWidget {
           ],
         ),
       );
-      return [par(ver, tocar), par(mxl, midi), ?aviso];
+      return [if (salvo != null) par(ver, tocar), par(mxl, midi), ?aviso];
     }
     return [
-      for (final b in [ver, tocar, mxl, midi])
+      for (final b in [
+        if (salvo != null) ...[ver, tocar],
+        mxl,
+        midi,
+      ])
         Padding(padding: const EdgeInsets.only(bottom: 8), child: b),
       ?aviso,
     ];
@@ -261,25 +317,12 @@ class TelaDetalhe extends StatelessWidget {
     ),
   );
 
-  /// Abre a partitura do MXL que já está salvo no app. Sem ele, avisa. Com
-  /// [tocar], a partitura já começa a tocar.
-  Future<void> _verPartitura(BuildContext context, {bool tocar = false}) async {
-    final l = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-    final fila = await estado.fila();
-    final salvos = await fila.itens(situacao: Situacao.ok);
-    final mxl = salvos
-        .where((i) => i.obraId == obra.id && i.tipo == 'mxl')
-        .toList();
-    if (mxl.isEmpty) {
-      messenger.showSnackBar(SnackBar(content: Text(l.verNaoBaixada)));
-      return;
-    }
-    navigator.push(
+  /// Abre a partitura do MXL salvo no app. Com [tocar], ela já começa a tocar.
+  void _verPartitura(ItemDownload mxl, {bool tocar = false}) {
+    Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => TelaPartitura(
-          caminho: mxl.first.caminho,
+          caminho: mxl.caminho,
           titulo: obra.song,
           tocarAoAbrir: tocar,
         ),

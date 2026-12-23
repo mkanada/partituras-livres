@@ -1322,12 +1322,6 @@ abstract class AppLocalizations {
   /// **'This score has no playable music data, so it can only be read.'**
   String get verSemMusica;
 
-  /// No description provided for @verNaoBaixada.
-  ///
-  /// In en, this message translates to:
-  /// **'Download the MXL file first to view the score.'**
-  String get verNaoBaixada;
-
   /// No description provided for @baixadosVerPartitura.
   ///
   /// In en, this message translates to:

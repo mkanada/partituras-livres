@@ -342,7 +342,6 @@
   "verTentar": "Try again",
   "verSemSom": "No sound on this device: the score moves, but there is no audio.",
   "verSemMusica": "This score has no playable music data, so it can only be read.",
-  "verNaoBaixada": "Download the MXL file first to view the score.",
   "baixadosVerPartitura": "View score",
   "sobreCreditos": "Credits",
   "sobreVerovio": "Engraving: Verovio 6.4.1, LGPL-3.0, through the verovio_flutter_bridge fork.",

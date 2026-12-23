@@ -342,7 +342,6 @@
   "verTentar": "Tentar de novo",
   "verSemSom": "Sem som neste aparelho: a partitura anda, mas não toca.",
   "verSemMusica": "Esta partitura não tem dados de música para tocar; dá só para ler.",
-  "verNaoBaixada": "Baixe antes o arquivo MXL para ver a partitura.",
   "baixadosVerPartitura": "Ver partitura",
   "sobreCreditos": "Créditos",
   "sobreVerovio": "Gravação da notação: Verovio 6.4.1, LGPL-3.0, pelo fork verovio_flutter_bridge.",
