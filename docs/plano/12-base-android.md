@@ -48,10 +48,11 @@
   para `io/github/mkanada/partituraslivres/`; `android:label` e título da barra
   = "Partituras Livres"; `pubspec.yaml` com `name: partituras_livres` (o pacote
   Dart mudou, e o teste usa o nome novo) e descrição.
-- **Ícone:** placeholder (teclado de piano) gerado por `tool/gerar_icone.py`
-  em `app/assets/icon/icon.png` e nos `mipmap-*`. O `flutter_launcher_icons`
+- **Ícone:** partitura aberta, escolhida em 2026-12-22 (antes era um teclado de
+  piano provisório). A arte é `app/assets/icon/icon.svg`; `tool/gerar_icone.py` gera
+  o `icon.png` e os `mipmap-*`, com o ícone adaptável e o monocromático. O `flutter_launcher_icons`
   0.9.3 não funcionou com o `build.gradle.kts` e foi removido. Trocar a arte é
-  editar o script e rodá-lo de novo.
+  editar o SVG e rodar o script de novo.
 - **Permissões:** `INTERNET` e `WRITE_EXTERNAL_STORAGE` (`maxSdkVersion="28"`).
   O `open_filex` trazia `READ_MEDIA_IMAGES/VIDEO/AUDIO`, que o app não usa; o
   manifesto remove essas com `tools:node="remove"`.
