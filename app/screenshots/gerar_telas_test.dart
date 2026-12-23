@@ -428,6 +428,7 @@ void main() {
                 builder: (_) => TelaDetalhe(estado: estado, obra: w),
               ),
             );
+            await t.pump(); // monta a ficha, que então lê a fila de downloads
             await _espera(t);
             await fotos.tirar(t, nome);
             await t.runAsync(() async => nav.pop());
