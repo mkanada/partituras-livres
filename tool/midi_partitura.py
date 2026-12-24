@@ -999,14 +999,23 @@ def _pausas_visiveis(texto: str) -> str:
     return texto.replace('<note print-object="no"', "<note")
 
 
+def _sem_variacao(texto: str) -> str:
+    """Tira o que o music21 muda a cada conversão (id sorteado das partes e a data): a mesma
+    partitura gera os mesmos bytes. O app baixa de novo a obra cujo CRC mudou (D23)."""
+    for n, ident in enumerate(re.findall(r'<score-part id="([^"]+)"', texto), start=1):
+        texto = texto.replace(f'"{ident}"', f'"P{n}"')
+    return re.sub(r"\s*<encoding-date>[^<]*</encoding-date>", "", texto)
+
+
 def _gravar_mxl(xml: str, caminho_mxl: str, nome: str) -> None:
     container = ('<?xml version="1.0" encoding="UTF-8"?>\n<container>\n  <rootfiles>\n'
                  f'    <rootfile full-path="{escape(nome)}.musicxml" '
                  'media-type="application/vnd.recordare.musicxml+xml"/>\n'
                  '  </rootfiles>\n</container>\n')
     with zipfile.ZipFile(caminho_mxl, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("META-INF/container.xml", container)
-        z.writestr(f"{nome}.musicxml", xml.encode("utf-8"))
+        for interno, dados in (("META-INF/container.xml", container), (f"{nome}.musicxml", xml)):
+            z.writestr(zipfile.ZipInfo(interno, (1980, 1, 1, 0, 0, 0)), dados.encode("utf-8"),
+                       zipfile.ZIP_DEFLATED)
 
 
 def converter(entrada, saida_dir, staccato: bool = False, prefixo: str = "") -> dict:
@@ -1032,7 +1041,7 @@ def converter(entrada, saida_dir, staccato: bool = False, prefixo: str = "") -> 
         caminho_xml = os.path.join(saida_dir, nome + ".musicxml")
         sc.write("musicxml", fp=caminho_xml)
         with open(caminho_xml, encoding="utf-8") as fh:
-            xml = _pausas_visiveis(fh.read())
+            xml = _sem_variacao(_pausas_visiveis(fh.read()))
         with open(caminho_xml, "w", encoding="utf-8") as fh:
             fh.write(xml)
         _gravar_mxl(xml, os.path.join(saida_dir, nome + ".mxl"), nome)

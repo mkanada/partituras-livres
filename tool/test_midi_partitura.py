@@ -554,6 +554,18 @@ class ParaMusicxmlTest(XmlTest):
         self.assertTrue(os.path.exists(xml))
         self.assertTrue(os.path.exists(xml[:-len(".musicxml")] + ".mxl"))
 
+    def test_a_mesma_partitura_gera_os_mesmos_bytes(self):
+        faixas = (faixa_com_nome("Piano right", (0, on(60)), (480, off(60))),
+                  faixa_com_nome("Piano left", (0, on(48)), (480, off(48))))
+        bytes_ = []
+        for _ in range(2):
+            _, xml = self.converter(*faixas)
+            with open(xml[:-len(".musicxml")] + ".mxl", "rb") as fh:
+                bytes_.append(fh.read())
+        self.assertEqual(*bytes_)
+        self.assertEqual([p.get("id") for p in self.raiz(xml).iter("part")], ["P1"])
+        self.assertNotIn("encoding-date", self.texto(xml))
+
     def test_mxl_tem_container_e_o_musicxml_dentro(self):
         _, xml = self.converter(faixa_com_nome("Piano right", (0, on(60)), (480, off(60))),
                                 faixa_com_nome("Piano left", (0, on(48)), (480, off(48))))

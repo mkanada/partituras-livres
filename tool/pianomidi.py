@@ -352,7 +352,8 @@ def conferir(out: Path, n_amostra: int = 5, semente: int = 1) -> list[str]:
             ).fetchall()
         finally:
             con.close()
-        agora = [linha for linha in por_fonte if linha[0] != FONTE]
+        fontes = {linha[0] for linha in antes}  # as fontes que entraram depois não contam
+        agora = [linha for linha in por_fonte if linha[0] in fontes]
         if antes != agora:
             erros.append(f"PDMX e Mutopia diferem de {referencia}: {antes} x {agora}")
 
@@ -370,6 +371,12 @@ def conferir(out: Path, n_amostra: int = 5, semente: int = 1) -> list[str]:
             if n != 1:
                 erros.append(f"{h}: {n} entradas {kind} no entries.csv, esperado 1")
     print(f"piano-midi.de: {len(ids)} obras (aceitas no pianomidi.csv: {len(aceitas)})")
+    # O MXL publicado é o final (`pm-*`, com staccato), byte a byte.
+    outros = [h for h, ms, mo, ml, *_ in pm
+              if ler_faixa(out / f"mxl-{ms:03d}.zip", mo, ml)
+              != (out.parent / "pianomidi" / "mxl" / f"{h}.mxl").read_bytes()]
+    if outros:
+        erros.append(f"{len(outros)} MXL diferentes do convertido, ex.: {outros[0]}")
 
     amostra = random.Random(semente).sample(pm, min(n_amostra, len(pm)))
     for h, ms, mo, ml, mc, ds, do, dl, dc in amostra:

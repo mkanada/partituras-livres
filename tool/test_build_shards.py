@@ -335,7 +335,9 @@ def _pasta_pianomidi(tmp_path: Path, arquivos: list[str]) -> Path:
         w.writerow(["id", "arquivo", "titulo"])
         for a in arquivos:
             w.writerow([f"pm-{a}", a, "x"])
-            (pasta / "pianomidi" / "mxl" / f"{a}.mxl").write_bytes(b"MXL-" + f"pm-{a}".encode())
+            # O <arquivo>.mxl é o da régua, sem staccato: não pode ir para o catálogo (D22).
+            (pasta / "pianomidi" / "mxl" / f"{a}.mxl").write_bytes(b"da regua")
+            (pasta / "pianomidi" / "mxl" / f"pm-{a}.mxl").write_bytes(b"MXL-" + f"pm-{a}".encode())
             (pasta / "pianomidi" / "mid" / f"{a}.mid").write_bytes(b"MID-" + f"pm-{a}".encode())
     return pasta
 

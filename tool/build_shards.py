@@ -271,9 +271,9 @@ def ler_mutopia(pasta: Path) -> dict[str, dict[str, Path]]:
     return extras
 
 
-def _ler_extras(pasta: Path, fonte: str, coluna: str) -> dict[str, dict[str, Path]]:
+def _ler_extras(pasta: Path, fonte: str, colunas: dict[str, str]) -> dict[str, dict[str, Path]]:
     """{kind: {id: arquivo}} das peças de `pasta/<fonte>.csv`: o arquivo é
-    `pasta/<fonte>/<kind>/<coluna>.<kind>`; falta de arquivo ou id repetido é erro."""
+    `pasta/<fonte>/<kind>/<coluna do kind>.<kind>`; falta de arquivo ou id repetido é erro."""
     extras: dict[str, dict[str, Path]] = {kind: {} for kind in KINDS}
     with open(pasta / f"{fonte}.csv", newline="", encoding="utf-8") as f:
         for linha in csv.DictReader(f):
@@ -281,7 +281,7 @@ def _ler_extras(pasta: Path, fonte: str, coluna: str) -> dict[str, dict[str, Pat
                 ident = linha["id"]
                 if ident in extras[kind]:
                     raise ValueError(f"id repetido no {fonte}.csv: {ident}")
-                caminho = pasta / fonte / kind / f"{linha[coluna]}.{kind}"
+                caminho = pasta / fonte / kind / f"{linha[colunas[kind]]}.{kind}"
                 if not caminho.is_file():
                     raise ValueError(f"falta {caminho}")
                 extras[kind][ident] = caminho
@@ -289,13 +289,14 @@ def _ler_extras(pasta: Path, fonte: str, coluna: str) -> dict[str, dict[str, Pat
 
 
 def ler_pianomidi(pasta: Path) -> dict[str, dict[str, Path]]:
-    """As peças de `pasta/pianomidi.csv` (passo 07)."""
-    return _ler_extras(pasta, "pianomidi", "arquivo")
+    """As peças de `pasta/pianomidi.csv` (passo 07). O MXL é o `pm-<arquivo>`, com staccato; o
+    `<arquivo>.mxl`, com as durações do MIDI, só serve à régua (D22)."""
+    return _ler_extras(pasta, "pianomidi", {"mxl": "id", "mid": "arquivo"})
 
 
 def ler_nifc(pasta: Path) -> dict[str, dict[str, Path]]:
     """As peças de `pasta/nifc.csv` (Instituto Chopin, D21)."""
-    return _ler_extras(pasta, "nifc", "id")
+    return _ler_extras(pasta, "nifc", {"mxl": "id", "mid": "id"})
 
 
 def _remover_saidas_antigas(out_dir: Path) -> int:

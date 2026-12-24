@@ -357,10 +357,15 @@ conversão para MusicXML e a admissão estão em `tool/nifc.py` (ids `nifc-ch-*`
 - **Notas perdidas na conversão:** o music21 fundia três tercinas iguais quando uma só nota
   do acorde estava ligada, e 10 das 332 peças perdiam ataques (5 delas publicadas desde o
   `dados-v4`). Corrigido em `_elemento`: os ataques das 332 conferem com os do MIDI. Com
-  isso a admissão passa de 271 para **273** (entram a Patética, 2.º mov., e a Sonata D960
-  de Schubert, 1.º mov.).
+  isso a admissão passa de 271 para **275** (entram a Patética, 2.º mov., e a Sonata D960
+  de Schubert, 1.º mov.; no `dados-v7`, Chopin op. 28 n.º 12 e Rachmaninoff op. 23 n.º 2).
 - **Níveis:** 258 das 271 ficam com o mesmo; 13 mudam, quase todas para baixo, porque saem
   fusas que não existiam (Sonatina Op. 36 n.º 1, 3.º mov.: de 53 para 11).
+- **`dados-v6` saiu sem o staccato:** `build_shards.py` empacotou o `<arquivo>.mxl` da régua
+  em vez do `pm-<arquivo>.mxl`. Corrigido para o `dados-v7`; `pianomidi.py conferir` agora
+  compara cada MXL empacotado com o convertido, byte a byte. A conversão também ficou
+  reprodutível (sem data nem id sorteado): sem isso, o CRC mudaria à toa e o app baixaria
+  de novo peças iguais (D23).
 - **Id das obras:** o app liga o arquivo baixado à obra pelo `id` do índice. Obra nova no
   meio da lista deslocava os ids de 967 obras; `build_index.py --ids <index.sqlite da
   última release>` mantém os publicados e dá número novo só às obras novas. Use sempre
