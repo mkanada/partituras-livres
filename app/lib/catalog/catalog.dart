@@ -174,7 +174,10 @@ class Catalog {
   List<Composer>? _compositores;
 
   static Future<Catalog> open(String path) async {
-    final db = await openDatabase(path, readOnly: true);
+    // Conexão própria: na atualização, o índice novo entra no mesmo caminho com o
+    // antigo ainda aberto. Compartilhada (o padrão do sqflite), ela continuaria
+    // lendo o antigo, e fechar o antigo fecharia também o novo.
+    final db = await openDatabase(path, readOnly: true, singleInstance: false);
     final meta = {
       for (final r in await db.query('meta'))
         r['key'] as String: (r['value'] as String?) ?? '',

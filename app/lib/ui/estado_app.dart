@@ -232,6 +232,20 @@ class EstadoApp extends ChangeNotifier {
     }
   }
 
+  /// As mesmas obras, relidas do catálogo em uso: a lista na tela pode ser de
+  /// antes de uma atualização, quando os arquivos ficavam em outra posição.
+  Future<List<Work>> obrasAtuais(List<Work> obras) async {
+    final cat = catalogo;
+    if (cat == null) return obras;
+    final atuais = {
+      for (final o in await cat.worksByIds(obras.map((o) => o.id))) o.id: o,
+    };
+    return [
+      for (final o in obras)
+        if (atuais[o.id] case final a? when a.hash == o.hash) a else o,
+    ];
+  }
+
   /// Põe as obras na fila no [formato] (ou no escolhido) e começa a baixar.
   /// Devolve quantos arquivos entraram agora; 0 = já estavam na fila.
   Future<int> baixar(List<Work> obras, {FormatoDownload? formato}) async {
@@ -239,7 +253,7 @@ class EstadoApp extends ChangeNotifier {
     final manifest = await manifestParaDownload();
     final fmt = formato ?? this.formato;
     final novos = await f.adicionar(
-      obras,
+      await obrasAtuais(obras),
       manifest: manifest,
       mxl: fmt.temMxl,
       mid: fmt.temMid,

@@ -387,6 +387,9 @@ conversão para MusicXML e a admissão estão em `tool/nifc.py` (ids `nifc-ch-*`
   avisa quantas partituras trocou. A versão antiga vale até a nova chegar inteira; sem
   rede, tenta na próxima abertura. Uma edição feita à mão no arquivo da pasta pública
   se perde quando aquela peça é corrigida.
+- **Catálogo com conexão própria** (`singleInstance: false`, 2026-12-24): no celular a
+  primeira troca não funcionou, porque o sqflite devolvia a conexão do índice antigo, e
+  fechar o antigo fechava o novo.
 - **Depende do id estável** (`build_index.py --ids`, D22). O app ainda confere o hash no
   nome do arquivo antes de trocar.
 - **Nome do arquivo:** fora do PDMX leva o identificador inteiro. Com só 8 letras, 168

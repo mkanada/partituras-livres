@@ -138,6 +138,44 @@ void main() {
     expect(await store.estaAtualizado(m), isTrue);
   });
 
+  test('atualização com o catálogo antigo aberto: o novo é lido, e continua '
+      'valendo depois de fechar o antigo', () async {
+    final servidor = _Servidor(datasetVersion: 'teste-1', gz: gz);
+    final antigo = await abrirCatalogoEm(
+      tmp.path,
+      onStatus: (_) {},
+      onProgresso: (_, _) {},
+      client: servidor.client,
+    );
+
+    // O índice da versão nova tem outro conteúdo.
+    final outro = p.join(tmp.path, 'outro.sqlite');
+    await File(_fixture).copy(outro);
+    final db = await openDatabase(outro);
+    await db.update(
+      'meta',
+      {'value': 'teste-2'},
+      where: 'key = ?',
+      whereArgs: ['dataset_version'],
+    );
+    await db.update('works', {'mxl_crc': 42}, where: 'id = 1');
+    await db.close();
+    final novo = _Servidor(
+      datasetVersion: 'teste-2',
+      gz: Uint8List.fromList(gzip.encode(await File(outro).readAsBytes())),
+    );
+
+    final cat = await atualizarEm(
+      tmp.path,
+      onProgresso: (_, _) {},
+      client: novo.client,
+    );
+    expect((await cat!.meta())['dataset_version'], 'teste-2');
+    await antigo.close(); // o app fecha o antigo ao trocar
+    expect((await cat.worksByIds([1])).single.mxl!.crc, 42);
+    await cat.close();
+  });
+
   test('atualização: sem versão nova não faz nada', () async {
     final servidor = _Servidor(datasetVersion: 'teste-1', gz: gz);
     await abrirCatalogoEm(
