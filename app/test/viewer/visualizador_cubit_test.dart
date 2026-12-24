@@ -6,12 +6,14 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:partituras_livres/viewer/articulacao.dart';
 import 'package:partituras_livres/viewer/visualizador_cubit.dart';
 import 'package:partituras_livres/viewer/visualizador_estado.dart';
 import 'package:path/path.dart' as p;
 import 'package:score_bridge/score_bridge.dart';
+import 'package:zywny_comum/leitura/course/ui/screen_awake.dart';
 import 'package:zywny_audio/performance_track.dart';
 import 'package:zywny_audio/silent_sound_engine.dart';
 import 'package:zywny_audio/sound_engine.dart';
@@ -216,6 +218,44 @@ void main() {
 
         await cubit.alternarTocar();
         expect(cubit.state.tocando, isFalse);
+      });
+
+      test('a tela fica acesa só enquanto toca', () async {
+        final telas = <bool>[];
+        ScreenAwake.debugReset((acesa) async => telas.add(acesa));
+        addTearDown(ScreenAwake.debugReset);
+        final relogio = ManualClock(DateTime(2026, 12, 24));
+        final cubit = _criar(
+          _fixture('minueto_petzold.mxl'),
+          abrirSom: () async => SilentSoundEngine(clock: relogio),
+          relogio: relogio,
+        );
+        await _abrir(cubit, _caixaEmPe);
+        expect(telas, isEmpty); // só ver a partitura não segura a tela
+
+        await cubit.tocar();
+        expect(telas, [true]);
+        cubit.pausar();
+        expect(telas, [true, false]);
+
+        // No fim da música, que para sozinha.
+        await cubit.tocar();
+        expect(telas, [true, false, true]);
+        relogio.advance(const Duration(hours: 1));
+        // O player anda a cada quadro, e aqui não há tela para pedi-los.
+        for (var ms = 0; ms <= 32; ms += 16) {
+          WidgetsBinding.instance
+            ..handleBeginFrame(Duration(milliseconds: ms))
+            ..handleDrawFrame();
+        }
+        await _ate(() => !cubit.state.tocando);
+        expect(telas, [true, false, true, false]);
+
+        // Fechar a partitura tocando também solta.
+        await cubit.tocar();
+        await cubit.close();
+        expect(telas, [true, false, true, false, true, false]);
+        expect(ScreenAwake.holds, 0);
       });
 
       test('com motor de som: toca pelo relógio do áudio e pausa', () async {

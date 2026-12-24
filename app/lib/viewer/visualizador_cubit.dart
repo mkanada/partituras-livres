@@ -20,6 +20,7 @@ import 'package:zywny_audio/score_audio_scheduler.dart';
 import 'package:zywny_audio/sound_engine.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_clock/zywny_clock.dart';
+import 'package:zywny_comum/leitura/course/ui/screen_awake.dart';
 import 'package:zywny_comum/render/layout_options.dart';
 import 'package:zywny_comum/render/score_renderer.dart';
 
@@ -331,6 +332,15 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
     }
   }
 
+  /// Tocando, a tela do celular não apaga; parada, volta a valer o ajuste dele.
+  @override
+  void onChange(Change<VisualizadorEstado> change) {
+    super.onChange(change);
+    final toca = change.nextState.tocando;
+    if (toca == change.currentState.tocando) return;
+    toca ? ScreenAwake.acquire() : ScreenAwake.release();
+  }
+
   void _marcarSemSom() {
     _somFalhou = true;
     if (!_fechado) emit(state.copyWith(semSom: true));
@@ -355,6 +365,7 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
   @override
   Future<void> close() async {
     _fechado = true;
+    if (state.tocando) ScreenAwake.release();
     _respiroTimer?.cancel();
     _pararVigia();
     _ciclo?.dispose();
