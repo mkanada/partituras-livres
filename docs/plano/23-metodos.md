@@ -25,9 +25,10 @@ Czerny op. 821 (19 de 160) e op. 840 (10 de 50), Schumann op. 68 (20 de 43).
 
 ## Falta
 
-- [ ] Publicar a release `dados-v8`, escrever `docs/dados-v8.md` e apontar o
+- [x] Publicar a release `dados-v8`, escrever `docs/dados-v8.md` e apontar o
   `manifest.json` da raiz para ela.
-- [ ] Instalar no celular e conferir o método com os dados publicados.
+- [ ] Instalar no celular e conferir o método com os dados publicados (no emulador,
+  2026-12-25: a lição 1 baixa da release e abre com o dedilhado).
 
 ## Limites conhecidos
 

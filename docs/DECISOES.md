@@ -385,7 +385,8 @@ conversão para MusicXML e a admissão estão em `tool/nifc.py` (ids `nifc-ch-*`
 - **Quando checar (2026-12-25):** cada vez que se entra no app — ao abrir do zero e ao
   voltar a ele — o app baixa o `manifest.json`; se o índice mudou, baixa o novo em segundo
   plano e troca o catálogo com o app aberto. O Android mantém o app vivo por dias, e checar
-  só ao abrir deixava o índice velho. Sem rede, segue com o que tem.
+  só ao abrir deixava o índice velho. Sem rede, segue com o que tem. O GitHub guarda o
+  `manifest.json` por 5 minutos: uma release nova leva até isso para aparecer.
 - **Atualizar:** depois de checar o catálogo, o app compara os dois e baixa de
   novo só o que mudou (`FilaDownload.atualizarSalvos`), no app e na pasta pública, e
   avisa quantas partituras trocou. A versão antiga vale até a nova chegar inteira; sem
