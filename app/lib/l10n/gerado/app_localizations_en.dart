@@ -16,7 +16,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navComposers => 'Composers';
 
   @override
+  String get navComposersAba => 'Composers';
+
+  @override
   String get navLevels => 'Levels';
+
+  @override
+  String get navMethods => 'Methods';
 
   @override
   String get navSearch => 'Search';
@@ -706,6 +712,44 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String apagarErro(Object erro) {
     return 'Could not delete: $erro';
+  }
+
+  @override
+  String get metodosVazio => 'No methods in the catalog.';
+
+  @override
+  String metodoLicoes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lessons',
+      one: '1 lesson',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String metodoPecas(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pieces',
+      one: '1 piece',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String licaoLinha(int licao) {
+    return 'Lesson $licao';
+  }
+
+  @override
+  String get detMetodo => 'Method';
+
+  @override
+  String detMetodoValor(String metodo, int licao) {
+    return '$metodo, lesson $licao';
   }
 
   @override

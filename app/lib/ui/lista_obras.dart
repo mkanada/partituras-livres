@@ -20,6 +20,7 @@ class ListaObras extends StatefulWidget {
     required this.estado,
     required this.carregarPagina,
     required this.mostrarCompositor,
+    this.mostrarLicao = false,
     this.cabecalho,
     this.mensagemVazia,
   });
@@ -29,6 +30,7 @@ class ListaObras extends StatefulWidget {
   /// Devolve a página que começa em [offset] (até [tamanhoPagina] obras).
   final Future<List<Work>> Function(int offset) carregarPagina;
   final bool mostrarCompositor;
+  final bool mostrarLicao;
   final Widget? cabecalho;
   final String? mensagemVazia;
 
@@ -187,6 +189,7 @@ class _ListaObrasState extends State<ListaObras> {
                     return LinhaObra(
                       obra: obra,
                       mostrarCompositor: widget.mostrarCompositor,
+                      mostrarLicao: widget.mostrarLicao,
                       baixada: widget.estado.baixadas.contains(obra.id),
                       selecionando: _selecionando,
                       selecionada: _selecionadas.contains(obra.id),

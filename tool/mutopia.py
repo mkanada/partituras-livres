@@ -3,7 +3,7 @@
 
 Uso (três etapas; cada uma retoma de onde parou):
 
-    python3 tool/mutopia.py lista                       # catálogo do site -> lista.json
+    python3 tool/mutopia.py lista                       # catálogo do site -> lista.json (teclado solo)
     python3 tool/mutopia.py baixar --limite 10          # fontes .ly (e .ily) das escolhidas
     python3 tool/mutopia.py converter --limite 10 -j 2  # converte, confere com o MIDI, empacota
 
@@ -25,6 +25,9 @@ Cada MusicXML sai com a licença e a origem em `<identification>` (`rights`, `en
 
 Só entra a partitura cujas notas todas batem com o MIDI do próprio LilyPond. O MIDI publicado é
 esse MIDI. Peça com vários `.ly` principais, ou vários `\\score`, vira `-1`, `-2`...
+
+Um método (`tool/metodos.py`) é um livro de muitas peças: vira uma obra por peça, na ordem do
+livro (`-1`, `-2`...), com o título, o compositor e a lição do CSV dele.
 
 Um `.ly` é código: o LilyPond executa o Scheme que vier nele. A conversão roda sempre dentro do
 `bwrap` (sem rede, disco só de leitura, fora a pasta de saída e uma pasta temporária própria). Sem `bwrap` o script
@@ -52,16 +55,23 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import metodos  # noqa: E402
+
 RAIZ = Path(__file__).resolve().parent.parent
 SITE = "https://www.mutopiaproject.org"
-TABELA = SITE + "/cgibin/make-table.cgi?startat={}&Instrument=Piano"
+TABELA = SITE + "/cgibin/make-table.cgi?startat={}&Instrument={}"
 AGENTE = "partituras-livres-tool/1"
-# Teclado solo: o filtro por instrumento do Mutopia traz também voz+piano, duetos etc.
-SOLO = {"for Piano", "for Harpsichord, Piano", "for Harpsichord, Piano, Clavichord"}
+# Teclado solo. O Mutopia tem uma listagem por instrumento, e o que é só para cravo ou
+# clavicórdio não aparece na de piano.
+LISTAGENS = ("Piano", "Pianoforte", "Harpsichord", "Clavichord", "Keyboard")
+TECLADOS = {"piano", "pianoforte", "harpsichord", "clavichord", "keyboard"}
+ORGAOS = {"organ", "orgue"}  # valem junto de um dos de cima, não sozinhos
 MAX_ARQUIVO = 5_000_000  # um .ly maior que isto não é partitura de piano solo
 TIMEOUT_PECA = 300
 COLUNAS = ["id", "mutopia_id", "titulo", "compositor", "opus", "instrumento", "licenca",
-           "arranjador", "fonte", "url", "status", "notas", "avisos", "mxl_bytes", "mid_bytes"]
+           "arranjador", "fonte", "url", "status", "notas", "avisos", "mxl_bytes", "mid_bytes",
+           "metodo", "licao", "posicao"]  # as três últimas, só nas peças de método
 CONTAINER = (
     '<?xml version="1.0" encoding="UTF-8"?>\n<container version="1.0"><rootfiles>'
     '<rootfile full-path="{}" media-type="application/vnd.recordare.musicxml+xml"/>'
@@ -105,26 +115,44 @@ def ler_pagina(texto: str) -> list[dict]:
     return pecas
 
 
-def etapa_lista(args) -> int:
+def teclado_solo(rotulo: str) -> bool:
+    """O filtro por instrumento do site traz também voz+piano, duetos etc. Vale o rótulo que
+    só tem instrumentos de teclado, escritos de qualquer jeito ("Harpsichord,Clavichord",
+    "Piano/Harpsichord")."""
+    partes = {x.strip().lower() for x in re.split(r"[,/]", rotulo.removeprefix("for "))} - {""}
+    return partes <= TECLADOS | ORGAOS and bool(partes & TECLADOS)
+
+
+def ler_listagem(instrumento: str) -> dict[str, dict]:
+    """Todas as páginas da listagem de um instrumento, por número da peça."""
     pecas, inicio = {}, 0
     while True:
         novas = 0
-        for p in ler_pagina(abrir(TABELA.format(inicio)).decode("utf-8", "replace")):
+        url = TABELA.format(inicio, instrumento)
+        for p in ler_pagina(abrir(url).decode("utf-8", "replace")):
             novas += p["id"] not in pecas
             pecas[p["id"]] = p
         if not novas:
-            break
+            return pecas
         inicio += 10
         time.sleep(0.3)
+
+
+def etapa_lista(args) -> int:
+    pecas = {}
+    for instrumento in LISTAGENS:
+        pecas.update(ler_listagem(instrumento))
     if not pecas:
         print("erro: nenhuma peça lida; o formato do site mudou?", file=sys.stderr)
         return 1
     args.trabalho.mkdir(parents=True, exist_ok=True)
-    solo = [p for p in pecas.values() if p["instrumento"] in SOLO]
+    # um método entra mesmo com o instrumento escrito de outro jeito ("Piano, Pianoforte, ...")
+    solo = [p for p in pecas.values()
+            if teclado_solo(p["instrumento"]) or p["id"] in metodos.METODOS]
     (args.trabalho / "lista.json").write_text(
         json.dumps(sorted(solo, key=lambda p: int(p["id"])), ensure_ascii=False, indent=0),
         encoding="utf-8")
-    print(f"{len(pecas)} peças de piano no site; {len(solo)} de teclado solo em lista.json")
+    print(f"{len(pecas)} peças de teclado no site; {len(solo)} de teclado solo em lista.json")
     return 0
 
 
@@ -214,10 +242,21 @@ def principais(pasta: Path) -> list[Path]:
 
 
 def empacotar_mxl(musicxml: Path, destino: Path) -> None:
+    """O app troca a partitura salva quando o CRC do MXL muda, então o mesmo MusicXML não pode
+    gerar outros bytes: a data dentro do ZIP é fixa, e um MXL que já tem este conteúdo fica."""
     nome = musicxml.name
-    with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("META-INF/container.xml", CONTAINER.format(nome))
-        z.write(musicxml, nome)
+    partes = {"META-INF/container.xml": CONTAINER.format(nome).encode(), nome: musicxml.read_bytes()}
+    if destino.exists():
+        try:
+            with zipfile.ZipFile(destino) as z:
+                if {n: z.read(n) for n in z.namelist()} == partes:
+                    return
+        except zipfile.BadZipFile:
+            pass  # sobra de uma execução interrompida: grava de novo
+    with zipfile.ZipFile(destino, "w") as z:
+        for n, dados in partes.items():
+            z.writestr(zipfile.ZipInfo(n, (1980, 1, 1, 0, 0, 0)), dados,
+                       compress_type=zipfile.ZIP_DEFLATED)
 
 
 def comando_isolado(saida: Path, tmp: Path, sem_isolamento: bool) -> list[str]:
@@ -272,8 +311,45 @@ def linha_base(p: dict, ident: str) -> dict:
             "url": f"{SITE}/cgibin/piece-info.cgi?id={p['id']}", "mxl_bytes": "", "mid_bytes": ""}
 
 
+def registrar(lin: dict, x: dict, pasta: Path, dist: Path, aceita: bool = False) -> dict:
+    """Completa a linha com uma partitura do resultado; se ela entra, grava o MXL e o MIDI."""
+    lin["notas"] = f"{x['notas_ok']}/{x['notas']}" if x["notas"] is not None else ""
+    lin["avisos"] = len([a for a in x["avisos"] if not a.startswith("versão original")])
+    if (x["ok"] or aceita) and x["midi"]:
+        mxl, mid = dist / f"{lin['id']}.mxl", dist / f"{lin['id']}.mid"
+        empacotar_mxl(pasta / x["musicxml"], mxl)
+        shutil.copyfile(pasta / x["midi"], mid)
+        lin.update(status="ok", mxl_bytes=mxl.stat().st_size, mid_bytes=mid.stat().st_size)
+    else:
+        lin["status"] = "midi-difere" if x["ok"] is False else "sem-midi"
+    return lin
+
+
+def converter_metodo(args, p: dict, metodo: metodos.Metodo, dist: Path) -> list[dict]:
+    """Um livro de muitas peças: uma linha por peça, na ordem do livro. De cada peça vale só a
+    primeira partitura (as outras são tabelas de ornamentos, sem MIDI)."""
+    montadas = args.trabalho / "res" / f"{p['id']}-fontes"
+    shutil.rmtree(montadas, ignore_errors=True)
+    linhas = []
+    for ly, info in metodos.montar(metodo, args.trabalho / "fontes" / p["id"], montadas):
+        ident = f"mutopia-{p['id']}-{info['posicao']}"
+        saida = args.trabalho / "res" / ident
+        res = converter_fonte(args, ly, saida, metadados_de(p))
+        lin = linha_base(p, ident)
+        lin.update(titulo=info["titulo"], compositor=info["compositor"], opus="",
+                   metodo=info["metodo"], licao=info["licao"], posicao=info["posicao"])
+        if res["partituras"]:
+            registrar(lin, res["partituras"][0], saida, dist, info["peca"] in metodo.aceitas)
+        else:
+            lin.update(status=res["status"], avisos=res.get("erro", "")[:200])
+        linhas.append(lin)
+    return linhas
+
+
 def converter_peca(args, p: dict, dist: Path) -> list[dict]:
     """Converte uma peça do Mutopia. Devolve uma linha por partitura tentada."""
+    if p["id"] in metodos.METODOS:
+        return converter_metodo(args, p, metodos.METODOS[p["id"]], dist)
     fontes = principais(args.trabalho / "fontes" / p["id"])
     # (fonte, partitura do resultado) na ordem; o sufixo -n só existe se houver mais de uma
     itens, falhas = [], []
@@ -288,17 +364,7 @@ def converter_peca(args, p: dict, dist: Path) -> list[dict]:
     for pasta, ly, x in itens:
         n += 1
         ident = f"mutopia-{p['id']}" + (f"-{n}" if total > 1 else "")
-        lin = linha_base(p, ident)
-        lin["notas"] = f"{x['notas_ok']}/{x['notas']}" if x["notas"] is not None else ""
-        lin["avisos"] = len([a for a in x["avisos"] if not a.startswith("versão original")])
-        if x["ok"] and x["midi"]:
-            mxl, mid = dist / f"{ident}.mxl", dist / f"{ident}.mid"
-            empacotar_mxl(pasta / x["musicxml"], mxl)
-            shutil.copyfile(pasta / x["midi"], mid)
-            lin.update(status="ok", mxl_bytes=mxl.stat().st_size, mid_bytes=mid.stat().st_size)
-        else:
-            lin["status"] = "midi-difere" if x["ok"] is False else "sem-midi"
-        linhas.append(lin)
+        linhas.append(registrar(linha_base(p, ident), x, pasta, dist))
     for res in falhas:
         n += 1
         lin = linha_base(p, f"mutopia-{p['id']}" + (f"-{n}" if total > 1 else ""))

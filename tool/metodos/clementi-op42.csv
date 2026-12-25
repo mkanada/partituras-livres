@@ -1,0 +1,78 @@
+peca,licao,titulo,compositor
+L01-prel-cmaj,1,Prelude in C Major,M. Clementi
+L01-mozart,1,Away with Melancholy,W. A. Mozart
+L02-aria,2,Aria,Anonymous
+L03-handel,3,"Air, in Atalanta",G. F. Handel
+L04-handel,4,"Air, in Saul",G. F. Handel
+L05-handel,5,"Dead March, in Saul",G. F. Handel
+L06-corelli,6,Allegro,A. Corelli
+L07-prel-amin,7,Prelude in A minor,M. Clementi
+L07-corelli,7,Gavotta,A. Corelli
+L08-prel-fmaj,8,Prelude in F Major,M. Clementi
+L08-handel,8,"Air, in Judas Maccabeus",G. F. Handel
+L09-handel,9,"March, in Judas Maccabeus",G. F. Handel
+L10-corelli,10,Sarabanda,A. Corelli
+L11-corelli,11,Giga,A. Corelli
+L12-mozart,12,Arietta,W. A. Mozart
+L13-mozart-minuet,13,Minuet,W. A. Mozart
+L13-mozart-trio,13,Trio,W. A. Mozart
+L14-couperin,14,Le Réveilmatin,F. Couperin
+L15-prel-dmin,15,Prelude in D minor,M. Clementi
+L15-scarlatti,15,Larghetto,D. Scarlatti
+L16-corelli,16,Allemanda,A. Corelli
+L17-corelli,17,Sarabanda,A. Corelli
+L18-prel-gmaj,18,Prelude in G Major,M. Clementi
+L18-ah-vous,18,Ah vous dirai-je maman,Traditional
+L19-triste-raison,19,Triste Raison,Anonymous
+L20-air-fal-lal-la,20,"Fal, lal, la. Air in the Cherokee",Anonymous
+L21-pleyel,21,Larghetto,I. J. Pleyel
+L22-arietta,22,Arietta,Anonymous
+L23-pleyel-theme,23,German Hymn: Theme,I. J. Pleyel
+L23-pleyel-v1,23,German Hymn: Variation 1,I. J. Pleyel
+L23-pleyel-v2,23,German Hymn: Variation 2,I. J. Pleyel
+L23-pleyel-v3,23,German Hymn: Variation 3,I. J. Pleyel
+L24-dussek,24,Andantino,J. L. Dussek
+L25-handel,25,Allegro,G. F. Handel
+L26-handel,26,Minuet in Samson,G. F. Handel
+L27-haydn,27,God Save the Emperor,F. J. Haydn
+L28-haydn,28,Rondo in the Gipsy Stile,F. J. Haydn
+L29-prel-emin,29,Prelude in E minor,M. Clementi
+L29-rameau,29,Tambourin,J. P. Rameau
+L30-prel-besmaj,30,Prelude in B flat Major,M. Clementi
+L30-scarlatti,30,Minuetto,D. Scarlatti
+L31-air,31,"Lindor, an Air",Anonymous
+L32-mozart-minuet,32,Minuet,W. A. Mozart
+L32-mozart-trio,32,Trio,W. A. Mozart
+L33-handel,33,Gavotta in Otho,G. F. Handel
+L34-cramer-theme,34,Andante with Variations: Theme,J. B. Cramer
+L34-cramer-v1,34,Andante with Variations: Variation 1,J. B. Cramer
+L34-cramer-v2,34,Andante with Variations: Variation 2,J. B. Cramer
+L34-cramer-v3,34,Andante with Variations: Variation 3,J. B. Cramer
+L35-prel-gmin,35,Prelude in G minor,M. Clementi
+L35-scarlatti,35,Allegro,D. Scarlatti
+L36-prel-dmaj,36,Prelude in D Major,M. Clementi
+L36-corelli,36,Gavotta,A. Corelli
+L37-handel,37,Minuet in Ariadne,G. F. Handel
+L38-handel,38,March in the Occasional Oratorio,G. F. Handel
+L39-beethoven,39,Waltz,L. V. Beethoven
+L40-corelli,40,Allegro,A. Corelli
+L41-prel-bmin,41,Prelude in B minor,M. Clementi
+L41-corelli,41,Giga,A. Corelli
+L42-prel-eesmaj,42,Prelude in E flat Major,M. Clementi
+L42-cpebach,42,Rondo,C. P. E. Bach
+L43-prel-cmin,43,Prelude in C minor,M. Clementi
+L43-scarlatti,43,Minuet,D. Scarlatti
+L44-prel-amaj,44,Prelude in A Major,M. Clementi
+L44-paradies,44,Andante Allegretto,P. D. Paradies
+L45-prel-fismin,45,Prelude in F sharp minor,M. Clementi
+L45-corelli,45,Adagio,A. Corelli
+L46-prel-aesmaj,46,Prelude in A flat Major,M. Clementi
+L46-couperin,46,Slow March,F. Couperin
+L47-prel-fmin,47,Prelude in F minor,M. Clementi
+L47-couperin,47,Allegretto,F. Couperin
+L48-prel-emaj,48,Prelude in E Major,M. Clementi
+L48-bach-polonaise,48,Polonaise,J. S. Bach
+L48-bach-minuet,48,Minuet,J. S. Bach
+L49-corelli,49,Gavotta,A. Corelli
+L50-prel-cismin,50,Prelude in C sharp minor,M. Clementi
+L50-haydn,50,Minuet,F. J. Haydn

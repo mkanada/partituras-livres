@@ -171,3 +171,60 @@ def test_converter_de_ponta_a_ponta(tmp_path):
     # retomar: sem --refazer não converte de novo
     assert mu.main(["converter", "--trabalho", str(trab), "--dist", str(dist),
                     "--ly2mxml", str(LY2MXML)]) == 0
+
+
+@pytest.mark.parametrize("rotulo", [
+    "for Piano", "for Pianoforte", "for Harpsichord", "for Harpsichord,Clavichord",
+    "for Harpsichord, Piano", "for Piano/Harpsichord/Clavichord", "for Piano, Orgue",
+    "for Harpsichord, Organ, Piano",
+])
+def test_teclado_solo(rotulo):
+    assert mu.teclado_solo(rotulo)
+
+
+@pytest.mark.parametrize("rotulo", [
+    "for Piano Duet", "for Voice and Piano", "for Piano, Violin", "for Flute and Harpsichord/Piano",
+    "for Trumpet, Organ/Piano", "for Organ", "for Guitar", "",
+])
+def test_nao_e_teclado_solo(rotulo):
+    assert not mu.teclado_solo(rotulo)
+
+
+def test_lista_junta_as_listagens_de_teclado(tmp_path, monkeypatch):
+    paginas = {"Piano": bloco("42"), "Harpsichord": bloco("43", instr="for Harpsichord"),
+               "Clavichord": bloco("43", instr="for Harpsichord"),
+               "Keyboard": bloco("44", instr="for Voice and Piano")}
+
+    def abrir(url):
+        nome = url.rsplit("=", 1)[-1]
+        return ("<html>" + (paginas.get(nome, "") if "startat=0&" in url else "")).encode()
+
+    monkeypatch.setattr(mu, "abrir", abrir)
+    monkeypatch.setattr(mu.time, "sleep", lambda s: None)
+    assert mu.main(["lista", "--trabalho", str(tmp_path)]) == 0
+    lista = json.loads((tmp_path / "lista.json").read_text(encoding="utf-8"))
+    assert [p["id"] for p in lista] == ["42", "43"]
+
+
+
+def test_mxl_do_mesmo_xml_nao_muda_de_bytes(tmp_path):
+    """O app baixa de novo a partitura salva quando o CRC muda."""
+    xml = tmp_path / "a.musicxml"
+    xml.write_text("<score-partwise/>")
+    mxl, outro = tmp_path / "a.mxl", tmp_path / "b.mxl"
+    mu.empacotar_mxl(xml, mxl)
+    mu.empacotar_mxl(xml, outro)
+    assert mxl.read_bytes() == outro.read_bytes()
+
+    # um MXL antigo, empacotado com outra data, fica como está
+    with zipfile.ZipFile(mxl, "w") as z:
+        z.writestr("META-INF/container.xml", mu.CONTAINER.format(xml.name))
+        z.writestr(xml.name, xml.read_text())
+    antigo = mxl.read_bytes()
+    mu.empacotar_mxl(xml, mxl)
+    assert mxl.read_bytes() == antigo
+
+    xml.write_text("<score-partwise version='4.0'/>")
+    mu.empacotar_mxl(xml, mxl)
+    with zipfile.ZipFile(mxl) as z:
+        assert z.read(xml.name) == xml.read_bytes()

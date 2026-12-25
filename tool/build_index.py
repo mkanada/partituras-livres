@@ -56,9 +56,9 @@ from nomes_catalogo import limpar_obras
 
 KINDS = ("mxl", "mid")
 NA = "NA"
-DATASET_VERSION = "pdmx-v9-piano-7"  # o número da release dados-vN
+DATASET_VERSION = "pdmx-v9-piano-8"  # o número da release dados-vN
 PDMX_VERSION = "v9"
-SCHEMA_VERSION = "3"
+SCHEMA_VERSION = "4"
 PDMX = "PDMX"
 MUTOPIA = "Mutopia Project"
 PIANOMIDI = "piano-midi.de"
@@ -104,6 +104,9 @@ CREATE TABLE works (
   attribution TEXT,  -- crédito do MusicXML: quem digitou e a página (só Mutopia)
   level       INTEGER,  -- 1 a 100 (D12, D16); NULL = não avaliada
   level_why   TEXT,     -- códigos do motivo, separados por vírgula ('triplet,load:leaps')
+  method      TEXT,     -- nome do método a que a peça pertence (passo 23); NULL = nenhum
+  lesson      INTEGER,  -- lição do método
+  method_pos  INTEGER,  -- posição no método, a partir de 1: a ordem do livro
   mxl_shard   INTEGER, mxl_off INTEGER, mxl_len INTEGER, mxl_crc INTEGER,
   mid_shard   INTEGER, mid_off INTEGER, mid_len INTEGER, mid_crc INTEGER
 );
@@ -125,13 +128,13 @@ INSERIR_OBRA = """
 INSERT INTO works (
   id, hash, song, title, composer, artist, genres, rating, n_ratings,
   n_views, is_dedup, license, source, source_url, attribution,
-  level, level_why,
+  level, level_why, method, lesson, method_pos,
   mxl_shard, mxl_off, mxl_len, mxl_crc,
   mid_shard, mid_off, mid_len, mid_crc
 ) VALUES (
   :id, :hash, :song, :title, :composer, :artist, :genres, :rating,
   :n_ratings, :n_views, :is_dedup, :license, :source, :source_url,
-  :attribution, :level, :level_why,
+  :attribution, :level, :level_why, :method, :lesson, :method_pos,
   :mxl_shard, :mxl_off, :mxl_len, :mxl_crc,
   :mid_shard, :mid_off, :mid_len, :mid_crc
 )
@@ -280,6 +283,17 @@ def origem_mutopia(linha: dict, caminho_mxl: Path) -> dict:
     }
 
 
+SEM_METODO = {"method": None, "lesson": None, "method_pos": None}
+
+
+def metodo_de(linha: dict) -> dict:
+    """Os campos de método (passo 23) de uma linha do mutopia.csv; sem eles, NULL."""
+    nome = _texto(linha.get("metodo") or "")
+    if nome is None:
+        return dict(SEM_METODO)
+    return {"method": nome, "lesson": int(linha["licao"]), "method_pos": int(linha["posicao"])}
+
+
 def _obra(
     h: str, linha: dict, arquivos: dict[str, Fatia], nivel: Nivel | None = None
 ) -> dict:
@@ -300,6 +314,7 @@ def _obra(
         "attribution": None,
         "level": None if nivel is None else nivel.level,
         "level_why": None if nivel is None else (nivel.why or None),
+        **SEM_METODO,
     }
     for kind in KINDS:
         f = arquivos.get(kind)
@@ -392,6 +407,7 @@ def ler_obras_mutopia(
                 "level": None if niveis is None or h not in niveis else niveis[h].level,
                 "level_why": None if niveis is None or h not in niveis else (niveis[h].why or None),
                 **origem_mutopia(m, pasta / "mutopia" / f"{h}.mxl"),
+                **metodo_de(m),
             }
             for kind in KINDS:
                 f_ = por_tipo[kind]
@@ -440,6 +456,7 @@ def _ler_obras_csv(
                 "attribution": atribuicao,
                 "level": None if nivel is None else nivel.level,
                 "level_why": None if nivel is None else (nivel.why or None),
+                **SEM_METODO,
             }
             for kind in KINDS:
                 f_ = por_tipo[kind]

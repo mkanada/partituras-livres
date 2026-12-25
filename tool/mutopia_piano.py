@@ -13,7 +13,8 @@ Regra (menos rígida que a do PDMX, só para esta fonte, em que o instrumento é
 declarado: "for Piano", "for Harpsichord, Piano"): uma parte com duas pautas e 8 notas
 ou mais na pauta 2, de 4 a 200 compassos. **Não exige clave de sol e de fá**; o PDMX
 exige porque lá a regra também tira os hinos (D15). Peça de quatro mãos (quatro pautas),
-voz + piano (três) e peça de uma pauta só ficam fora.
+voz + piano (três) e peça de uma pauta só ficam fora. Peça de método (coluna `metodo`) dispensa
+o mínimo de notas e de compassos.
 """
 
 from __future__ import annotations
@@ -30,13 +31,17 @@ COLUNAS = ["hash", "title", "composer", "compassos", "letra", "cifra", "dedup", 
 COLUNAS_FORA = ["hash", "title", "motivo"]
 
 
-def motivo_de_saida(analise: sp.Analise) -> str:
-    """Vazio se a partitura é de piano para esta fonte; senão, o motivo de ficar fora."""
+def motivo_de_saida(analise: sp.Analise, de_metodo: bool = False) -> str:
+    """Vazio se a partitura é de piano para esta fonte; senão, o motivo de ficar fora.
+    Peça de um método (escolhida à mão) só precisa de uma parte com duas pautas: há
+    prelúdios de poucos compassos e com poucas notas na mão esquerda."""
     if len(analise.partes) != 1:
         return f"{len(analise.partes)} partes"
     parte = analise.partes[0]
     if parte.pautas != 2:
         return f"{parte.pautas} pautas"
+    if de_metodo:
+        return ""
     if parte.notas_pauta2 < sp.MIN_NOTAS_PAUTA2:
         return "poucas notas na pauta 2"
     if not sp.compassos_validos(parte.medidas):
@@ -55,7 +60,7 @@ def selecionar(out: Path) -> tuple[list[dict], list[dict]]:
         ident = l["id"]
         xml = sp.xml_do_mxl((out / "mutopia" / f"{ident}.mxl").read_bytes())
         analise = sp.analisa_xml(xml)
-        motivo = motivo_de_saida(analise)
+        motivo = motivo_de_saida(analise, bool(l.get("metodo")))
         if motivo:
             fora.append({"hash": ident, "title": l["titulo"], "motivo": motivo})
             continue

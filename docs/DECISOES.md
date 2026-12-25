@@ -400,6 +400,36 @@ conversão para MusicXML e a admissão estão em `tool/nifc.py` (ids `nifc-ch-*`
   obras (30 grupos, quase todas do Mutopia) dividiam o nome e uma sobrescrevia a outra;
   as já baixadas assim são baixadas de novo, cada uma no seu arquivo.
 
+## D24 — Métodos de piano, com aba própria (2026-12-24)
+
+- **Método** é um livro didático completo, com as peças em ordem de lição. Na varredura
+  das listagens de teclado do Mutopia (828 peças) só há um de piano: Clementi, *Art of
+  Playing on the Piano Forte*, op. 42 (peça 1938, CC BY-SA 4.0). O tratado de Couperin é
+  de cravo, e as coleções didáticas (Burgmüller, Czerny, Schumann) estão incompletas.
+- **O que entra:** as 50 lições (77 peças). A parte teórica do começo (texto, escalas e
+  exemplos de dedilhado numa pauta só) fica de fora.
+- **No app:** aba "Métodos", que lista os livros; dentro, as peças na ordem do livro, com
+  o número da lição. Os filtros não valem ali: um método se segue inteiro. As peças
+  também aparecem na busca, nos compositores e nos níveis, e a ficha diz a lição.
+- **Nível:** o de sempre, por peça. Não cresce junto com a lição (a lição 1 tem uma peça
+  46 e outra 11), por isso a ordem é a do livro.
+- **Dados:** colunas `method`, `lesson` e `method_pos` (esquema 4); o app continua
+  abrindo o índice antigo, sem métodos. A posição no `tool/metodos/*.csv` define o id da
+  peça: não reordene depois de publicar.
+- **Abas:** com 5, o rótulo da primeira é "Autores" ("Compositores" quebrava em 360 dp);
+  o título da tela não mudou. Deitado, a barra lateral ocupa a altura toda.
+
+---
+
+## D25 — Peças de cravo e clavicórdio entram (2026-12-25)
+
+- **Decisão:** do Mutopia entra o teclado solo, e não só o que está marcado como piano:
+  as listagens de piano, pianoforte, cravo, clavicórdio e "keyboard" (órgão, só junto de
+  um desses). São peças de Bach, Couperin, Scarlatti etc. que se estudam no piano.
+- O crivo continua o de D11: uma parte, duas pautas, com notas na pauta 2.
+- **Por quê:** o site tem uma listagem por instrumento, e o que era só para cravo não
+  aparecia na de piano (44 peças ficavam de fora).
+
 ---
 
 ## Licença dos dados

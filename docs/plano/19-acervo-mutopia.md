@@ -289,3 +289,39 @@ com pouca coisa hoje: Burgmüller (19 lá, 5 aqui), Dussek (6 e 1), Kuhlau (3 e 
 3. **Licença do `ly2mxml`:** o repositório é público e não tem `LICENSE`.
    Sugestão: MIT, como este (D9). Não impede o uso aqui, já que nada dele vai no
    app.
+
+## Peças de teclado que o filtro deixou de fora (2026-12-24)
+
+`tool/mutopia.py lista` consulta só a listagem `Instrument=Piano` e exige o rótulo do
+instrumento exato (`SOLO`). Ficaram de fora 42 peças de teclado solo (38 nem aparecem
+na listagem "Piano"), mais 2 prelúdios de Alkan marcados "for Piano, Orgue". Rótulos:
+"Harpsichord,Clavichord", "Harpsichord", "Pianoforte" e variações; a varredura consultou
+"Piano", "Pianoforte", "Harpsichord", "Clavichord" e "Keyboard".
+
+Conversão de teste das 44, numa pasta temporária: **36 peças (45 partituras) entram
+como estão**: Goldberg (Ária e 26 variações; o catálogo não tinha nenhuma), Partita 4
+(7), Froberger Suíte VII (4), BWV 903 (2), Alkan (2), BWV 910, Duetto II e Mozart K. 2
+(este já está no PDMX). Não entram: Goldberg 16 (1 nota de 660 difere do MIDI),
+Goldberg 26 (sai sem barras de compasso), Duettos I e IV (sai uma pauta vazia a mais),
+Duetto III, BWV 854, Couperin (907) e Royer (erro de conversão). As variações 2 e 17 não
+estão no Mutopia.
+
+Fora do filtro, 71 das 598 peças da lista anterior falharam na conversão.
+
+### Conversor corrigido (ly2mxml, correção 19; 2026-12-25)
+
+Os problemas acima eram do `ly2mxml` e foram corrigidos (ver
+`../ly2mxml/docs/planos/correcoes/19-acervo-de-teclado.md`). Rodando as mesmas 642 peças
+antes e depois: 707 → 749 partituras batem com o MIDI, nenhuma piorou.
+
+- Das 44 novas, **43 peças (60 partituras) passam pelo filtro de piano**; antes eram 45
+  partituras. Só o Royer (1723) fica de fora (biblioteca própria do LilyPond 2.11).
+- **26 partituras antigas também passam a entrar**, entre elas K. 545 (2.º movimento), o
+  Noturno em mi menor de Chopin, os Prelúdios 9 e 23, o Impromptu D. 935 n.º 2 de Schubert
+  e o 1.º movimento da Sonata 32 de Beethoven.
+
+- [x] Decidir se entram: entram, na `dados-v8` (D25).
+- [x] Corrigir o filtro e a consulta, converter, medir e nivelar. A consulta lê as
+  listagens de piano, pianoforte, cravo, clavicórdio e "keyboard": 643 peças de teclado
+  solo, 826 de 897 partituras batem com o MIDI, **789 passam pelo filtro de piano** (eram
+  626 na v7). Os 7.425 arquivos já publicados não mudaram.

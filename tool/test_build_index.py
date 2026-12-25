@@ -145,7 +145,7 @@ def test_obras_do_pdmx_saem_com_origem_pdmx_e_sem_credito(entrada):
     assert linhas
     assert all(l["source"] == "PDMX" for l in linhas)
     assert all(l["source_url"] is None and l["attribution"] is None for l in linhas)
-    assert bi.SCHEMA_VERSION == "3"
+    assert bi.SCHEMA_VERSION == "4"
 
 
 def test_filtra_d1_e_deixa_de_fora_obras_sem_arquivo(entrada):
@@ -246,7 +246,7 @@ def test_meta_tem_versao_contagens_e_credito(entrada):
     src, out = entrada
     _rodar(src, out, "--base-url", "http://localhost:8080/")
     meta = dict(_banco(out).execute("SELECT key, value FROM meta").fetchall())
-    assert meta["dataset_version"] == "pdmx-v9-piano-7"
+    assert meta["dataset_version"] == "pdmx-v9-piano-8"
     assert meta["works"] == "3"
     assert meta["works_mxl"] == "2"
     assert meta["works_mid"] == "3"
@@ -263,7 +263,7 @@ def test_gz_e_manifest_batem_com_o_banco(entrada):
     assert banco.startswith(b"SQLite format 3\x00")
 
     manifesto = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
-    assert manifesto["dataset_version"] == "pdmx-v9-piano-7"
+    assert manifesto["dataset_version"] == "pdmx-v9-piano-8"
     assert manifesto["index"] == {
         "url": "index.sqlite.gz",
         "sha256": hashlib.sha256(gz.read_bytes()).hexdigest(),
@@ -473,11 +473,31 @@ def test_indice_real_tem_so_as_obras_de_piano():
         piano = {r["hash"] for r in csv.DictReader(f)}
     hashes = {h for (h,) in con.execute("SELECT hash FROM works WHERE source = 'PDMX'")}
     assert hashes == piano
-    # as do Mutopia (passo 19) vêm de mutopia-piano.csv
+    # as do Mutopia (passo 19) vêm de mutopia-piano.csv, que cresceu depois deste índice: o que
+    # ele publicou não pode sumir. A igualdade vale no último índice montado, no teste abaixo.
     with open(PIANO.parent / "mutopia-piano.csv", newline="", encoding="utf-8") as f:
         mutopia = {r["hash"] for r in csv.DictReader(f)}
-    assert {h for (h,) in con.execute("SELECT hash FROM works WHERE source != 'PDMX'")} == mutopia
+    assert {h for (h,) in con.execute("SELECT hash FROM works WHERE source != 'PDMX'")} <= mutopia
     assert con.execute("SELECT count(*) FROM works WHERE mxl_shard IS NULL").fetchone()[0] == 0
+
+
+def test_ultimo_indice_montado_tem_as_obras_das_listas():
+    """A última pasta dist/dados-vN bate, fonte por fonte, com as listas que a montaram."""
+    montados = sorted(REAL.parent.glob("dados-v*/index.sqlite"),
+                      key=lambda p: int(p.parent.name.rsplit("-v", 1)[1]))
+    if not montados:
+        pytest.skip("nenhum dist/dados-vN montado")
+    con = sqlite3.connect(montados[-1])
+    for fonte, arquivo, coluna in (
+        ("PDMX", "piano.csv", "hash"),
+        ("Mutopia Project", "mutopia-piano.csv", "hash"),
+        ("piano-midi.de", "pianomidi.csv", "id"),
+        ("Chopin Institute", "nifc.csv", "id"),
+    ):
+        with open(REAL.parent / arquivo, newline="", encoding="utf-8") as f:
+            lista = {r[coluna] for r in csv.DictReader(f)}
+        no_indice = {h for (h,) in con.execute("SELECT hash FROM works WHERE source = ?", (fonte,))}
+        assert no_indice == lista, f"{fonte}: {montados[-1]} difere de {arquivo}"
 
 
 @real
@@ -609,8 +629,16 @@ def test_ler_obras_mutopia(tmp_path):
         "Frédéric Chopin", "Mutopia Project", "publicdomain", 0)
     assert (o["level"], o["level_why"], o["mid_shard"], o["mxl_crc"]) == (42, "key:1", 1, 30)
     assert o["attribution"] == "Typeset by Fulano."
+    assert (o["method"], o["lesson"], o["method_pos"]) == (None, None, None)
     with pytest.raises(ValueError, match="sem MXL e MIDI"):
         bi.ler_obras_mutopia(pasta, {}, None)
+
+
+def test_metodo_de():
+    linha = {"metodo": "Método X", "licao": "3", "posicao": "5"}
+    assert bi.metodo_de(linha) == {"method": "Método X", "lesson": 3, "method_pos": 5}
+    assert bi.metodo_de({"metodo": ""}) == bi.SEM_METODO
+    assert bi.metodo_de({}) == bi.SEM_METODO  # mutopia.csv anterior ao passo 23
 
 
 # Passo 09: as peças do piano-midi.de (pianomidi.csv do passo 07 e o nível do passo 08).

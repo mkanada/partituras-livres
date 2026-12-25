@@ -37,6 +37,15 @@ class Composer {
   String get displayName => name.isEmpty ? 'Desconhecido' : name;
 }
 
+/// Um método (passo 23): um livro de peças em ordem de lição.
+class Metodo {
+  final String name;
+  final int pieces;
+  final int lessons;
+
+  const Metodo(this.name, {required this.pieces, required this.lessons});
+}
+
 /// Onde fica um arquivo dentro das fatias ZIP (passo 03).
 class Arquivo {
   final int shard;
@@ -85,6 +94,13 @@ class Work {
   /// Códigos do motivo do nível, separados por vírgula.
   final String levelWhy;
 
+  /// Método a que a peça pertence (passo 23); vazio = nenhum.
+  final String method;
+
+  /// Lição no método e posição no livro; `null` fora de um método.
+  final int? lesson;
+  final int? methodPos;
+
   /// `null` quando a obra não tem o arquivo.
   final Arquivo? mxl;
   final Arquivo? mid;
@@ -107,6 +123,9 @@ class Work {
     this.attribution = '',
     required this.level,
     required this.levelWhy,
+    this.method = '',
+    this.lesson,
+    this.methodPos,
     required this.mxl,
     required this.mid,
   });
@@ -147,6 +166,10 @@ class Work {
       attribution: (r['attribution'] as String?) ?? '',
       level: r['level'] as int?,
       levelWhy: (r['level_why'] as String?) ?? '',
+      // Colunas do passo 23 (esquema 4).
+      method: (r['method'] as String?) ?? '',
+      lesson: r['lesson'] as int?,
+      methodPos: r['method_pos'] as int?,
       mxl: arquivo('mxl'),
       mid: arquivo('mid'),
     );
@@ -172,6 +195,7 @@ class Catalog {
   final Map<String, String> _meta;
   List<_Entrada>? _todas;
   List<Composer>? _compositores;
+  List<Work>? _deMetodo;
 
   static Future<Catalog> open(String path) async {
     // Conexão própria: na atualização, o índice novo entra no mesmo caminho com o
@@ -371,6 +395,33 @@ class Catalog {
       )
       .length;
 
+  /// Os métodos do catálogo, em ordem de nome. Índice antigo não tem nenhum.
+  Future<List<Metodo>> methods() async {
+    final porNome = <String, List<Work>>{};
+    for (final w in await _pecasDeMetodo()) {
+      (porNome[w.method] ??= []).add(w);
+    }
+    return [
+      for (final m in porNome.entries)
+        Metodo(
+          m.key,
+          pieces: m.value.length,
+          lessons: {for (final w in m.value) w.lesson}.length,
+        ),
+    ];
+  }
+
+  /// As peças de um método, na ordem do livro. Os filtros não valem aqui: um
+  /// método se segue inteiro.
+  Future<List<Work>> worksOfMethod(
+    String method, {
+    int limit = 300,
+    int offset = 0,
+  }) async => [
+    for (final w in await _pecasDeMetodo())
+      if (w.method == method) w,
+  ].skip(offset).take(limit).toList();
+
   // ------------------------------------------------------------------
   // Internos
   // ------------------------------------------------------------------
@@ -405,6 +456,19 @@ class Catalog {
       obras.addAll(linhas.map(Work.fromRow));
     }
     return obras;
+  }
+
+  /// As peças de todos os métodos, por método e posição.
+  Future<List<Work>> _pecasDeMetodo() async {
+    if (_deMetodo != null) return _deMetodo!;
+    final colunas = await _db.rawQuery('PRAGMA table_info(works)');
+    if (!colunas.any((c) => c['name'] == 'method')) return _deMetodo = const [];
+    final linhas = await _db.query(
+      'works',
+      where: 'method IS NOT NULL',
+      orderBy: 'method, method_pos',
+    );
+    return _deMetodo = [for (final r in linhas) Work.fromRow(r)];
   }
 
   /// Todas as obras, lidas uma vez e guardadas.

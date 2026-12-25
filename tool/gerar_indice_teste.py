@@ -53,6 +53,11 @@ ORIGEM = {
 }
 
 
+# Um método (passo 23): título -> (lição, posição). A ordem do livro não é a alfabética.
+METODO = "Método de Teste"
+LICOES = {"Prelude in C BWV 846": (1, 1), "Happy Birthday to You": (2, 2)}
+
+
 def _arquivo(i: int, kind: str) -> dict:
     return {
         f"{kind}_shard": 0,
@@ -82,7 +87,11 @@ def montar() -> tuple[list[dict], dict[str, int]]:
             "attribution": None,
             "level": nivel,
             "level_why": "triplet,load:leaps" if nivel else None,
+            **bi.SEM_METODO,
         }
+        if titulo in LICOES:
+            licao, posicao = LICOES[titulo]
+            obra |= {"method": METODO, "lesson": licao, "method_pos": posicao}
         if titulo in ORIGEM:
             obra["license"], obra["source"], obra["source_url"], obra["attribution"] = ORIGEM[titulo]
         obra.update(_arquivo(i, "mxl") if mxl else {"mxl_shard": None, "mxl_off": None, "mxl_len": None, "mxl_crc": None})

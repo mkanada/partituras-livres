@@ -14,6 +14,7 @@ class LinhaObra extends StatelessWidget {
     super.key,
     required this.obra,
     required this.mostrarCompositor,
+    this.mostrarLicao = false,
     required this.baixada,
     required this.selecionando,
     required this.selecionada,
@@ -26,6 +27,9 @@ class LinhaObra extends StatelessWidget {
 
   /// Nas buscas, o compositor aparece na linha; na lista de um compositor, não.
   final bool mostrarCompositor;
+
+  /// Na tela de um método, a lição vem antes do resto.
+  final bool mostrarLicao;
   final bool baixada;
   final bool selecionando;
   final bool selecionada;
@@ -38,6 +42,7 @@ class LinhaObra extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final tema = Theme.of(context);
     final partes = <String>[
+      if (mostrarLicao && obra.lesson != null) l.licaoLinha(obra.lesson!),
       if (mostrarCompositor) obra.composerDisplay,
       if (obra.license.isNotEmpty) licencaCurta(l, obra.license),
       if (baixada) l.baixadaMarca,

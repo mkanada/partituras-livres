@@ -266,6 +266,8 @@ void main() {
   late Directory temp;
   late List<Work> mutopia;
   late List<Work> pdmx;
+  late List<Metodo> metodos;
+  late List<Work> doMetodo;
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -290,6 +292,10 @@ void main() {
     cat = await Catalog.open(indice.path);
     mutopia = await cat.worksByLevel(1, 100, origin: kOrigemMutopia, limit: 40);
     pdmx = await cat.worksByLevel(1, 100, origin: kOrigemPdmx, limit: 40);
+    metodos = await cat.methods();
+    doMetodo = metodos.isEmpty
+        ? const []
+        : await cat.worksOfMethod(metodos.first.name, limit: 1);
     // Só as pastas desta rodada; as de outros idiomas e temas ficam.
     for (final pasta in pastasALimpar(saida.path, [
       for (final l in idiomas) l.languageCode,
@@ -340,7 +346,7 @@ void main() {
           await t.pump();
           await fotos.tirar(t, 'abertura-erro');
 
-          // --- Catálogo pronto: as quatro abas.
+          // --- Catálogo pronto: as cinco abas.
           // Uma pasta por teste: a fila é um banco, e cada rodada recomeça vazia.
           final pastaFila = Directory(
             p.join(temp.path, 'fila-${locale.languageCode}-$tema-$orientacao'),
@@ -383,6 +389,22 @@ void main() {
           await _esperaAte(t, find.byType(Card), o: 'cartões de nível');
           await fotos.tirar(t, 'niveis');
 
+          await aba(l.navMethods);
+          await _esperaAte(
+            t,
+            metodos.isEmpty ? find.text(l.metodosVazio) : find.byType(Card),
+            o: 'aba de métodos',
+          );
+          await fotos.tirar(t, 'metodos');
+          if (metodos.isNotEmpty) {
+            await t.tap(find.byType(Card).first);
+            await _esperaAte(t, find.byType(LinhaObra), o: 'peças do método');
+            await fotos.tirar(t, 'metodo');
+            await t.runAsync(() async => _navegador(t).pop());
+            await _espera(t);
+            await _assentar(t); // a volta ainda anima, e a aba não pega o toque
+          }
+
           await aba(l.navSearch);
           await fotos.tirar(t, 'buscar-vazia');
           await t.enterText(find.byType(TextField), 'bach');
@@ -394,7 +416,7 @@ void main() {
           await fotos.tirar(t, 'baixados');
 
           // --- Folha de filtros (na aba de obras), com origem e nível.
-          await aba(l.navComposers);
+          await aba(l.navComposersAba);
           await t.tap(find.byTooltip(l.filtrosTitulo));
           await _espera(t);
           await fotos.tirar(t, 'filtros');
@@ -437,6 +459,7 @@ void main() {
 
           if (pdmx.isNotEmpty) await ficha(pdmx.first, 'ficha-pdmx');
           if (mutopia.isNotEmpty) await ficha(mutopia.first, 'ficha-mutopia');
+          if (doMetodo.isNotEmpty) await ficha(doMetodo.first, 'ficha-metodo');
           nav.pop(); // volta das obras do compositor
           await _espera(t);
 

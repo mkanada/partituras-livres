@@ -110,11 +110,23 @@ abstract class AppLocalizations {
   /// **'Composers'**
   String get navComposers;
 
+  /// No description provided for @navComposersAba.
+  ///
+  /// In en, this message translates to:
+  /// **'Composers'**
+  String get navComposersAba;
+
   /// No description provided for @navLevels.
   ///
   /// In en, this message translates to:
   /// **'Levels'**
   String get navLevels;
+
+  /// No description provided for @navMethods.
+  ///
+  /// In en, this message translates to:
+  /// **'Methods'**
+  String get navMethods;
 
   /// No description provided for @navSearch.
   ///
@@ -1255,6 +1267,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not delete: {erro}'**
   String apagarErro(Object erro);
+
+  /// No description provided for @metodosVazio.
+  ///
+  /// In en, this message translates to:
+  /// **'No methods in the catalog.'**
+  String get metodosVazio;
+
+  /// No description provided for @metodoLicoes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 lesson} other{{count} lessons}}'**
+  String metodoLicoes(int count);
+
+  /// No description provided for @metodoPecas.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 piece} other{{count} pieces}}'**
+  String metodoPecas(int count);
+
+  /// No description provided for @licaoLinha.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson {licao}'**
+  String licaoLinha(int licao);
+
+  /// No description provided for @detMetodo.
+  ///
+  /// In en, this message translates to:
+  /// **'Method'**
+  String get detMetodo;
+
+  /// No description provided for @detMetodoValor.
+  ///
+  /// In en, this message translates to:
+  /// **'{metodo}, lesson {licao}'**
+  String detMetodoValor(String metodo, int licao);
 
   /// No description provided for @semObras.
   ///

@@ -23,3 +23,11 @@ def test_duas_partes_pocas_notas_e_tamanho():
     assert mp.motivo_de_saida(analise([(2, 7, 30)])) == "poucas notas na pauta 2"
     assert mp.motivo_de_saida(analise([(2, 20, 3)])) == "compassos fora de 4 a 200"
     assert mp.motivo_de_saida(analise([(2, 20, 201)])) == "compassos fora de 4 a 200"
+
+
+def test_peca_de_metodo_dispensa_o_minimo_de_notas_e_compassos():
+    curta = analise([(2, 3, 2)])
+    assert mp.motivo_de_saida(curta, de_metodo=True) == ""
+    # mas continua tendo de ser uma parte de duas pautas
+    assert mp.motivo_de_saida(analise([(1, 9, 9)]), de_metodo=True) == "1 pautas"
+    assert mp.motivo_de_saida(analise([(2, 9, 9), (1, 9, 9)]), de_metodo=True) == "2 partes"

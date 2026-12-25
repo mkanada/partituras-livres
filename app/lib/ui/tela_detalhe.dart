@@ -208,6 +208,8 @@ class _TelaDetalheState extends State<TelaDetalhe> {
     final avaliacoes = obra.nRatings ?? 0;
     return [
       _linha(l.detCompositor, obra.composerDisplay),
+      if (obra.method.isNotEmpty && obra.lesson != null)
+        _linha(l.detMetodo, l.detMetodoValor(obra.method, obra.lesson!)),
       if (obra.title.isNotEmpty && obra.title != obra.song)
         _linha(l.detTitulo, obra.title),
       if (obra.artist.isNotEmpty) _linha(l.detArtista, obra.artist),
