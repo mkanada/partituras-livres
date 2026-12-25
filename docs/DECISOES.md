@@ -382,10 +382,14 @@ conversão para MusicXML e a admissão estão em `tool/nifc.py` (ids `nifc-ch-*`
 - **Versão:** cada arquivo tem a sua, o CRC-32, que já estava no índice (`mxl_crc`,
   `mid_crc`) e na fila de downloads do app. Uma correção muda só o CRC das peças
   corrigidas; não há número de versão para manter à mão, nem mudança no índice.
-- **Atualizar:** ao abrir, depois de checar o catálogo, o app compara os dois e baixa de
+- **Quando checar (2026-12-25):** cada vez que se entra no app — ao abrir do zero e ao
+  voltar a ele — o app baixa o `manifest.json`; se o índice mudou, baixa o novo em segundo
+  plano e troca o catálogo com o app aberto. O Android mantém o app vivo por dias, e checar
+  só ao abrir deixava o índice velho. Sem rede, segue com o que tem.
+- **Atualizar:** depois de checar o catálogo, o app compara os dois e baixa de
   novo só o que mudou (`FilaDownload.atualizarSalvos`), no app e na pasta pública, e
   avisa quantas partituras trocou. A versão antiga vale até a nova chegar inteira; sem
-  rede, tenta na próxima abertura. Uma edição feita à mão no arquivo da pasta pública
+  rede, tenta na próxima entrada no app. Uma edição feita à mão no arquivo da pasta pública
   se perde quando aquela peça é corrigida.
 - **Catálogo com conexão própria** (`singleInstance: false`, 2026-12-24): no celular a
   primeira troca não funcionou, porque o sqflite devolvia a conexão do índice antigo, e

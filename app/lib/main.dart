@@ -61,19 +61,25 @@ Future<void> _lerVersaoApp() async {
 const _idiomas = [Locale('en'), Locale('pt')];
 
 class ScoreBrowserApp extends StatefulWidget {
-  const ScoreBrowserApp({super.key});
+  const ScoreBrowserApp({super.key, this.estado});
+
+  /// Troca o estado nos testes; o app passa a ser o dono dele.
+  final EstadoApp? estado;
 
   @override
   State<ScoreBrowserApp> createState() => _ScoreBrowserAppState();
 }
 
 class _ScoreBrowserAppState extends State<ScoreBrowserApp> {
-  final EstadoApp _estado = EstadoApp();
+  late final EstadoApp _estado = widget.estado ?? EstadoApp();
+  late final AppLifecycleListener _ciclo;
 
   @override
   void initState() {
     super.initState();
     DiagLog.retrato('catalogo', _estado.paraDiagnostico);
+    // Cada volta ao app confere a versão dos dados de novo.
+    _ciclo = AppLifecycleListener(onShow: () => unawaited(_estado.aoVoltar()));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       DiagLog.log('tela', 'primeiro quadro');
       _estado.iniciar();
@@ -82,6 +88,7 @@ class _ScoreBrowserAppState extends State<ScoreBrowserApp> {
 
   @override
   void dispose() {
+    _ciclo.dispose();
     DiagLog.soltarRetrato('catalogo');
     _estado.dispose();
     super.dispose();

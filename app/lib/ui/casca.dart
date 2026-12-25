@@ -41,8 +41,8 @@ class _CascaPrincipalState extends State<CascaPrincipal> {
   }
 
   void _avisarAtualizadas() {
-    if (!mounted) return;
     final n = widget.estado.salvasAtualizadas.value;
+    if (!mounted || n == 0) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(AppLocalizations.of(context).salvasAtualizadas(n)),

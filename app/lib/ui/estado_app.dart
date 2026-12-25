@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../catalog/abrir_catalogo.dart';
 import '../catalog/catalog.dart';
+import '../catalog/index_store.dart';
 import '../diag/diag_log.dart';
 import '../download/abrir_fila.dart';
 import '../download/queue.dart';
@@ -99,10 +100,20 @@ class FiltroObras {
 class EstadoApp extends ChangeNotifier {
   /// [abrirFila] troca a abertura da fila de downloads (testes e o gerador de
   /// telas, que não usam a pasta do app); o padrão é a fila de verdade.
-  EstadoApp({Future<FilaDownload> Function()? abrirFila})
-    : _abrirFila = abrirFila ?? abrirFilaDownload;
+  /// [buscarVersaoNova] e [lerManifest] trocam, nos testes, a busca na rede.
+  EstadoApp({
+    Future<FilaDownload> Function()? abrirFila,
+    Future<Catalog?> Function({required ProgressoIndice onProgresso})?
+    buscarVersaoNova,
+    Future<Manifest> Function()? lerManifest,
+  }) : _abrirFila = abrirFila ?? abrirFilaDownload,
+       _buscarVersaoNova = buscarVersaoNova ?? atualizarEmSegundoPlano,
+       _lerManifest = lerManifest ?? manifestParaDownload;
 
   final Future<FilaDownload> Function() _abrirFila;
+  final Future<Catalog?> Function({required ProgressoIndice onProgresso})
+  _buscarVersaoNova;
+  final Future<Manifest> Function() _lerManifest;
 
   Catalog? catalogo;
   FaseCatalogo fase = FaseCatalogo.preparando;
@@ -121,11 +132,12 @@ class EstadoApp extends ChangeNotifier {
   /// IDs das obras que já têm arquivo na fila (para marcar nas listas).
   final Set<int> baixadas = {};
 
-  /// Quantas obras salvas foram trocadas pela versão corrigida nesta abertura.
+  /// Quantas obras salvas foram trocadas pela versão corrigida na última checagem.
   final ValueNotifier<int> salvasAtualizadas = ValueNotifier(0);
 
   Future<FilaDownload>? _fila;
   bool _abrindo = false;
+  bool _verificando = false;
 
   /// Abre o catálogo (baixa na primeira vez) e busca versão nova em segundo
   /// plano. Chamar de novo depois de um erro tenta de novo.
@@ -147,7 +159,7 @@ class EstadoApp extends ChangeNotifier {
         ),
       );
       await _definirCatalogo(cat);
-      unawaited(_atualizarDepois());
+      unawaited(verificarAtualizacao());
     } catch (e, pilha) {
       DiagLog.erro('catálogo', e, pilha);
       fase = FaseCatalogo.erro;
@@ -170,19 +182,40 @@ class EstadoApp extends ChangeNotifier {
     await antigo?.close();
   }
 
+  /// Chamado quando o app volta para a frente. O Android pode manter o processo
+  /// vivo por dias, então checar só ao abrir do zero não basta.
+  Future<void> aoVoltar() async {
+    if (catalogo != null) {
+      await verificarAtualizacao();
+    } else if (fase == FaseCatalogo.erro) {
+      await iniciar(); // a primeira abertura tinha falhado (sem rede)
+    }
+  }
+
   /// Versão nova dos dados: baixa em segundo plano e troca o catálogo. Depois,
   /// baixa de novo as partituras salvas que mudaram. Sem rede ou sem novidade,
-  /// não faz nada.
-  Future<void> _atualizarDepois() async {
+  /// não faz nada. Uma checagem em curso vale pelas pedidas enquanto ela roda.
+  Future<void> verificarAtualizacao() async {
+    if (catalogo == null || _verificando) return;
+    _verificando = true;
     try {
-      final nova = await atualizarEmSegundoPlano(
-        onProgresso: (r, t) => _progresso(FaseCatalogo.atualizando, r, t),
-      );
-      if (nova != null) await _definirCatalogo(nova);
-    } catch (e, pilha) {
-      DiagLog.erro('atualizar catálogo', e, pilha);
+      try {
+        final nova = await _buscarVersaoNova(
+          onProgresso: (r, t) => _progresso(FaseCatalogo.atualizando, r, t),
+        );
+        if (nova != null) await _definirCatalogo(nova);
+      } catch (e, pilha) {
+        DiagLog.erro('atualizar catálogo', e, pilha);
+      }
+      // O download que falha no meio não deixa o app "atualizando".
+      if (fase != FaseCatalogo.pronto) {
+        fase = FaseCatalogo.pronto;
+        notifyListeners();
+      }
+      await atualizarSalvas(_lerManifest);
+    } finally {
+      _verificando = false;
     }
-    await atualizarSalvas(manifestParaDownload);
   }
 
   /// Troca as partituras salvas que foram corrigidas no catálogo e guarda em
@@ -195,7 +228,11 @@ class EstadoApp extends ChangeNotifier {
         buscarObras: cat.worksByIds,
         manifest: await manifest(),
       );
-      if (n > 0) salvasAtualizadas.value = n;
+      if (n > 0) {
+        // Zera antes: o ValueNotifier não avisa se o número repete o anterior.
+        salvasAtualizadas.value = 0;
+        salvasAtualizadas.value = n;
+      }
     } catch (e, pilha) {
       DiagLog.erro('atualizar partituras salvas', e, pilha);
     }
@@ -250,7 +287,7 @@ class EstadoApp extends ChangeNotifier {
   /// Devolve quantos arquivos entraram agora; 0 = já estavam na fila.
   Future<int> baixar(List<Work> obras, {FormatoDownload? formato}) async {
     final f = await fila();
-    final manifest = await manifestParaDownload();
+    final manifest = await _lerManifest();
     final fmt = formato ?? this.formato;
     final novos = await f.adicionar(
       await obrasAtuais(obras),
