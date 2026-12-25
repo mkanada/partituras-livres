@@ -433,6 +433,20 @@ conversão para MusicXML e a admissão estão em `tool/nifc.py` (ids `nifc-ch-*`
 
 ---
 
+## D26 — Botão "Compartilhar" para mandar o MusicXML (2026-12-25)
+
+- **Onde:** na ficha da obra (uma peça), na tela do método ("Compartilhar método",
+  todas as peças) e na barra de seleção das listas (as marcadas).
+- **O que sai:** só o MXL, com o tipo `application/vnd.recordare.musicxml`, pelo
+  "Compartilhar" do Android. O que ainda não foi baixado é baixado antes (e fica salvo,
+  como qualquer download). Se uma peça não chegar, nada é compartilhado.
+- **Quem recebe:** o Zywny Professor (`zywny-aprendizado`, commit `691e21e`) guarda o que
+  chega em "Minhas músicas"; qualquer outro app que abra MusicXML também aparece na lista.
+  Continua valendo a D17: o app não fala com contas nem serviços do zywny.
+- **Limite:** "Minhas músicas" ordena do jeito dela; a ordem das lições não é levada.
+
+---
+
 ## Licença dos dados
 
 O pacote PDMX é distribuído sob **CC-BY 4.0**: redistribuir é permitido

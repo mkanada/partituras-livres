@@ -1262,6 +1262,24 @@ abstract class AppLocalizations {
   /// **'Could not share: {erro}'**
   String compartilharErro(Object erro);
 
+  /// No description provided for @compartilharMetodo.
+  ///
+  /// In en, this message translates to:
+  /// **'Share method'**
+  String get compartilharMetodo;
+
+  /// No description provided for @compartilharPreparando.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing…'**
+  String get compartilharPreparando;
+
+  /// No description provided for @compartilharIncompleto.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Could not download 1 score; nothing was shared.} other{Could not download {count} scores; nothing was shared.}}'**
+  String compartilharIncompleto(int count);
+
   /// No description provided for @apagarErro.
   ///
   /// In en, this message translates to:

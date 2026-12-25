@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
-import 'package:share_plus/share_plus.dart';
 
 import '../diag/diag_log.dart';
+import '../download/compartilhar.dart';
 import '../download/destino_publico.dart';
 import '../download/queue.dart';
 import '../viewer/tela_partitura.dart';
@@ -144,18 +144,7 @@ class _TelaBaixadosState extends State<TelaBaixados> {
   Future<void> _compartilhar(List<ItemDownload> itens) async {
     if (itens.isEmpty) return;
     try {
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [
-            for (final i in itens)
-              XFile(
-                i.caminho,
-                mimeType: mimeDoTipo(i.tipo),
-                name: p.basename(i.caminho),
-              ),
-          ],
-        ),
-      );
+      await compartilharArquivos(itens);
     } catch (e, pilha) {
       DiagLog.erro('compartilhar', e, pilha);
       if (mounted) _avisar(AppLocalizations.of(context).compartilharErro('$e'));

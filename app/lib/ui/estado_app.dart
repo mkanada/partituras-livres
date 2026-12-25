@@ -8,6 +8,7 @@ import '../catalog/catalog.dart';
 import '../catalog/index_store.dart';
 import '../diag/diag_log.dart';
 import '../download/abrir_fila.dart';
+import '../download/compartilhar.dart';
 import '../download/queue.dart';
 import '../remote/manifest.dart';
 
@@ -100,15 +101,21 @@ class FiltroObras {
 class EstadoApp extends ChangeNotifier {
   /// [abrirFila] troca a abertura da fila de downloads (testes e o gerador de
   /// telas, que não usam a pasta do app); o padrão é a fila de verdade.
-  /// [buscarVersaoNova] e [lerManifest] trocam, nos testes, a busca na rede.
+  /// [buscarVersaoNova] e [lerManifest] trocam, nos testes, a busca na rede;
+  /// [compartilhar], o "Compartilhar" do sistema.
   EstadoApp({
     Future<FilaDownload> Function()? abrirFila,
     Future<Catalog?> Function({required ProgressoIndice onProgresso})?
     buscarVersaoNova,
     Future<Manifest> Function()? lerManifest,
-  }) : _abrirFila = abrirFila ?? abrirFilaDownload,
+    Future<void> Function(List<ItemDownload> itens)? compartilhar,
+  }) : compartilhar = compartilhar ?? compartilharArquivos,
+       _abrirFila = abrirFila ?? abrirFilaDownload,
        _buscarVersaoNova = buscarVersaoNova ?? atualizarEmSegundoPlano,
        _lerManifest = lerManifest ?? manifestParaDownload;
+
+  /// Abre o "Compartilhar" do sistema com arquivos já baixados.
+  final Future<void> Function(List<ItemDownload> itens) compartilhar;
 
   final Future<FilaDownload> Function() _abrirFila;
   final Future<Catalog?> Function({required ProgressoIndice onProgresso})
@@ -301,6 +308,16 @@ class EstadoApp extends ChangeNotifier {
       );
     }
     return novos;
+  }
+
+  /// Os MXL destas obras no aparelho, na ordem pedida: o que falta é baixado
+  /// antes (e fica salvo, como qualquer download). Quem não chegar fica de fora.
+  Future<List<ItemDownload>> mxlDasObras(List<Work> obras) async {
+    await baixar(obras, formato: FormatoDownload.mxl);
+    final ids = [for (final o in obras) o.id];
+    final itens = await (await fila()).esperar(ids);
+    await atualizarBaixadas(ids);
+    return itens;
   }
 
   Future<void> _lerFormatoSalvo() async {

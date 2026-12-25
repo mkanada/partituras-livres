@@ -710,6 +710,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get compartilharMetodo => 'Share method';
+
+  @override
+  String get compartilharPreparando => 'Preparing…';
+
+  @override
+  String compartilharIncompleto(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Could not download $count scores; nothing was shared.',
+      one: 'Could not download 1 score; nothing was shared.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String apagarErro(Object erro) {
     return 'Could not delete: $erro';
   }

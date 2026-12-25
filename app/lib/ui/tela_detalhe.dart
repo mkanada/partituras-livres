@@ -8,6 +8,7 @@ import '../diag/diag_log.dart';
 import '../download/queue.dart';
 import '../l10n/gerado/app_localizations.dart';
 import '../viewer/tela_partitura.dart';
+import 'botao_compartilhar.dart';
 import 'estado_app.dart';
 import 'licenca.dart';
 import 'motivo_nivel.dart';
@@ -140,8 +141,9 @@ class _TelaDetalheState extends State<TelaDetalhe> {
   );
 
   /// Baixar MXL e baixar MIDI; antes deles, ver e tocar, que só existem com o
-  /// MXL já baixado. Em pé, um embaixo do outro; deitado ([emGrade]), dois por
-  /// linha.
+  /// MXL já baixado; depois, compartilhar o MXL (que baixa antes, se preciso).
+  /// Em pé, um embaixo do outro; deitado ([emGrade]), dois por linha, com o
+  /// compartilhar na linha inteira.
   List<Widget> _acoes(
     BuildContext context,
     AppLocalizations l,
@@ -173,6 +175,12 @@ class _TelaDetalheState extends State<TelaDetalhe> {
           ? null
           : () => _baixar(context, FormatoDownload.mid),
     );
+    final compartilhar = BotaoCompartilhar(
+      key: const Key('compartilhar-obra'),
+      estado: estado,
+      rotulo: l.baixadosCompartilhar,
+      obras: obra.mxl == null ? null : () async => [obra],
+    );
     final aviso = obra.mxl == null || obra.mid == null
         ? Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -190,7 +198,18 @@ class _TelaDetalheState extends State<TelaDetalhe> {
           ],
         ),
       );
-      return [if (salvo != null) par(ver, tocar), par(mxl, midi), ?aviso];
+      return [
+        if (salvo != null) par(ver, tocar),
+        par(mxl, midi),
+        // A chave do botão não muda quando "Ver" e "Tocar" aparecem, para ele
+        // não perder o estado no meio do download.
+        SizedBox(
+          key: const Key('linha-compartilhar'),
+          width: double.infinity,
+          child: compartilhar,
+        ),
+        ?aviso,
+      ];
     }
     return [
       for (final b in [
@@ -199,6 +218,11 @@ class _TelaDetalheState extends State<TelaDetalhe> {
         midi,
       ])
         Padding(padding: const EdgeInsets.only(bottom: 8), child: b),
+      Padding(
+        key: const Key('linha-compartilhar'),
+        padding: const EdgeInsets.only(bottom: 8),
+        child: SizedBox(width: double.infinity, child: compartilhar),
+      ),
       ?aviso,
     ];
   }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../catalog/catalog.dart';
 import '../l10n/gerado/app_localizations.dart';
+import 'botao_compartilhar.dart';
 import 'estado_app.dart';
 import 'linha_obra.dart';
 import 'tela_detalhe.dart';
@@ -13,7 +14,7 @@ const int tamanhoPagina = 300;
 
 /// Lista paginada de obras (passo 16), usada por compositor, níveis e busca.
 /// Toque longo seleciona várias; a barra de baixo escolhe o formato (lembrado)
-/// e baixa todas de uma vez.
+/// e baixa todas de uma vez, ou compartilha o MusicXML delas.
 class ListaObras extends StatefulWidget {
   const ListaObras({
     super.key,
@@ -86,13 +87,16 @@ class _ListaObrasState extends State<ListaObras> {
 
   void _limparSelecao() => setState(_selecionadas.clear);
 
+  /// As obras marcadas, na ordem da lista.
+  List<Work> _escolhidas() => [
+    for (final o in _obras)
+      if (_selecionadas.contains(o.id)) o,
+  ];
+
   Future<void> _baixarSelecionadas() async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final escolhidas = [
-      for (final o in _obras)
-        if (_selecionadas.contains(o.id)) o,
-    ];
+    final escolhidas = _escolhidas();
     try {
       final novos = await widget.estado.baixar(escolhidas);
       if (!mounted) return;
@@ -232,6 +236,12 @@ class _ListaObrasState extends State<ListaObras> {
                         l.selecionadas(_selecionadas.length),
                         overflow: TextOverflow.ellipsis,
                       ),
+                    ),
+                    BotaoCompartilhar(
+                      estado: widget.estado,
+                      rotulo: l.baixadosCompartilhar,
+                      obras: () async => _escolhidas(),
+                      aoCompartilhar: _limparSelecao,
                     ),
                   ],
                 ),
