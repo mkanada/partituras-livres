@@ -437,9 +437,11 @@ conversão para MusicXML e a admissão estão em `tool/nifc.py` (ids `nifc-ch-*`
 
 - **Onde:** na ficha da obra (uma peça), na tela do método ("Compartilhar método",
   todas as peças) e na barra de seleção das listas (as marcadas).
+- **Só com o que está no aparelho (2026-12-25, pedido do Maurício depois de testar):** o
+  botão aparece quando o MXL de tudo o que vai sair já foi baixado. Na tela do método,
+  enquanto falta alguma peça, o lugar dele é de "Baixar método".
 - **O que sai:** só o MXL, com o tipo `application/vnd.recordare.musicxml`, pelo
-  "Compartilhar" do Android. O que ainda não foi baixado é baixado antes (e fica salvo,
-  como qualquer download). Se uma peça não chegar, nada é compartilhado.
+  "Compartilhar" do Android.
 - **Quem recebe:** o Zywny Professor (`zywny-aprendizado`, commit `691e21e`) guarda o que
   chega em "Minhas músicas"; qualquer outro app que abra MusicXML também aparece na lista.
   Continua valendo a D17: o app não fala com contas nem serviços do zywny.

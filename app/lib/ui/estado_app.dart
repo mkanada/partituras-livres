@@ -310,16 +310,6 @@ class EstadoApp extends ChangeNotifier {
     return novos;
   }
 
-  /// Os MXL destas obras no aparelho, na ordem pedida: o que falta é baixado
-  /// antes (e fica salvo, como qualquer download). Quem não chegar fica de fora.
-  Future<List<ItemDownload>> mxlDasObras(List<Work> obras) async {
-    await baixar(obras, formato: FormatoDownload.mxl);
-    final ids = [for (final o in obras) o.id];
-    final itens = await (await fila()).esperar(ids);
-    await atualizarBaixadas(ids);
-    return itens;
-  }
-
   Future<void> _lerFormatoSalvo() async {
     try {
       final prefs = await SharedPreferences.getInstance();

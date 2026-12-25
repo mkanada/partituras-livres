@@ -713,18 +713,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get compartilharMetodo => 'Share method';
 
   @override
-  String get compartilharPreparando => 'Preparing…';
-
-  @override
-  String compartilharIncompleto(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Could not download $count scores; nothing was shared.',
-      one: 'Could not download 1 score; nothing was shared.',
-    );
-    return '$_temp0';
-  }
+  String get baixarMetodo => 'Download method';
 
   @override
   String apagarErro(Object erro) {

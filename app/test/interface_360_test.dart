@@ -216,8 +216,8 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -3000));
     await tester.pumpAndSettle();
     final botao = find.ancestor(
-      of: find.text('Compartilhar'),
-      matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+      of: find.text('Baixar MIDI'),
+      matching: find.byType(OutlinedButton),
     );
     expect(botao, findsOneWidget);
     final limite = _tela.height - 48;

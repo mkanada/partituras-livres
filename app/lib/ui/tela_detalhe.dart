@@ -14,7 +14,8 @@ import 'licenca.dart';
 import 'motivo_nivel.dart';
 
 /// Ficha da obra (passos 16 e 20): o nível exato (D16) e, logo abaixo, as
-/// ações (baixar MXL e MIDI; com o MXL já baixado, também ver e tocar),
+/// ações (baixar MXL e MIDI; com o MXL já baixado, também ver, tocar e
+/// compartilhar),
 /// visíveis sem rolar; depois o motivo
 /// do nível e os dados. Deitado, duas colunas: nível e ações à esquerda,
 /// motivo e dados à direita. Campos vazios não aparecem; a explicação do
@@ -140,10 +141,10 @@ class _TelaDetalheState extends State<TelaDetalhe> {
     ),
   );
 
-  /// Baixar MXL e baixar MIDI; antes deles, ver e tocar, que só existem com o
-  /// MXL já baixado; depois, compartilhar o MXL (que baixa antes, se preciso).
-  /// Em pé, um embaixo do outro; deitado ([emGrade]), dois por linha, com o
-  /// compartilhar na linha inteira.
+  /// Baixar MXL e baixar MIDI; antes deles, ver e tocar, e depois deles,
+  /// compartilhar: os três só existem com o MXL já baixado. Em pé, um embaixo
+  /// do outro; deitado ([emGrade]), dois por linha, com o compartilhar na linha
+  /// inteira.
   List<Widget> _acoes(
     BuildContext context,
     AppLocalizations l,
@@ -175,12 +176,13 @@ class _TelaDetalheState extends State<TelaDetalhe> {
           ? null
           : () => _baixar(context, FormatoDownload.mid),
     );
-    final compartilhar = BotaoCompartilhar(
-      key: const Key('compartilhar-obra'),
-      estado: estado,
-      rotulo: l.baixadosCompartilhar,
-      obras: obra.mxl == null ? null : () async => [obra],
-    );
+    final compartilhar = salvo == null
+        ? null
+        : BotaoCompartilhar(
+            estado: estado,
+            rotulo: l.baixadosCompartilhar,
+            itens: [salvo],
+          );
     final aviso = obra.mxl == null || obra.mid == null
         ? Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -201,13 +203,7 @@ class _TelaDetalheState extends State<TelaDetalhe> {
       return [
         if (salvo != null) par(ver, tocar),
         par(mxl, midi),
-        // A chave do botão não muda quando "Ver" e "Tocar" aparecem, para ele
-        // não perder o estado no meio do download.
-        SizedBox(
-          key: const Key('linha-compartilhar'),
-          width: double.infinity,
-          child: compartilhar,
-        ),
+        ?compartilhar,
         ?aviso,
       ];
     }
@@ -216,13 +212,9 @@ class _TelaDetalheState extends State<TelaDetalhe> {
         if (salvo != null) ...[ver, tocar],
         mxl,
         midi,
+        ?compartilhar,
       ])
         Padding(padding: const EdgeInsets.only(bottom: 8), child: b),
-      Padding(
-        key: const Key('linha-compartilhar'),
-        padding: const EdgeInsets.only(bottom: 8),
-        child: SizedBox(width: double.infinity, child: compartilhar),
-      ),
       ?aviso,
     ];
   }

@@ -7,6 +7,7 @@ import '../l10n/gerado/app_localizations.dart';
 import 'botao_compartilhar.dart';
 import 'estado_app.dart';
 import 'linha_obra.dart';
+import 'mxl_salvos.dart';
 import 'tela_detalhe.dart';
 
 /// Quantas obras entram por página na lista.
@@ -14,7 +15,8 @@ const int tamanhoPagina = 300;
 
 /// Lista paginada de obras (passo 16), usada por compositor, níveis e busca.
 /// Toque longo seleciona várias; a barra de baixo escolhe o formato (lembrado)
-/// e baixa todas de uma vez, ou compartilha o MusicXML delas.
+/// e baixa todas de uma vez. Com todas as marcadas já baixadas, também dá para
+/// compartilhar o MusicXML delas.
 class ListaObras extends StatefulWidget {
   const ListaObras({
     super.key,
@@ -237,11 +239,20 @@ class _ListaObrasState extends State<ListaObras> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    BotaoCompartilhar(
+                    MxlSalvos(
                       estado: widget.estado,
-                      rotulo: l.baixadosCompartilhar,
-                      obras: () async => _escolhidas(),
-                      aoCompartilhar: _limparSelecao,
+                      builder: (context, salvos) {
+                        final itens = mxlDeTodas(_escolhidas(), salvos);
+                        if (itens.isEmpty) return const SizedBox.shrink();
+                        return BotaoCompartilhar(
+                          estado: widget.estado,
+                          rotulo: l.baixadosCompartilhar,
+                          itens: itens,
+                          aoCompartilhar: () {
+                            if (mounted) _limparSelecao();
+                          },
+                        );
+                      },
                     ),
                   ],
                 ),

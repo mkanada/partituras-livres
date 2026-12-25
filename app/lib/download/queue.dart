@@ -458,40 +458,6 @@ CREATE TABLE fila (
     limit: 1,
   )).isNotEmpty;
 
-  /// Os arquivos de [tipo] destas obras, na ordem de [obraIds], depois de
-  /// baixar os que faltam (os que tinham dado erro tentam de novo). As obras já
-  /// precisam estar na fila ([adicionar]). Quem não chegar fica de fora.
-  Future<List<ItemDownload>> esperar(
-    List<int> obraIds, {
-    String tipo = 'mxl',
-  }) async {
-    if (obraIds.isEmpty) return const [];
-    final marcas = List.filled(obraIds.length, '?').join(',');
-    final daqui = 'tipo = ? AND obra_id IN ($marcas)';
-    final args = [tipo, ...obraIds];
-
-    Future<Map<int, ItemDownload>> prontos() async => {
-      for (final i in await itens(situacao: Situacao.ok))
-        if (i.tipo == tipo) i.obraId: i,
-    };
-
-    var salvos = await prontos();
-    if (!obraIds.every(salvos.containsKey)) {
-      final n = await _db.update(
-        'fila',
-        {'situacao': Situacao.aguardando.name, 'tentativas': 0, 'erro': null},
-        where: 'situacao = ? AND $daqui',
-        whereArgs: [Situacao.erro.name, ...args],
-      );
-      if (n > 0) _mudou.add(null);
-      // A fila é em ordem de chegada: estes são os últimos, então esperar a
-      // rodada inteira é esperar por eles.
-      await iniciar();
-      salvos = await prontos();
-    }
-    return [for (final id in obraIds) ?salvos[id]];
-  }
-
   /// Os itens com erro voltam para a fila; chame [iniciar] depois.
   Future<int> tentarDeNovo() async {
     final n = await _db.update(

@@ -32,76 +32,90 @@ const _manifesto = Manifest(
   minAppVersion: 1,
 );
 
-/// Obra inventada cujo MXL é o trecho [off] de `mxl-000.zip`.
-Work _obra(int id, int off, Uint8List bytes) => Work(
-  id: id,
-  hash: 'Qm${id.toString().padLeft(6, '0')}abc',
-  song: 'Música $id',
-  title: '',
-  composer: 'Compositor',
-  artist: '',
-  genres: '',
-  rating: null,
-  nRatings: null,
-  nViews: null,
-  isDedup: false,
-  license: '',
-  level: 10,
-  levelWhy: '',
-  mxl: Arquivo(shard: 0, off: off, len: bytes.length, crc: getCrc32(bytes)),
-  mid: Arquivo(shard: 0, off: 0, len: 4, crc: 0),
-);
+/// A obra com o MXL e o MIDI apontando para o trecho [off] da fatia de mentira.
+Work _naFatia(Work w, int off, Uint8List bytes) {
+  final arquivo = Arquivo(
+    shard: 0,
+    off: off,
+    len: bytes.length,
+    crc: getCrc32(bytes),
+  );
+  return Work(
+    id: w.id,
+    hash: w.hash,
+    song: w.song,
+    title: w.title,
+    composer: w.composer,
+    artist: w.artist,
+    genres: w.genres,
+    rating: w.rating,
+    nRatings: w.nRatings,
+    nViews: w.nViews,
+    isDedup: w.isDedup,
+    license: w.license,
+    level: w.level,
+    levelWhy: w.levelWhy,
+    mxl: arquivo,
+    mid: arquivo,
+  );
+}
 
 void main() {
   late Catalog cat;
+  late Metodo metodo;
+
+  /// As peças do método, na ordem do livro, e a fatia que as contém.
   late List<Work> pecas;
+  late Uint8List fatia;
 
   /// Os arquivos entregues ao "Compartilhar" do sistema, um item por toque.
   late List<List<ItemDownload>> enviados;
-
-  /// Os trechos pedidos ao servidor.
-  late List<String> pedidos;
-  late bool servidorFora;
 
   setUpAll(() async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     cat = await Catalog.open(File(_fixture).absolute.path);
-    pecas = await cat.worksOfMethod(_metodo);
+    metodo = (await cat.methods()).single;
+    final bytes = <int>[];
+    pecas = [
+      for (final w in await cat.worksOfMethod(_metodo))
+        () {
+          final dela = Uint8List.fromList(List.filled(40, w.id));
+          final obra = _naFatia(w, bytes.length, dela);
+          bytes.addAll(dela);
+          return obra;
+        }(),
+    ];
+    fatia = Uint8List.fromList(bytes);
   });
 
   tearDownAll(() async {
     await cat.close();
   });
 
-  setUp(() {
-    enviados = [];
-    pedidos = [];
-    servidorFora = false;
-  });
+  setUp(() => enviados = []);
 
   /// Uma fila de verdade, num diretório temporário, com um servidor de mentira
-  /// que entrega a fatia [fatia] (com Range).
-  Future<(FilaDownload, Directory)> abrirFila(Uint8List fatia) async {
-    final tmp = await Directory.systemTemp.createTemp('compartilhar_teste');
+  /// que entrega a [fatia] (com Range).
+  Future<(FilaDownload, Directory)> abrirFila(WidgetTester tester) async {
     final cliente = MockClient((req) async {
       final m = RegExp(r'bytes=(\d+)-(\d+)').firstMatch(req.headers['range']!)!;
       final ini = int.parse(m.group(1)!), fim = int.parse(m.group(2)!);
-      pedidos.add('${req.url.path} $ini-$fim');
-      if (servidorFora) return http.Response('', 404);
       return http.Response.bytes(
         fatia.sublist(ini, fim + 1),
         206,
         headers: {'content-range': 'bytes $ini-$fim/${fatia.length}'},
       );
     });
-    final fila = await FilaDownload.abrir(
-      caminhoBanco: '${tmp.path}/d.db',
-      dirDestino: '${tmp.path}/b',
-      fetcher: Fetcher(client: cliente),
-      esperaBase: const Duration(milliseconds: 1),
-    );
-    return (fila, tmp);
+    return (await tester.runAsync(() async {
+      final tmp = await Directory.systemTemp.createTemp('compartilhar_teste');
+      final fila = await FilaDownload.abrir(
+        caminhoBanco: '${tmp.path}/d.db',
+        dirDestino: '${tmp.path}/b',
+        fetcher: Fetcher(client: cliente),
+      );
+      return (fila, tmp);
+    }))!;
   }
 
   EstadoApp estadoCom(FilaDownload fila) => EstadoApp(
@@ -110,40 +124,17 @@ void main() {
     compartilhar: (itens) async => enviados.add(itens),
   );
 
-  test('baixa só o que falta, só o MXL, e mantém a ordem pedida', () async {
-    final a = Uint8List.fromList(List.filled(50, 1));
-    final b = Uint8List.fromList(List.filled(60, 2));
-    final (fila, tmp) = await abrirFila(Uint8List.fromList([...a, ...b]));
-    final obras = [_obra(1, 0, a), _obra(2, 50, b)];
-    final estado = estadoCom(fila);
-
-    await estado.mxlDasObras([obras[1]]);
-    expect(pedidos, ['/mxl-000.zip 50-109']);
-
-    final itens = await estado.mxlDasObras(obras);
-    expect(itens.map((i) => (i.obraId, i.tipo)), [(1, 'mxl'), (2, 'mxl')]);
-    expect(pedidos.length, 2);
-    expect(await File(itens.first.caminho).readAsBytes(), a);
-
-    await fila.fechar();
-    await tmp.delete(recursive: true);
-  });
-
-  test('o que deu erro tenta de novo no próximo compartilhar', () async {
-    final a = Uint8List.fromList(List.filled(50, 1));
-    final (fila, tmp) = await abrirFila(a);
-    final obras = [_obra(1, 0, a)];
-    final estado = estadoCom(fila);
-
-    servidorFora = true;
-    expect(await estado.mxlDasObras(obras), isEmpty);
-
-    servidorFora = false;
-    expect((await estado.mxlDasObras(obras)).single.obraId, 1);
-
-    await fila.fechar();
-    await tmp.delete(recursive: true);
-  });
+  Future<void> fechar(
+    WidgetTester tester,
+    FilaDownload fila,
+    Directory tmp,
+  ) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() async {
+      await fila.fechar();
+      await tmp.delete(recursive: true);
+    });
+  }
 
   Future<void> pumpEm(WidgetTester tester, Widget casa, Size tela) async {
     tester.view.physicalSize = tela;
@@ -165,169 +156,169 @@ void main() {
     await tester.pump();
   }
 
-  /// Deixa o banco e os arquivos (I/O real) andarem até [pronto].
-  Future<void> esperar(WidgetTester tester, bool Function() pronto) async {
-    for (var i = 0; i < 100 && !pronto(); i++) {
+  /// Deixa o banco e os arquivos (I/O real) andarem.
+  Future<void> assentar(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(pronto(), isTrue);
   }
 
-  /// As peças do método com o MXL apontando para uma fatia de mentira.
-  (List<Work>, Uint8List) comFatia() {
-    final fatia = <int>[];
-    final obras = <Work>[];
-    for (final w in pecas) {
-      final bytes = Uint8List.fromList(List.filled(40, w.id));
-      obras.add(
-        Work(
-          id: w.id,
-          hash: w.hash,
-          song: w.song,
-          title: w.title,
-          composer: w.composer,
-          artist: w.artist,
-          genres: w.genres,
-          rating: w.rating,
-          nRatings: w.nRatings,
-          nViews: w.nViews,
-          isDedup: w.isDedup,
-          license: w.license,
-          level: w.level,
-          levelWhy: w.levelWhy,
-          mxl: Arquivo(
-            shard: 0,
-            off: fatia.length,
-            len: bytes.length,
-            crc: getCrc32(bytes),
-          ),
-          mid: w.mid,
-        ),
+  Future<void> esperar(WidgetTester tester, Finder achar) async {
+    for (var i = 0; i < 100 && achar.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );
-      fatia.addAll(bytes);
+      await tester.pump(const Duration(milliseconds: 100));
     }
-    return (obras, Uint8List.fromList(fatia));
+    expect(achar, findsOneWidget);
   }
 
-  Future<(FilaDownload, Directory)> abrirNoTeste(
-    WidgetTester tester,
-    Uint8List fatia,
-  ) async => (await tester.runAsync(() => abrirFila(fatia)))!;
-
-  Future<void> fecharNoTeste(
+  Future<void> baixar(
     WidgetTester tester,
     FilaDownload fila,
-    Directory tmp,
-  ) async {
-    await tester.pumpWidget(const SizedBox());
+    Work obra, {
+    bool mxl = true,
+    bool mid = false,
+  }) async {
     await tester.runAsync(() async {
-      await fila.fechar();
-      await tmp.delete(recursive: true);
+      await fila.adicionar([obra], manifest: _manifesto, mxl: mxl, mid: mid);
+      await fila.iniciar();
     });
+    await assentar(tester);
+  }
+
+  Future<void> apagarTudo(WidgetTester tester, FilaDownload fila) async {
+    await tester.runAsync(() async {
+      for (final i in await fila.itens()) {
+        await fila.remover(i.id);
+      }
+    });
+    await assentar(tester);
   }
 
   for (final (nome, tela) in [
     ('em pé', const Size(360, 640)),
     ('deitado', const Size(640, 360)),
   ]) {
-    testWidgets('ficha $nome: Compartilhar baixa o MXL e o envia', (
+    testWidgets('ficha $nome: Compartilhar só com o MXL baixado', (
       tester,
     ) async {
-      final (obras, fatia) = comFatia();
-      final (fila, tmp) = await abrirNoTeste(tester, fatia);
+      final (fila, tmp) = await abrirFila(tester);
       await pumpEm(
         tester,
-        TelaDetalhe(estado: estadoCom(fila), obra: obras.first),
+        TelaDetalhe(estado: estadoCom(fila), obra: pecas.first),
         tela,
       );
-      final botao = find.text('Compartilhar');
-      await tester.scrollUntilVisible(
-        botao,
-        100,
-        scrollable: find.byType(Scrollable).first,
-      );
+      // `skipOffstage: false`: vale também para o que está abaixo da dobra.
+      final botao = find.text('Compartilhar', skipOffstage: false);
+      await assentar(tester);
+      expect(botao, findsNothing);
+
+      await baixar(tester, fila, pecas.first, mxl: false, mid: true);
+      expect(botao, findsNothing);
+
+      await baixar(tester, fila, pecas.first);
+      expect(botao, findsOneWidget);
+      await tester.ensureVisible(botao);
       await tester.pumpAndSettle();
-      await tester.tap(botao);
-      await esperar(tester, () => enviados.isNotEmpty);
+      await tester.tap(find.text('Compartilhar'));
+      await tester.pump();
       expect(enviados.single.map((i) => (i.obraId, i.tipo)), [
-        (obras.first.id, 'mxl'),
+        (pecas.first.id, 'mxl'),
       ]);
+
+      await apagarTudo(tester, fila);
+      expect(botao, findsNothing);
       expect(tester.takeException(), isNull);
-      await fecharNoTeste(tester, fila, tmp);
+      await fechar(tester, fila, tmp);
     });
   }
 
-  testWidgets('falha no download: avisa e não compartilha', (tester) async {
-    final (obras, fatia) = comFatia();
-    final (fila, tmp) = await abrirNoTeste(tester, fatia);
-    servidorFora = true;
-    await pumpEm(
-      tester,
-      TelaDetalhe(estado: estadoCom(fila), obra: obras.first),
-      const Size(360, 640),
-    );
-    await tester.tap(find.text('Compartilhar'));
-    final aviso = find.textContaining('Não foi possível baixar 1 partitura');
-    await esperar(tester, () => aviso.evaluate().isNotEmpty);
-    expect(enviados, isEmpty);
-    await fecharNoTeste(tester, fila, tmp);
-  });
-
-  testWidgets('método: Compartilhar método envia as peças na ordem do livro', (
+  testWidgets('método: baixar, depois compartilhar; seleção só com baixadas', (
     tester,
   ) async {
-    // O botão lê as peças do catálogo de teste; o MXL delas não existe aqui,
-    // então os arquivos já são postos como salvos na fila.
-    final (fila, tmp) = await abrirNoTeste(tester, Uint8List(0));
-    await tester.runAsync(() async {
-      final db = await openDatabase('${tmp.path}/d.db');
-      for (final w in pecas.reversed) {
-        await db.insert('fila', {
-          'obra_id': w.id,
-          'tipo': 'mxl',
-          'nome': 'peca-${w.lesson}.mxl',
-          'url': 'http://teste/x',
-          'inicio': 0,
-          'tamanho': 1,
-          'crc': 0,
-          'situacao': 'ok',
-        });
-      }
-    });
-    final estado = estadoCom(fila)..catalogo = cat;
+    final (fila, tmp) = await abrirFila(tester);
+    // O botão do método lê as peças do catálogo de teste, cujo MXL não está na
+    // fatia de mentira: aqui o catálogo devolve as peças apontando para ela.
+    final estado = estadoCom(fila)..catalogo = _CatalogoNaFatia(cat, pecas);
     addTearDown(() => estado.catalogo = null);
+    await baixar(tester, fila, pecas.last);
     await pumpEm(
       tester,
-      TelaMetodo(estado: estado, metodo: (await _metodos(tester, cat)).single),
+      TelaMetodo(estado: estado, metodo: metodo),
       const Size(360, 640),
     );
-    await tester.tap(find.text('Compartilhar método'));
-    await esperar(tester, () => enviados.isNotEmpty);
-    expect(enviados.single.map((i) => i.caminho.split('/').last), [
-      'peca-1.mxl',
-      'peca-2.mxl',
-    ]);
-    expect(tester.takeException(), isNull);
+    final compartilhar = find.text('Compartilhar');
+    final compartilharMetodo = find.text('Compartilhar método');
 
-    // Com peças marcadas, o "Compartilhar" da barra envia só elas.
+    // Falta a primeira peça: o método só oferece baixar.
+    await esperar(tester, find.text('Baixar método'));
+    expect(compartilharMetodo, findsNothing);
+
+    // Marcada uma peça não baixada, não há "Compartilhar".
+    await esperar(tester, find.textContaining('Prelude in C'));
+    await tester.longPress(find.textContaining('Prelude in C'));
+    await assentar(tester);
+    expect(compartilhar, findsNothing);
+    // Com a baixada junto, continua sem: falta uma das marcadas.
+    await tester.tap(find.textContaining('Happy Birthday'));
+    await assentar(tester);
+    expect(compartilhar, findsNothing);
+    // Só a baixada: aparece, envia e desmarca.
+    await tester.tap(find.textContaining('Prelude in C'));
+    await esperar(tester, compartilhar);
+    await tester.tap(compartilhar);
+    await assentar(tester);
+    expect(enviados.single.map((i) => i.obraId), [pecas.last.id]);
+    expect(compartilhar, findsNothing);
+
     enviados.clear();
-    final segunda = find.textContaining('Happy Birthday');
-    await esperar(tester, () => segunda.evaluate().isNotEmpty);
-    await tester.longPress(segunda);
+    await tester.tap(find.text('Baixar método'));
+    await esperar(tester, compartilharMetodo);
+    expect(find.text('Baixar método'), findsNothing);
+    await tester.tap(compartilharMetodo);
     await tester.pump();
-    await tester.tap(find.text('Compartilhar'));
-    await esperar(tester, () => enviados.isNotEmpty);
-    expect(enviados.single.single.caminho.split('/').last, 'peca-2.mxl');
-    // Depois de compartilhar, a seleção some.
-    await tester.pump();
-    expect(find.text('Compartilhar'), findsNothing);
+    // Na ordem do livro, só o MXL, mesmo tendo a segunda chegado primeiro.
+    expect(enviados.single.map((i) => (i.obraId, i.tipo)), [
+      for (final w in pecas) (w.id, 'mxl'),
+    ]);
+
+    // Apagadas, o método volta a oferecer baixar.
+    await apagarTudo(tester, fila);
+    expect(find.text('Baixar método'), findsOneWidget);
+    expect(compartilharMetodo, findsNothing);
     expect(tester.takeException(), isNull);
-    await fecharNoTeste(tester, fila, tmp);
+    await fechar(tester, fila, tmp);
   });
 }
 
-Future<List<Metodo>> _metodos(WidgetTester tester, Catalog cat) async =>
-    (await tester.runAsync(cat.methods))!;
+/// O catálogo de teste, com as peças do método apontando para a fatia de mentira.
+class _CatalogoNaFatia implements Catalog {
+  _CatalogoNaFatia(this._real, this._pecas);
+
+  final Catalog _real;
+  final List<Work> _pecas;
+
+  @override
+  Future<List<Work>> worksOfMethod(
+    String method, {
+    int limit = 300,
+    int offset = 0,
+  }) async => _pecas.skip(offset).take(limit).toList();
+
+  @override
+  Future<List<Work>> worksByIds(Iterable<int> ids) async => [
+    for (final w in _pecas)
+      if (ids.contains(w.id)) w,
+  ];
+
+  @override
+  Future<void> close() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnsupportedError('${invocation.memberName} em $_real');
+}

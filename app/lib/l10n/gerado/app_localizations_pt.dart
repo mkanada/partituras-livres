@@ -714,19 +714,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get compartilharMetodo => 'Compartilhar método';
 
   @override
-  String get compartilharPreparando => 'Preparando…';
-
-  @override
-  String compartilharIncompleto(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Não foi possível baixar $count partituras; nada foi compartilhado.',
-      one: 'Não foi possível baixar 1 partitura; nada foi compartilhado.',
-    );
-    return '$_temp0';
-  }
+  String get baixarMetodo => 'Baixar método';
 
   @override
   String apagarErro(Object erro) {
