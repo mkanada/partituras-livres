@@ -325,3 +325,15 @@ antes e depois: 707 → 749 partituras batem com o MIDI, nenhuma piorou.
   listagens de piano, pianoforte, cravo, clavicórdio e "keyboard": 643 peças de teclado
   solo, 826 de 897 partituras batem com o MIDI, **789 passam pelo filtro de piano** (eram
   626 na v7). Os 7.425 arquivos já publicados não mudaram.
+
+## Correção 20 do conversor (dados-v9, 2026-12-25)
+
+O `convert-ly` troca `ly:make-moment` por `\musicLength`, que também muda a duração
+corrente das notas seguintes; o `ly2mxml` passou a desfazer isso. Reconvertidas as 643
+peças: as mesmas 826 partituras batem com o MIDI, e **só 5 mudaram** (BWV 903 e quatro
+peças do método de Clementi). Como o MIDI de conferência sai do arquivo já convertido,
+ele não acusava o erro.
+
+Na BWV 903, agora com as durações certas, o atraso que o Verovio dá ao arpejo passa do
+fim de uma nota curta, e ela fica sem tempo (no app soa curtíssima). O medidor
+(`tool/medir`) passou a ler sem os arpejos quando isso acontece; o nível continua 82.

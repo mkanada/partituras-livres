@@ -128,4 +128,10 @@ void main() {
     expect(novo, contains('<measure number="0"><attributes><time><beats>4</beats>'
         '<beat-type>4</beat-type></time></attributes><attributes><divisions>1'));
   });
+
+  test('sem arpejos, o resto da notação fica', () {
+    const xml = '<notations><arpeggiate /><slur type="start" />'
+        '<arpeggiate number="2" direction="up"/></notations>';
+    expect(semArpejos(xml), '<notations><slur type="start" /></notations>');
+  });
 }

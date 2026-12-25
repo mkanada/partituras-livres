@@ -283,6 +283,12 @@ String comFormulaPadrao(String xml) {
   return xml.substring(0, fim) + formula + xml.substring(fim);
 }
 
+/// O MusicXML sem os arpejos. O Verovio atrasa o ataque das notas de um acorde
+/// arpejado; numa nota curta o atraso passa do fim dela, e ela fica sem tempo.
+/// O arpejo não entra no nível.
+String semArpejos(String xml) =>
+    xml.replaceAll(RegExp(r'<arpeggiate\b[^>]*/>'), '');
+
 /// Quantas notas de cada figura (valor, pontos e quiáltera), contadas nos ataques.
 Map<String, int> _figuras(List<MusicNote> ataques) {
   final saida = <String, int>{};

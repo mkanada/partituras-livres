@@ -56,7 +56,7 @@ from nomes_catalogo import limpar_obras
 
 KINDS = ("mxl", "mid")
 NA = "NA"
-DATASET_VERSION = "pdmx-v9-piano-8"  # o número da release dados-vN
+DATASET_VERSION = "pdmx-v9-piano-9"  # o número da release dados-vN
 PDMX_VERSION = "v9"
 SCHEMA_VERSION = "4"
 PDMX = "PDMX"

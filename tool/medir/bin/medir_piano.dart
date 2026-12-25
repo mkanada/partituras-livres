@@ -97,7 +97,7 @@ Future<void> main(List<String> args) async {
 Map<String, Object?> _medirArquivo(VerovioToolkit tk, String hash, String caminho) {
   try {
     final xml = File(caminho).readAsStringSync();
-    final (lida, padrao) = _lerMusica(tk, xml);
+    final (lida, ajuste) = _lerMusica(tk, xml);
     // O andamento está escrito quando a partitura traz um `<tempo>` com `mm`
     // (metrônomo); sem ele, o Verovio usa o padrão e a velocidade não vale.
     final escrito = RegExp(r'<tempo\b[^>]*\bmm="').hasMatch(tk.getMEI()) &&
@@ -107,21 +107,29 @@ Map<String, Object?> _medirArquivo(VerovioToolkit tk, String hash, String caminh
       bpm: lida.piece.tempoBpm ?? kAndamentoPadrao,
       escrito: escrito,
     );
-    return {'hash': hash, 'ok': true, if (padrao) 'formula_padrao': kFormulaPadrao, ...medida};
+    return {'hash': hash, 'ok': true, ...ajuste, ...medida};
   } on Object catch (e) {
     return {'hash': hash, 'ok': false, 'erro': '$e'};
   }
 }
 
-/// Lê a música. Sem nenhuma fórmula no MusicXML, o Verovio não tem como dar uma:
-/// assume-se 4/4 (o pedido do passo 07). A obra com fórmula escrita, que o
-/// Verovio não desenhou, não entra aqui e segue como erro.
-(MusicRead, bool) _lerMusica(VerovioToolkit tk, String xml) {
+/// Lê a música e diz o ajuste que ela pediu, para ir na linha da obra.
+///
+/// - Sem nenhuma fórmula no MusicXML, o Verovio não tem como dar uma: assume-se
+///   4/4 (o pedido do passo 07). A obra com fórmula escrita, que o Verovio não
+///   desenhou, não entra aqui e segue como erro.
+/// - Nota que ficou sem tempo por causa de um arpejo ([semArpejos]): lê sem eles.
+(MusicRead, Map<String, Object?>) _lerMusica(VerovioToolkit tk, String xml) {
   try {
-    return (loadMusic(tk, xml), false);
+    return (loadMusic(tk, xml), const {});
   } on FormatException catch (e) {
-    if (!e.message.contains('não tem fórmula') || xml.contains('<time')) rethrow;
-    return (loadMusic(tk, comFormulaPadrao(xml)), true);
+    if (e.message.contains('não tem fórmula') && !xml.contains('<time')) {
+      return (loadMusic(tk, comFormulaPadrao(xml)), {'formula_padrao': kFormulaPadrao});
+    }
+    if (e.message.contains('não deu o tempo') && xml.contains('<arpeggiate')) {
+      return (loadMusic(tk, semArpejos(xml)), {'sem_arpejos': true});
+    }
+    rethrow;
   }
 }
 
