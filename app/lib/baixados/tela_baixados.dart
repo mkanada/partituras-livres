@@ -144,7 +144,7 @@ class _TelaBaixadosState extends State<TelaBaixados> {
   Future<void> _compartilhar(List<ItemDownload> itens) async {
     if (itens.isEmpty) return;
     try {
-      await compartilharArquivos(itens);
+      await compartilharArquivos(paraCompartilhar(itens));
     } catch (e, pilha) {
       DiagLog.erro('compartilhar', e, pilha);
       if (mounted) _avisar(AppLocalizations.of(context).compartilharErro('$e'));

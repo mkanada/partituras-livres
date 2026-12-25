@@ -503,15 +503,15 @@ CREATE TABLE fila (
     ];
   }
 
-  /// Quais destas obras já têm um arquivo baixado (qualquer tipo). Usado para
-  /// marcar na lista e não baixar de novo.
+  /// Quais destas obras já têm o MXL baixado. Usado para marcar na lista e não
+  /// baixar de novo; um MIDI de uma versão antiga do app não conta (D27).
   Future<Set<int>> obrasBaixadas(Iterable<int> ids) async {
     final lista = ids.toList();
     if (lista.isEmpty) return {};
     final marcas = List.filled(lista.length, '?').join(',');
     final linhas = await _db.rawQuery(
       'SELECT DISTINCT obra_id FROM fila '
-      'WHERE situacao = ? AND obra_id IN ($marcas)',
+      "WHERE tipo = 'mxl' AND situacao = ? AND obra_id IN ($marcas)",
       [Situacao.ok.name, ...lista],
     );
     return {for (final l in linhas) l['obra_id'] as int};

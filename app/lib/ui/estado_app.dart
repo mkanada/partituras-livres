@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../catalog/abrir_catalogo.dart';
 import '../catalog/catalog.dart';
@@ -14,27 +13,6 @@ import '../remote/manifest.dart';
 
 /// Etapa de abertura do catálogo, para a tela inicial.
 enum FaseCatalogo { preparando, baixando, atualizando, pronto, erro }
-
-/// O que baixar de cada obra (passo 16: a escolha fica lembrada).
-enum FormatoDownload {
-  mxl('mxl'),
-  mid('mid'),
-  ambos('ambos');
-
-  const FormatoDownload(this.chave);
-
-  /// Valor guardado nas preferências.
-  final String chave;
-
-  static FormatoDownload deChave(String? chave) => switch (chave) {
-    'mxl' => mxl,
-    'mid' => mid,
-    _ => ambos,
-  };
-
-  bool get temMxl => this != mid;
-  bool get temMid => this != mxl;
-}
 
 /// Filtros das listas (passo 16): faixa de nível, nota mínima (estrelas),
 /// origem, sem duplicatas e ordem. `ordem == null` usa a ordem padrão de cada
@@ -96,7 +74,7 @@ class FiltroObras {
   );
 }
 
-/// Estado do app inteiro: catálogo, filtros, downloads e formato escolhido.
+/// Estado do app inteiro: catálogo, filtros e downloads.
 /// As telas leem daqui e não guardam o catálogo por conta própria.
 class EstadoApp extends ChangeNotifier {
   /// [abrirFila] troca a abertura da fila de downloads (testes e o gerador de
@@ -134,7 +112,6 @@ class EstadoApp extends ChangeNotifier {
   int compositores = 0;
 
   FiltroObras filtro = const FiltroObras();
-  FormatoDownload formato = FormatoDownload.ambos;
 
   /// IDs das obras que já têm arquivo na fila (para marcar nas listas).
   final Set<int> baixadas = {};
@@ -156,7 +133,6 @@ class EstadoApp extends ChangeNotifier {
     recebido = 0;
     total = 0;
     notifyListeners();
-    unawaited(_lerFormatoSalvo());
     try {
       final cat = await DiagLog.medir(
         'abrir catálogo (até a tela ficar pronta)',
@@ -257,12 +233,6 @@ class EstadoApp extends ChangeNotifier {
     notifyListeners();
   }
 
-  void definirFormato(FormatoDownload novo) {
-    formato = novo;
-    notifyListeners();
-    unawaited(_gravarFormato(novo));
-  }
-
   Future<FilaDownload> fila() => _fila ??= _abrirFila();
 
   /// Relê, da fila, quais obras (das listas na tela) já foram baixadas.
@@ -290,17 +260,15 @@ class EstadoApp extends ChangeNotifier {
     ];
   }
 
-  /// Põe as obras na fila no [formato] (ou no escolhido) e começa a baixar.
-  /// Devolve quantos arquivos entraram agora; 0 = já estavam na fila.
-  Future<int> baixar(List<Work> obras, {FormatoDownload? formato}) async {
+  /// Põe o MXL das obras na fila e começa a baixar (o app não baixa MIDI,
+  /// D27). Devolve quantos arquivos entraram agora; 0 = já estavam na fila.
+  Future<int> baixar(List<Work> obras) async {
     final f = await fila();
     final manifest = await _lerManifest();
-    final fmt = formato ?? this.formato;
     final novos = await f.adicionar(
       await obrasAtuais(obras),
       manifest: manifest,
-      mxl: fmt.temMxl,
-      mid: fmt.temMid,
+      mid: false,
     );
     if (novos > 0) {
       unawaited(
@@ -309,30 +277,6 @@ class EstadoApp extends ChangeNotifier {
     }
     return novos;
   }
-
-  Future<void> _lerFormatoSalvo() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final salvo = FormatoDownload.deChave(prefs.getString(_chaveFormato));
-      if (salvo != formato) {
-        formato = salvo;
-        notifyListeners();
-      }
-    } catch (e, pilha) {
-      DiagLog.erro('preferências', e, pilha);
-    }
-  }
-
-  Future<void> _gravarFormato(FormatoDownload f) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_chaveFormato, f.chave);
-    } catch (e, pilha) {
-      DiagLog.erro('preferências', e, pilha);
-    }
-  }
-
-  static const _chaveFormato = 'formato_download';
 
   /// Estado da tela para o relatório (`estado.json`).
   Map<String, Object?> paraDiagnostico() => {
@@ -343,7 +287,6 @@ class EstadoApp extends ChangeNotifier {
     'obras': obras,
     'compositores': compositores,
     'filtro_ativo': filtro.ativo,
-    'formato': formato.chave,
   };
 
   @override

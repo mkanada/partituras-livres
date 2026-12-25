@@ -212,35 +212,30 @@ Future<FilaDownload> _filaDeExemplo(Directory dir, List<Work> obras) async {
   final mxl = File(_mxlDeTeste).readAsBytesSync();
   var n = 0;
   for (final o in obras.take(5)) {
-    for (final tipo in ['mxl', 'mid']) {
-      if (tipo == 'mid' && n.isOdd) continue;
-      final nome = '${o.song.replaceAll(RegExp(r'[^\w ]'), '')}.$tipo';
-      final situacao = switch (n) {
-        3 => 'erro',
-        4 => 'aguardando',
-        _ => 'ok',
-      };
-      if (situacao == 'ok') {
-        File(p.join(destino, nome))
-          ..createSync(recursive: true)
-          ..writeAsBytesSync(
-            tipo == 'mxl' ? mxl : Uint8List.fromList('MThd'.codeUnits),
-          );
-      }
-      await db.insert('fila', {
-        'obra_id': o.id,
-        'tipo': tipo,
-        'nome': nome,
-        'url': 'https://exemplo.invalid/$nome',
-        'inicio': 0,
-        'tamanho': 1,
-        'crc': 0,
-        'situacao': situacao,
-        'tentativas': situacao == 'erro' ? 3 : 0,
-        'erro': situacao == 'erro' ? 'HTTP 503' : null,
-      });
-      n++;
+    final nome = '${o.song.replaceAll(RegExp(r'[^\w ]'), '')}.mxl';
+    final situacao = switch (n) {
+      2 => 'erro',
+      3 => 'aguardando',
+      _ => 'ok',
+    };
+    if (situacao == 'ok') {
+      File(p.join(destino, nome))
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(mxl);
     }
+    await db.insert('fila', {
+      'obra_id': o.id,
+      'tipo': 'mxl',
+      'nome': nome,
+      'url': 'https://exemplo.invalid/$nome',
+      'inicio': 0,
+      'tamanho': 1,
+      'crc': 0,
+      'situacao': situacao,
+      'tentativas': situacao == 'erro' ? 3 : 0,
+      'erro': situacao == 'erro' ? 'HTTP 503' : null,
+    });
+    n++;
   }
   return fila;
 }
@@ -399,6 +394,12 @@ void main() {
           if (metodos.isNotEmpty) {
             await t.tap(find.byType(Card).first);
             await _esperaAte(t, find.byType(LinhaObra), o: 'peças do método');
+            // O botão do método carrega depois das linhas.
+            await _esperaAte(
+              t,
+              find.byWidgetPredicate((w) => w is OutlinedButton),
+              o: 'botão do método',
+            );
             await fotos.tirar(t, 'metodo');
             await t.runAsync(() async => _navegador(t).pop());
             await _espera(t);

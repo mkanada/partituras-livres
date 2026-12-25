@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:partituras_livres/catalog/catalog.dart';
+import 'package:partituras_livres/download/compartilhar.dart';
 import 'package:partituras_livres/download/fetcher.dart';
 import 'package:partituras_livres/download/queue.dart';
 import 'package:partituras_livres/l10n/gerado/app_localizations.dart';
@@ -237,6 +238,22 @@ void main() {
     });
   }
 
+  test('pela tela Baixados sai só o MXL, ou o que houver', () {
+    ItemDownload item(String tipo) => ItemDownload(
+      id: 1,
+      obraId: 1,
+      tipo: tipo,
+      caminho: 'x.$tipo',
+      situacao: Situacao.ok,
+      tentativas: 1,
+      erro: null,
+      destino: null,
+    );
+    final mxl = item('mxl'), mid = item('mid');
+    expect(paraCompartilhar([mxl, mid]), [mxl]);
+    expect(paraCompartilhar([mid]), [mid]);
+  });
+
   testWidgets('método: baixar, depois compartilhar; seleção só com baixadas', (
     tester,
   ) async {
@@ -278,6 +295,9 @@ void main() {
     enviados.clear();
     await tester.tap(find.text('Baixar método'));
     await esperar(tester, compartilharMetodo);
+    // O app só baixa o MXL (D27).
+    final itens = (await tester.runAsync(fila.itens))!;
+    expect(itens.map((i) => i.tipo), ['mxl', 'mxl']);
     expect(find.text('Baixar método'), findsNothing);
     await tester.tap(compartilharMetodo);
     await tester.pump();

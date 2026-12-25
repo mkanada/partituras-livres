@@ -4,7 +4,7 @@ Objetivo: app Android para qualquer pessoa baixar partituras **de piano** do
 PDMX no celular, com o nível de dificuldade de cada uma.
 
 - Decisões vigentes: `docs/DECISOES.md` — só obras `no_license_conflict` (D1),
-  **sem PDF, só MXL e MIDI** (D2), dados hospedados em fatias ZIP "store" lidas
+  **sem PDF** (D2), **o app só baixa MXL, sem MIDI** (D27), dados hospedados em fatias ZIP "store" lidas
   por HTTP Range (D3), hospedagem no GitHub Releases (D4), catálogo SQLite
   em vez do CSV (D5), app "Partituras Livres" /
   `io.github.mkanada.partituraslivres` (D6), Google Play com teste fechado de

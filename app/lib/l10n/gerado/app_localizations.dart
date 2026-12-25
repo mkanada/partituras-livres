@@ -602,18 +602,6 @@ abstract class AppLocalizations {
   /// **'MIDI'**
   String get formatoMidi;
 
-  /// No description provided for @formatoAmbos.
-  ///
-  /// In en, this message translates to:
-  /// **'Both'**
-  String get formatoAmbos;
-
-  /// No description provided for @formatoEscolha.
-  ///
-  /// In en, this message translates to:
-  /// **'Format'**
-  String get formatoEscolha;
-
   /// No description provided for @detCompositor.
   ///
   /// In en, this message translates to:
@@ -697,12 +685,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Download MXL'**
   String get detBaixarMxl;
-
-  /// No description provided for @detBaixarMidi.
-  ///
-  /// In en, this message translates to:
-  /// **'Download MIDI'**
-  String get detBaixarMidi;
 
   /// No description provided for @detSemArquivo.
   ///

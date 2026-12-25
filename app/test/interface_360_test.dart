@@ -182,8 +182,9 @@ void main() {
     expect(find.byIcon(Icons.visibility_outlined), findsNothing);
     expect(find.byIcon(Icons.play_arrow), findsNothing);
 
+    // Um MIDI de uma versão antiga não conta como baixada.
     await concluir('mid');
-    expect(find.byIcon(Icons.download_done), findsOneWidget);
+    expect(find.byIcon(Icons.download_done), findsNothing);
     expect(find.byIcon(Icons.play_arrow), findsNothing);
 
     await concluir('mxl');
@@ -216,8 +217,8 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -3000));
     await tester.pumpAndSettle();
     final botao = find.ancestor(
-      of: find.text('Baixar MIDI'),
-      matching: find.byType(OutlinedButton),
+      of: find.text('Baixar MXL'),
+      matching: find.byWidgetPredicate((w) => w is FilledButton),
     );
     expect(botao, findsOneWidget);
     final limite = _tela.height - 48;

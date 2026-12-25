@@ -449,6 +449,18 @@ conversão para MusicXML e a admissão estão em `tool/nifc.py` (ids `nifc-ch-*`
 
 ---
 
+## D27 — O app não baixa MIDI (2026-12-25)
+
+- **Decisão do Maurício:** "o MIDI não faz sentido para nós". Saíram o botão "Baixar
+  MIDI" e a escolha de formato da barra de seleção; todo download é só do MXL. Isto muda
+  a D2, que oferecia os dois.
+- **O que fica:** os dados publicados e o índice continuam com o MIDI (não se refez
+  release por isso), e o "Tocar" nunca usou o arquivo baixado (o Verovio gera o MIDI do
+  MXL). Um MIDI baixado por uma versão anterior continua na aba Baixados até ser apagado,
+  mas não marca a obra como baixada e não vai no "Compartilhar" quando há o MXL.
+
+---
+
 ## Licença dos dados
 
 O pacote PDMX é distribuído sob **CC-BY 4.0**: redistribuir é permitido

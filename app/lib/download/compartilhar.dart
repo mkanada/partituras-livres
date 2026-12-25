@@ -4,6 +4,16 @@ import 'package:share_plus/share_plus.dart';
 import 'destino_publico.dart';
 import 'queue.dart';
 
+/// O que sai ao compartilhar pela tela Baixados: só o MusicXML. Sem nenhum (um
+/// MIDI baixado por uma versão antiga do app), sai o que houver.
+List<ItemDownload> paraCompartilhar(List<ItemDownload> itens) {
+  final mxl = [
+    for (final i in itens)
+      if (i.tipo == 'mxl') i,
+  ];
+  return mxl.isEmpty ? itens : mxl;
+}
+
 /// Abre o "Compartilhar" do sistema com arquivos já baixados. O MXL sai com o
 /// tipo MIME do MusicXML, que é o que outros apps (o professor do zywny, por
 /// exemplo) filtram para receber.

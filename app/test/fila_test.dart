@@ -377,8 +377,8 @@ void main() {
         expect(await File(mxl.caminho).exists(), isFalse);
         expect(destino.apagados, [mxl.destino]);
         expect((await fila.itens()).any((i) => i.id == mxl.id), isFalse);
-        // A obra 1 ainda tem o MIDI, então continua marcada como baixada.
-        expect(await fila.obrasBaixadas([1, 2, 99]), {1, 2});
+        // A obra 1 ficou só com o MIDI, que não conta como baixada (D27).
+        expect(await fila.obrasBaixadas([1, 2, 99]), {2});
         await fila.fechar();
       },
     );

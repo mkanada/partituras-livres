@@ -14,7 +14,7 @@ import 'licenca.dart';
 import 'motivo_nivel.dart';
 
 /// Ficha da obra (passos 16 e 20): o nível exato (D16) e, logo abaixo, as
-/// ações (baixar MXL e MIDI; com o MXL já baixado, também ver, tocar e
+/// ações (baixar o MXL; com ele já baixado, também ver, tocar e
 /// compartilhar),
 /// visíveis sem rolar; depois o motivo
 /// do nível e os dados. Deitado, duas colunas: nível e ações à esquerda,
@@ -34,8 +34,8 @@ class _TelaDetalheState extends State<TelaDetalhe> {
   EstadoApp get estado => widget.estado;
   Work get obra => widget.obra;
 
-  /// Os arquivos desta obra já salvos no app, por tipo (`mxl` e `mid`).
-  Map<String, ItemDownload> _salvos = const {};
+  /// O MXL desta obra já salvo no app; `null` se não foi baixado.
+  ItemDownload? _mxl;
   StreamSubscription<void>? _sub;
 
   @override
@@ -67,10 +67,10 @@ class _TelaDetalheState extends State<TelaDetalhe> {
     final itens = await fila.itens(situacao: Situacao.ok);
     if (!mounted) return;
     setState(() {
-      _salvos = {
-        for (final i in itens)
-          if (i.obraId == obra.id) i.tipo: i,
-      };
+      _mxl = null;
+      for (final i in itens) {
+        if (i.obraId == obra.id && i.tipo == 'mxl') _mxl = i;
+      }
     });
   }
 
@@ -83,7 +83,7 @@ class _TelaDetalheState extends State<TelaDetalhe> {
       body: ListenableBuilder(
         listenable: estado,
         builder: (context, _) {
-          final baixada = _salvos.isNotEmpty;
+          final baixada = _mxl != null;
           final motivos = obra.level == null
               ? const <String>[]
               : motivoDoNivel(l, obra.levelWhy);
@@ -141,17 +141,16 @@ class _TelaDetalheState extends State<TelaDetalhe> {
     ),
   );
 
-  /// Baixar MXL e baixar MIDI; antes deles, ver e tocar, e depois deles,
-  /// compartilhar: os três só existem com o MXL já baixado. Em pé, um embaixo
-  /// do outro; deitado ([emGrade]), dois por linha, com o compartilhar na linha
-  /// inteira.
+  /// Baixar o MXL; antes dele, ver e tocar, e depois, compartilhar: os três só
+  /// existem com o MXL já baixado. Em pé, um embaixo do outro; deitado
+  /// ([emGrade]), dois por linha.
   List<Widget> _acoes(
     BuildContext context,
     AppLocalizations l,
     ThemeData tema, {
     required bool emGrade,
   }) {
-    final salvo = _salvos['mxl'];
+    final salvo = _mxl;
     final ver = FilledButton.tonalIcon(
       icon: const Icon(Icons.visibility_outlined),
       label: Text(l.verPartitura),
@@ -165,16 +164,7 @@ class _TelaDetalheState extends State<TelaDetalhe> {
     final mxl = FilledButton.icon(
       icon: const Icon(Icons.description_outlined),
       label: Text(l.detBaixarMxl),
-      onPressed: obra.mxl == null
-          ? null
-          : () => _baixar(context, FormatoDownload.mxl),
-    );
-    final midi = OutlinedButton.icon(
-      icon: const Icon(Icons.music_note),
-      label: Text(l.detBaixarMidi),
-      onPressed: obra.mid == null
-          ? null
-          : () => _baixar(context, FormatoDownload.mid),
+      onPressed: obra.mxl == null ? null : () => _baixar(context),
     );
     final compartilhar = salvo == null
         ? null
@@ -183,13 +173,13 @@ class _TelaDetalheState extends State<TelaDetalhe> {
             rotulo: l.baixadosCompartilhar,
             itens: [salvo],
           );
-    final aviso = obra.mxl == null || obra.mid == null
+    final aviso = obra.mxl == null
         ? Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(l.detSemArquivo, style: tema.textTheme.bodySmall),
           )
         : null;
-    if (emGrade) {
+    if (emGrade && compartilhar != null) {
       Widget par(Widget a, Widget b) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Row(
@@ -200,18 +190,12 @@ class _TelaDetalheState extends State<TelaDetalhe> {
           ],
         ),
       );
-      return [
-        if (salvo != null) par(ver, tocar),
-        par(mxl, midi),
-        ?compartilhar,
-        ?aviso,
-      ];
+      return [par(ver, tocar), par(mxl, compartilhar), ?aviso];
     }
     return [
       for (final b in [
         if (salvo != null) ...[ver, tocar],
         mxl,
-        midi,
         ?compartilhar,
       ])
         Padding(padding: const EdgeInsets.only(bottom: 8), child: b),
@@ -348,11 +332,11 @@ class _TelaDetalheState extends State<TelaDetalhe> {
     );
   }
 
-  Future<void> _baixar(BuildContext context, FormatoDownload formato) async {
+  Future<void> _baixar(BuildContext context) async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final novos = await estado.baixar([obra], formato: formato);
+      final novos = await estado.baixar([obra]);
       messenger.showSnackBar(
         SnackBar(
           content: Text(novos == 0 ? l.jaNaFila : l.baixandoObra(obra.song)),

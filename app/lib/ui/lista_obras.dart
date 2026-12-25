@@ -14,9 +14,8 @@ import 'tela_detalhe.dart';
 const int tamanhoPagina = 300;
 
 /// Lista paginada de obras (passo 16), usada por compositor, níveis e busca.
-/// Toque longo seleciona várias; a barra de baixo escolhe o formato (lembrado)
-/// e baixa todas de uma vez. Com todas as marcadas já baixadas, também dá para
-/// compartilhar o MusicXML delas.
+/// Toque longo seleciona várias; a barra de baixo baixa todas de uma vez. Com
+/// todas as marcadas já baixadas, também dá para compartilhar o MusicXML delas.
 class ListaObras extends StatefulWidget {
   const ListaObras({
     super.key,
@@ -256,27 +255,6 @@ class _ListaObrasState extends State<ListaObras> {
                     ),
                   ],
                 ),
-                SegmentedButton<FormatoDownload>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
-                      value: FormatoDownload.mxl,
-                      label: Text(l.formatoMxl),
-                    ),
-                    ButtonSegment(
-                      value: FormatoDownload.mid,
-                      label: Text(l.formatoMidi),
-                    ),
-                    ButtonSegment(
-                      value: FormatoDownload.ambos,
-                      label: Text(l.formatoAmbos),
-                    ),
-                  ],
-                  selected: {widget.estado.formato},
-                  onSelectionChanged: (s) =>
-                      widget.estado.definirFormato(s.first),
-                ),
-                const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(

@@ -60,25 +60,4 @@ void main() {
       expect(f.ativo, isTrue);
     });
   });
-
-  group('FormatoDownload', () {
-    test('chave salva e lida de volta; desconhecida cai em ambos', () {
-      for (final f in FormatoDownload.values) {
-        expect(FormatoDownload.deChave(f.chave), f);
-      }
-      expect(FormatoDownload.deChave(null), FormatoDownload.ambos);
-      expect(FormatoDownload.deChave('lixo'), FormatoDownload.ambos);
-    });
-
-    test('mxl e mid dizem o que baixar', () {
-      expect(FormatoDownload.mxl.temMxl, isTrue);
-      expect(FormatoDownload.mxl.temMid, isFalse);
-      expect(FormatoDownload.mid.temMxl, isFalse);
-      expect(FormatoDownload.mid.temMid, isTrue);
-      expect(
-        FormatoDownload.ambos.temMxl && FormatoDownload.ambos.temMid,
-        isTrue,
-      );
-    });
-  });
 }

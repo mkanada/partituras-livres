@@ -337,12 +337,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get formatoMidi => 'MIDI';
 
   @override
-  String get formatoAmbos => 'Os dois';
-
-  @override
-  String get formatoEscolha => 'Formato';
-
-  @override
   String get detCompositor => 'Compositor';
 
   @override
@@ -385,9 +379,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get detBaixarMxl => 'Baixar MXL';
-
-  @override
-  String get detBaixarMidi => 'Baixar MIDI';
 
   @override
   String get detSemArquivo => 'Sem arquivo neste formato.';

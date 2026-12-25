@@ -75,12 +75,8 @@ class _AcaoDoMetodoState extends State<_AcaoDoMetodo> {
   Future<void> _baixar(List<Work> pecas) async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    // Sem o MXL não há o que compartilhar, mesmo com "só MIDI" escolhido.
-    final formato = widget.estado.formato.temMxl
-        ? widget.estado.formato
-        : FormatoDownload.ambos;
     try {
-      final novos = await widget.estado.baixar(pecas, formato: formato);
+      final novos = await widget.estado.baixar(pecas);
       messenger.showSnackBar(
         SnackBar(
           content: Text(

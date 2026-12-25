@@ -17,7 +17,7 @@ em MusicXML.
 - Só partituras de piano, cada uma com um nível de dificuldade de 1 a 100
   (D11 e D12).
 - Oferece só as obras com licença compatível (`no_license_conflict`, D1), mais partituras do piano-midi.de (Bernd Krueger, CC BY-SA 3.0 DE) geradas automaticamente do MIDI (D20), e as do Instituto Chopin (primeiras edições de Chopin e música polonesa, CC BY 4.0, D21; a partir do `dados-v5`).
-- Entrega MusicXML comprimido (`.mxl`) e MIDI (`.mid`). Sem PDF (D2).
+- Entrega MusicXML comprimido (`.mxl`). Sem PDF (D2) e sem MIDI (D27).
 - Baixa só os bytes de cada partitura, de arquivos hospedados no GitHub
   Releases (D3 e D4).
 - Interface em português e inglês (D8). Só Android (D10).
