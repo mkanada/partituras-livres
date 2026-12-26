@@ -1,6 +1,6 @@
 # Passo 24 — Correções e partituras semelhantes
 
-**Estado: app e dados prontos no PC; falta publicar a `dados-v10`.** Decisões: D28 e D29.
+**Estado: dados publicados (`dados-v10`); falta conferir no celular.** Decisões: D28 e D29.
 
 - [x] `tool/correcoes.csv` e `tool/correcoes.py`: Fá♯ do compasso 9 da Sonatina op. 36 nº 1
   de Clementi e o nome da obra.
@@ -8,7 +8,7 @@
 - [x] Seção "Partituras semelhantes" na ficha da obra (`app/lib/ui/bloco_semelhantes.dart`).
 - [x] `dist/dados-v10` montada com os ids da v9: das 15.176 entradas das fatias, só o MXL da
   sonatina mudou. O nível dela, medido de novo, continua 23.
-- [ ] Publicar a release `dados-v10` e apontar o `manifest.json` para ela.
+- [x] Publicar a release `dados-v10` e apontar o `manifest.json` para ela (2026-12-26).
 - [ ] Conferir no celular, com o app novo.
 
 ## Como refazer os dados
