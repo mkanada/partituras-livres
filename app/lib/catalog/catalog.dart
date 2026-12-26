@@ -176,6 +176,16 @@ class Work {
   }
 }
 
+/// Uma partitura parecida com outra pelas notas (D29).
+class Semelhante {
+  final Work work;
+
+  /// 0 a 1: quanto da melodia da obra menor está na outra.
+  final double score;
+
+  const Semelhante(this.work, this.score);
+}
+
 /// Catálogo de piano (D11) lido do `index.sqlite` (D5).
 ///
 /// Abrir é barato: lê só o `meta`. A lista de compositores vem da tabela
@@ -456,6 +466,26 @@ class Catalog {
       obras.addAll(linhas.map(Work.fromRow));
     }
     return obras;
+  }
+
+  /// As partituras semelhantes à obra [id], da mais parecida à menos. Vêm
+  /// prontas do índice (`tool/semelhantes.py`); índice antigo não tem nenhuma.
+  Future<List<Semelhante>> similarTo(int id) async {
+    final tabela = await _db.query(
+      'sqlite_master',
+      where: "type = 'table' AND name = 'similar'",
+    );
+    if (tabela.isEmpty) return const [];
+    final linhas = await _db.rawQuery(
+      'SELECT w.*, s.score AS similar_score FROM similar s '
+      'JOIN works w ON w.id = s.other_id WHERE s.work_id = ? '
+      'ORDER BY s.score DESC, w.song, w.id',
+      [id],
+    );
+    return [
+      for (final r in linhas)
+        Semelhante(Work.fromRow(r), (r['similar_score'] as num).toDouble()),
+    ];
   }
 
   /// As peças de todos os métodos, por método e posição.

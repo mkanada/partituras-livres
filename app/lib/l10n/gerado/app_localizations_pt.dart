@@ -888,4 +888,16 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get ajustesTemaEscuro => 'Escuro';
+
+  @override
+  String get semelhantesTitulo => 'Partituras semelhantes';
+
+  @override
+  String get semelhantesExplica =>
+      'Quanto da melodia elas têm em comum. Pode ser outra versão desta música.';
+
+  @override
+  String semelhantesVerTodas(int n) {
+    return 'Ver todas ($n)';
+  }
 }

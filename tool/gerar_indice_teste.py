@@ -58,6 +58,13 @@ METODO = "Método de Teste"
 LICOES = {"Prelude in C BWV 846": (1, 1), "Happy Birthday to You": (2, 2)}
 
 
+# Semelhantes (D29): (título, título, score).
+SEMELHANTES = [
+    ("Prelude in C BWV 846", "Air on the G String", 0.62),
+    ("Prelude in C BWV 846", "Piano Sonata No. 1 (cópia)", 0.97),
+]
+
+
 def _arquivo(i: int, kind: str) -> dict:
     return {
         f"{kind}_shard": 0,
@@ -119,7 +126,13 @@ def main() -> int:
     if DESTINO.exists():
         DESTINO.unlink()
     bi.numerar(obras, {})
-    bi.gravar_banco(DESTINO, obras, compositores, meta)
+    ids = {o["song"]: o["id"] for o in obras}
+    semelhantes = [
+        par
+        for a, b, score in SEMELHANTES
+        for par in ((ids[a], ids[b], score), (ids[b], ids[a], score))
+    ]
+    bi.gravar_banco(DESTINO, obras, compositores, meta, semelhantes)
     print(f"{DESTINO}: {len(obras)} obras, {len(compositores)} compositores")
     return 0
 

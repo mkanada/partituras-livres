@@ -461,6 +461,13 @@ void main() {
           if (pdmx.isNotEmpty) await ficha(pdmx.first, 'ficha-pdmx');
           if (mutopia.isNotEmpty) await ficha(mutopia.first, 'ficha-mutopia');
           if (doMetodo.isNotEmpty) await ficha(doMetodo.first, 'ficha-metodo');
+          // A sonatina de Clementi tem duas semelhantes (D29).
+          final sonatina = pdmx.isEmpty
+              ? const <Work>[]
+              : (await t.runAsync(() => cat.worksByIds([2335])))!;
+          if (sonatina.isNotEmpty) {
+            await ficha(sonatina.first, 'ficha-semelhantes');
+          }
           nav.pop(); // volta das obras do compositor
           await _espera(t);
 

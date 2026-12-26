@@ -887,4 +887,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ajustesTemaEscuro => 'Dark';
+
+  @override
+  String get semelhantesTitulo => 'Similar scores';
+
+  @override
+  String get semelhantesExplica =>
+      'How much of the melody they share. It may be another version of this piece.';
+
+  @override
+  String semelhantesVerTodas(int n) {
+    return 'See all ($n)';
+  }
 }

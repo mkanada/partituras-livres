@@ -399,5 +399,15 @@
   "ajustesTema": "Tema",
   "ajustesTemaSistema": "Sistema",
   "ajustesTemaClaro": "Claro",
-  "ajustesTemaEscuro": "Escuro"
+  "ajustesTemaEscuro": "Escuro",
+  "semelhantesTitulo": "Partituras semelhantes",
+  "semelhantesExplica": "Quanto da melodia elas têm em comum. Pode ser outra versão desta música.",
+  "semelhantesVerTodas": "Ver todas ({n})",
+  "@semelhantesVerTodas": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
 }

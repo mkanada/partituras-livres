@@ -14,6 +14,8 @@ Uso:
 --nifc   pasta dist/ com nifc.csv e nifc/mxl|mid (tool/nifc.py, D21): as do
          Instituto Chopin, como nifc-*.
 
+As notas de tool/correcoes.csv (D28) são corrigidas no MXL ao gravar.
+
 Saída:
     mxl-000.zip, mxl-001.zip, ...  fatias de MusicXML; dentro, <hash>.mxl
     mid-000.zip, ...               fatias de MIDI;     dentro, <hash>.mid
@@ -37,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import shutil
 import struct
 import sys
@@ -44,6 +47,8 @@ import tarfile
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
+
+import correcoes
 
 KINDS = ("mxl", "mid")
 NA = "NA"
@@ -221,11 +226,21 @@ def gravar_tipo(
     limite: int,
     max_entries: int = MAX_ENTRIES,
     extras: dict[str, Path] | None = None,
+    correcoes_mxl: dict[str, list[correcoes.Correcao]] | None = None,
 ) -> Tipo:
     """Lê o tar uma vez e grava as entradas esperadas em fatias de `kind`.
 
     `extras` ({id: arquivo}): outra fonte (Mutopia, passo 19), gravada depois do
-    tar, nas mesmas fatias, como `<id>.<kind>`."""
+    tar, nas mesmas fatias, como `<id>.<kind>`.
+    `correcoes_mxl` ({hash: correções}, D28) só vale para o MXL."""
+    corrigir = (correcoes_mxl or {}) if kind == "mxl" else {}
+
+    def escrever(ident: str, origem, tamanho: int) -> None:
+        if ident in corrigir:
+            dados = correcoes.corrigir_mxl(origem.read(), corrigir[ident])
+            origem, tamanho = io.BytesIO(dados), len(dados)
+        fatias.escrever(f"{ident}.{kind}", origem, tamanho)
+
     fatias = _Fatias(kind, out_dir, limite, max_entries)
     vistos: set[str] = set()
     with tarfile.open(tar_path, mode="r|gz") as tar:
@@ -238,13 +253,13 @@ def gravar_tipo(
                 continue
             vistos.add(nome)
             with tar.extractfile(membro) as origem:
-                fatias.escrever(f"{h}.{kind}", origem, membro.size)
+                escrever(h, origem, membro.size)
     do_tar = len(vistos)
     for ident, caminho in sorted((extras or {}).items()):
         if ident in vistos or ident in esperados.values():
             raise ValueError(f"identificador do Mutopia repete um hash do PDMX: {ident}")
         with open(caminho, "rb") as origem:
-            fatias.escrever(f"{ident}.{kind}", origem, caminho.stat().st_size)
+            escrever(ident, origem, caminho.stat().st_size)
         vistos.add(ident)
     fatias.fechar()
     linhas: list[tuple] = []
@@ -401,11 +416,20 @@ def main(argv: list[str] | None = None) -> int:
             extras[kind] |= novos[kind]
         print(f"{nome}: {len(novos['mxl'])} MXL e {len(novos['mid'])} MIDI")
 
+    do_acervo = set(sel.caminhos["mxl"].values()) | set(extras["mxl"])
+    a_corrigir = {
+        h: notas
+        for h, cs in correcoes.ler().items()
+        if h in do_acervo and (notas := [c for c in cs if c.campo == "nota"])
+    }
+    print(f"Correções de nota (D28): {len(a_corrigir)} obra(s)")
+
     limite = int(args.shard_mb * 1024 * 1024)
     linhas: list[tuple] = []
     for kind in KINDS:
         print(f"Gravando {kind} de {tars[kind].name} ...")
-        tipo = gravar_tipo(kind, tars[kind], sel.caminhos[kind], out, limite, extras=extras[kind])
+        tipo = gravar_tipo(kind, tars[kind], sel.caminhos[kind], out, limite,
+                           extras=extras[kind], correcoes_mxl=a_corrigir)
         linhas += tipo.linhas
         print(f"  {kind}: encontrados {tipo.encontrados}, ausentes {len(tipo.ausentes)}")
         for nome in tipo.ausentes[:10]:

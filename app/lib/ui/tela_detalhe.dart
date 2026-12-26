@@ -8,6 +8,7 @@ import '../diag/diag_log.dart';
 import '../download/queue.dart';
 import '../l10n/gerado/app_localizations.dart';
 import '../viewer/tela_partitura.dart';
+import 'bloco_semelhantes.dart';
 import 'botao_compartilhar.dart';
 import 'estado_app.dart';
 import 'licenca.dart';
@@ -18,7 +19,7 @@ import 'motivo_nivel.dart';
 /// compartilhar),
 /// visíveis sem rolar; depois o motivo
 /// do nível e os dados. Deitado, duas colunas: nível e ações à esquerda,
-/// motivo e dados à direita. Campos vazios não aparecem; a explicação do
+/// motivo, dados e partituras semelhantes (D29) à direita. Campos vazios não aparecem; a explicação do
 /// nível fica atrás do ⓘ.
 class TelaDetalhe extends StatefulWidget {
   const TelaDetalhe({super.key, required this.estado, required this.obra});
@@ -107,6 +108,7 @@ class _TelaDetalheState extends State<TelaDetalhe> {
             if (obra.level != null) _blocoMotivo(l, tema, motivos),
             const SizedBox(height: 8),
             ..._dados(context, l),
+            BlocoSemelhantes(estado: estado, obra: obra),
           ];
           if (!deitado) {
             return ListView(

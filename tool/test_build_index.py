@@ -145,7 +145,27 @@ def test_obras_do_pdmx_saem_com_origem_pdmx_e_sem_credito(entrada):
     assert linhas
     assert all(l["source"] == "PDMX" for l in linhas)
     assert all(l["source_url"] is None and l["attribution"] is None for l in linhas)
-    assert bi.SCHEMA_VERSION == "4"
+    assert bi.SCHEMA_VERSION == "5"
+
+
+def test_semelhantes_vao_nos_dois_sentidos(entrada):
+    src, out = entrada
+    csv_ = out / "semelhantes.csv"
+    csv_.write_text(f"a,b,score\n{_h('A')},{_h('B')},0.96\n")
+    assert _rodar(src, out, "--semelhantes", str(csv_)) == 0
+    con = _banco(out)
+    ids = {r["hash"]: r["id"] for r in con.execute("SELECT hash, id FROM works")}
+    a, b = ids[_h("A")], ids[_h("B")]
+    linhas = [tuple(r) for r in con.execute("SELECT * FROM similar ORDER BY work_id")]
+    assert linhas == sorted([(a, b, 0.96), (b, a, 0.96)])
+
+
+def test_semelhante_fora_do_indice_falha(entrada):
+    src, out = entrada
+    csv_ = out / "semelhantes.csv"
+    csv_.write_text(f"a,b,score\n{_h('A')},{_h('Z')},0.96\n")
+    with pytest.raises(ValueError, match="fora do índice"):
+        _rodar(src, out, "--semelhantes", str(csv_))
 
 
 def test_filtra_d1_e_deixa_de_fora_obras_sem_arquivo(entrada):
@@ -246,7 +266,7 @@ def test_meta_tem_versao_contagens_e_credito(entrada):
     src, out = entrada
     _rodar(src, out, "--base-url", "http://localhost:8080/")
     meta = dict(_banco(out).execute("SELECT key, value FROM meta").fetchall())
-    assert meta["dataset_version"] == "pdmx-v9-piano-9"
+    assert meta["dataset_version"] == "pdmx-v9-piano-10"
     assert meta["works"] == "3"
     assert meta["works_mxl"] == "2"
     assert meta["works_mid"] == "3"
@@ -263,7 +283,7 @@ def test_gz_e_manifest_batem_com_o_banco(entrada):
     assert banco.startswith(b"SQLite format 3\x00")
 
     manifesto = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
-    assert manifesto["dataset_version"] == "pdmx-v9-piano-9"
+    assert manifesto["dataset_version"] == "pdmx-v9-piano-10"
     assert manifesto["index"] == {
         "url": "index.sqlite.gz",
         "sha256": hashlib.sha256(gz.read_bytes()).hexdigest(),

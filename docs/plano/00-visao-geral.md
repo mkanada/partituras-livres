@@ -59,6 +59,7 @@ Cada passo é um arquivo. Siga em ordem; cada um tem critérios de "pronto".
 | 20 | [20-ux-ui/00-objetivo.md](20-ux-ui/00-objetivo.md) | PC, app | melhorias de UX/UI (17 itens da revisão das telas) e nomes de compositor limpos no catálogo; plano em passos para o Haiku |
 | 21 | [21-piloto-midi-partitura.md](21-piloto-midi-partitura.md) | PC | piloto feito: MIDI de execução para partitura **descartado** (0 de 60 boas, D19) |
 | 23 | [23-metodos.md](23-metodos.md) | PC, app | métodos de piano (o de Clementi) com aba própria (D24) |
+| 24 | [24-correcoes-e-semelhantes.md](24-correcoes-e-semelhantes.md) | PC, app | notas corrigidas por lista (D28) e partituras semelhantes na ficha (D29) |
 
 ## Decisões em aberto
 

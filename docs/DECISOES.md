@@ -461,6 +461,39 @@ conversão para MusicXML e a admissão estão em `tool/nifc.py` (ids `nifc-ch-*`
 
 ---
 
+## D28 — Nota errada se corrige numa lista, conferida à mão (2026-12-25)
+
+- **Caso:** a Sonatina op. 36 nº 1 de Clementi do PDMX (obra 2335, que se chamava
+  "6 Sonatas Op. 2") tinha Fá em vez de Fá♯ na mão esquerda do compasso 9, duas vezes. O
+  Mutopia e o piano-midi.de trazem Fá♯.
+- **Como:** `tool/correcoes.csv`, uma linha por correção (nota ou nome da obra), com o
+  motivo. O `build_shards.py` e o `build_index.py` aplicam; se a fonte não tiver o valor
+  esperado, a montagem para. O original não é alterado.
+- **Quem já baixou** recebe a corrigida sozinho (D23): só o CRC daquela peça muda.
+- **Descartado:** editor no app (corrigiria só um aparelho, e a D23 apagaria a edição) e
+  correção automática por votação (a diferença pode ser de edição ou de arranjo; várias
+  cópias podem repetir o mesmo erro). A comparação só aponta suspeitas.
+- **Limite:** o MIDI da release, que o app não baixa (D27), continua com a nota errada.
+
+---
+
+## D29 — O app mostra partituras semelhantes (2026-12-25)
+
+- **Pedido do Maurício:** uma ferramenta dentro do app que identifique partituras
+  semelhantes. Fica na ficha da obra, com a porcentagem em comum; tocar abre a outra.
+- **Pelas notas, não pelo título:** compara trechos de 8 intervalos da nota mais aguda, o
+  que acha a mesma música noutro tom, com nome errado ou com as repetições por extenso.
+  Regras e limites em `tool/semelhantes.py`.
+- **Calculado no PC, lido no app:** o celular só tem as partituras já baixadas; comparar
+  com o acervo pediria baixar os 93 MB. Os pares vão na tabela `similar` do índice (esquema
+  5), que ficou 28 KB maior comprimido. App antigo ignora a tabela; app novo com índice
+  antigo não mostra a seção.
+- **Medido:** 1.878 pares; 1.280 das 7.588 obras têm semelhante, no máximo 23.
+- **Limites:** peça muito curta não entra; olha só a melodia, então um arranjo fácil pode
+  aparecer junto do original, e a porcentagem não diz quem está certo.
+
+---
+
 ## Licença dos dados
 
 O pacote PDMX é distribuído sob **CC-BY 4.0**: redistribuir é permitido

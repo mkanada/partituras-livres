@@ -17,6 +17,8 @@ Uso (passo 10, só piano e com nível):
 --pianomidi pasta dist/ com pianomidi.csv e pianomidi-niveis.jsonl (passo 09):
             as peças do piano-midi.de entram no índice, com licença e crédito
             por obra; use o mesmo --pianomidi do build_shards
+--semelhantes  semelhantes.csv do tool/semelhantes.py (D29): vai para a tabela
+            `similar`; sem ele, a tabela fica vazia
 
 Regras:
 - Só obras com subset:no_license_conflict == True (D1).
@@ -26,6 +28,7 @@ Regras:
 - "NA" vira NULL, exceto composer, que vira '' (desconhecido, ver o esquema).
 - song: song_name; se faltar, title; se faltar, os 12 primeiros caracteres
   do hash.
+- Os nomes de tool/correcoes.csv (D28) são trocados depois da limpeza.
 - composers: um nome por linha (sem ''), com o número de obras.
 - works_fts é reconstruída a partir de works (unicode61 remove_diacritics 2).
   O FTS5 confere o próprio conteúdo ('integrity-check') antes de gravar.
@@ -52,13 +55,14 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+import correcoes
 from nomes_catalogo import limpar_obras
 
 KINDS = ("mxl", "mid")
 NA = "NA"
-DATASET_VERSION = "pdmx-v9-piano-9"  # o número da release dados-vN
+DATASET_VERSION = "pdmx-v9-piano-10"  # o número da release dados-vN
 PDMX_VERSION = "v9"
-SCHEMA_VERSION = "4"
+SCHEMA_VERSION = "5"
 PDMX = "PDMX"
 MUTOPIA = "Mutopia Project"
 PIANOMIDI = "piano-midi.de"
@@ -120,6 +124,14 @@ CREATE VIRTUAL TABLE works_fts USING fts5(
   content='works', content_rowid='id',
   tokenize = 'unicode61 remove_diacritics 2'
 );
+
+-- Partituras semelhantes pelas notas (D29); cada par aparece nos dois sentidos.
+CREATE TABLE similar (
+  work_id  INTEGER NOT NULL,
+  other_id INTEGER NOT NULL,
+  score    REAL NOT NULL,  -- 0 a 1: trechos em comum / trechos da obra menor
+  PRIMARY KEY (work_id, other_id)
+) WITHOUT ROWID;
 
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
 """
@@ -553,8 +565,22 @@ def numerar(obras: list[dict], ids: dict[str, int]) -> None:
             o["id"], proximo = proximo, proximo + 1
 
 
+def ler_semelhantes(caminho: Path, obras: list[dict]) -> list[tuple[int, int, float]]:
+    """O semelhantes.csv (a, b, score) com os ids do índice, cada par nos dois sentidos."""
+    ids = {o["hash"]: o["id"] for o in obras}
+    linhas: list[tuple[int, int, float]] = []
+    with open(caminho, newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if r["a"] not in ids or r["b"] not in ids:
+                raise ValueError(f"{caminho}: par fora do índice: {r['a']}, {r['b']}")
+            a, b, score = ids[r["a"]], ids[r["b"]], float(r["score"])
+            linhas += [(a, b, score), (b, a, score)]
+    return sorted(linhas)
+
+
 def gravar_banco(
-    caminho: Path, obras: list[dict], composers: dict[str, int], meta: dict[str, str]
+    caminho: Path, obras: list[dict], composers: dict[str, int], meta: dict[str, str],
+    semelhantes: list[tuple[int, int, float]] | None = None,
 ) -> None:
     con = sqlite3.connect(caminho)
     try:
@@ -563,6 +589,10 @@ def gravar_banco(
             con.executemany(INSERIR_OBRA, obras)
             con.executemany(
                 "INSERT INTO composers (name, n) VALUES (?, ?)", sorted(composers.items())
+            )
+            con.executemany(
+                "INSERT INTO similar (work_id, other_id, score) VALUES (?, ?, ?)",
+                semelhantes or [],
             )
             con.executemany("INSERT INTO meta (key, value) VALUES (?, ?)", sorted(meta.items()))
             con.execute("INSERT INTO works_fts(works_fts) VALUES ('rebuild')")
@@ -666,6 +696,9 @@ def main(argv: list[str] | None = None) -> int:
         help="index.sqlite da última release: as obras dela mantêm o id. Obrigatório para "
         "publicar: sem ele, os arquivos baixados no app podem apontar para outra obra",
     )
+    ap.add_argument(
+        "--semelhantes", type=Path, help="semelhantes.csv do tool/semelhantes.py (D29)"
+    )
     args = ap.parse_args(argv)
 
     base_urls = args.base_urls or [BASE_URL_PADRAO]
@@ -676,7 +709,8 @@ def main(argv: list[str] | None = None) -> int:
     csv_path = args.src.expanduser() / "PDMX.csv"
     out = args.out.expanduser()
     entries = out / "entries.csv"
-    for caminho in (csv_path, entries, args.lista, args.niveis, args.escada, args.ids):
+    for caminho in (csv_path, entries, args.lista, args.niveis, args.escada, args.ids,
+                    args.semelhantes):
         if caminho is not None and not caminho.is_file():
             ap.error(f"arquivo não encontrado: {caminho}")
     if args.escada is not None and args.niveis is None:
@@ -730,7 +764,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     obras += mutopia + pianomidi + nifc
     limpeza = limpar_obras(obras, lambda h: ler_mxl(out, fatias, arquivos, h))
+    corrigidos = correcoes.corrigir_nomes(obras, correcoes.ler())
     numerar(obras, ids)
+    semelhantes = (
+        [] if args.semelhantes is None else ler_semelhantes(args.semelhantes, obras)
+    )
     composers = contar_compositores(obras)
     print(
         f"Obras no filtro (no_license_conflict"
@@ -744,6 +782,8 @@ def main(argv: list[str] | None = None) -> int:
     if nifc:
         print(f"  do Instituto Chopin: {len(nifc)}")
     print(f"  nomes arrumados (passo 20): {limpeza}")
+    print(f"  nomes corrigidos (D28): {corrigidos}")
+    print(f"  pares de semelhantes (D29): {len(semelhantes) // 2}")
     print(f"  no índice: {len(obras)} (compositores distintos: {len(composers)})")
     if niveis is not None:
         com = [o["level"] for o in obras if o["level"] is not None]
@@ -766,7 +806,7 @@ def main(argv: list[str] | None = None) -> int:
         meta["credit"] += f"; {CREDITO_NIFC}"
     if niveis is not None:
         meta |= meta_do_nivel(escada, versoes)
-    gravar_banco(banco, obras, composers, meta)
+    gravar_banco(banco, obras, composers, meta, semelhantes)
     print(f"  {banco.name}: {_mb(banco.stat().st_size)}")
 
     comprimir(banco, gz)

@@ -399,5 +399,15 @@
   "ajustesTema": "Theme",
   "ajustesTemaSistema": "System",
   "ajustesTemaClaro": "Light",
-  "ajustesTemaEscuro": "Dark"
+  "ajustesTemaEscuro": "Dark",
+  "semelhantesTitulo": "Similar scores",
+  "semelhantesExplica": "How much of the melody they share. It may be another version of this piece.",
+  "semelhantesVerTodas": "See all ({n})",
+  "@semelhantesVerTodas": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
 }

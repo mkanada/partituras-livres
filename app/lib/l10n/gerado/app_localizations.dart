@@ -1543,6 +1543,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dark'**
   String get ajustesTemaEscuro;
+
+  /// No description provided for @semelhantesTitulo.
+  ///
+  /// In en, this message translates to:
+  /// **'Similar scores'**
+  String get semelhantesTitulo;
+
+  /// No description provided for @semelhantesExplica.
+  ///
+  /// In en, this message translates to:
+  /// **'How much of the melody they share. It may be another version of this piece.'**
+  String get semelhantesExplica;
+
+  /// No description provided for @semelhantesVerTodas.
+  ///
+  /// In en, this message translates to:
+  /// **'See all ({n})'**
+  String semelhantesVerTodas(int n);
 }
 
 class _AppLocalizationsDelegate
