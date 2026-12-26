@@ -8,6 +8,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
@@ -24,6 +25,8 @@ import 'package:zywny_comum/leitura/course/ui/screen_awake.dart';
 import 'package:zywny_comum/render/layout_options.dart';
 import 'package:zywny_comum/render/score_renderer.dart';
 
+import '../andamento/andamento_mxl.dart';
+import '../andamento/andamentos_gravados.dart';
 import '../diag/diag_log.dart';
 import 'articulacao.dart';
 import 'visualizador_estado.dart';
@@ -48,11 +51,13 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
     ScoreRenderer? renderer,
     AbrirSom? abrirSom,
     AppClock? relogio,
+    AndamentosGravados? andamentos,
     this.respiro = kRespiroGravacao,
     this.tocarAoAbrir = false,
   }) : _renderer = renderer ?? createScoreRenderer(),
        _abrirSom = abrirSom ?? openAppSoundEngine,
        _relogio = relogio ?? SystemClock(),
+       _andamentos = andamentos ?? AndamentosGravados(),
        super(const VisualizadorEstado()) {
     // Tirar o app da frente (ligação, outro app) pausa a música.
     _ciclo = AppLifecycleListener(onHide: pausar, onPause: pausar);
@@ -69,6 +74,7 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
   final ScoreRenderer _renderer;
   final AbrirSom _abrirSom;
   final AppClock _relogio;
+  final AndamentosGravados _andamentos;
 
   /// O estado que a `ScoreView` da tela mostra e destaca. Criados aqui para a
   /// tela ter o que ligar antes de a gravura chegar.
@@ -152,6 +158,7 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
           options: _opcoes,
         ),
       );
+      if (primeira) await _iniciarAndamento(gravada.document);
       if (_fechado) return;
       _instalar(gravada.document, posicaoMs);
       if (tocava || (primeira && tocarAoAbrir)) await tocar();
@@ -170,6 +177,43 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
       }
     }
   }
+
+  /// O andamento da partitura e, se o usuário gravou outro, o dele.
+  Future<void> _iniciarAndamento(VsbDocument doc) async {
+    var original = kAndamentoPadrao;
+    for (final e in doc.timemap ?? const <TimemapEntry>[]) {
+      if (e.tempo case final t? when t > 0) {
+        original = t;
+        break;
+      }
+    }
+    final batida = await _lerBatida(_bytes!);
+    AndamentoGravado? gravado;
+    try {
+      gravado = await _andamentos.ler(caminho);
+      if (gravado != null && gravado.original != original) {
+        // A partitura foi corrigida (D23) e o andamento dela mudou: o do
+        // usuário continua, agora em relação ao novo.
+        gravado = AndamentoGravado(novo: gravado.novo, original: original);
+        await _andamentos.gravar(caminho, gravado);
+      }
+    } catch (e, pilha) {
+      DiagLog.erro('ler andamento', e, pilha);
+    }
+    if (_fechado) return;
+    emit(
+      state.copyWith(
+        batida: batida,
+        andamentoOriginal: original,
+        andamento: gravado?.novo ?? original,
+        andamentoGravado: () => gravado?.novo,
+      ),
+    );
+  }
+
+  // Estática: o isolate não pode levar o Cubit junto.
+  static Future<Batida> _lerBatida(Uint8List bytes) =>
+      Isolate.run(() => batidaDoMxl(bytes));
 
   /// Troca a gravação na tela: o player e o agendador da anterior saem, e o
   /// novo volta à mesma posição da música.
@@ -294,11 +338,46 @@ class VisualizadorCubit extends Cubit<VisualizadorEstado> {
     _scheduler?.seek(0);
   }
 
-  void mudarVelocidade(double velocidade) {
-    if (!kVelocidades.contains(velocidade)) return;
-    emit(state.copyWith(velocidade: velocidade));
-    _scheduler?.setSpeed(velocidade);
-    if (_player != null) _player!.speed = velocidade;
+  /// Muda o andamento, em batidas ([VisualizadorEstado.batida]) por minuto.
+  void mudarAndamento(int batidas) {
+    final n = batidas.clamp(state.batidasMinimas, state.batidasMaximas);
+    _usarAndamento(
+      // O original pode não ser inteiro: voltar ao número dele é voltar a ele.
+      n == state.batidasOriginais
+          ? state.andamentoOriginal
+          : n * state.batida.seminimas,
+    );
+  }
+
+  void voltarAndamentoOriginal() => _usarAndamento(state.andamentoOriginal);
+
+  void _usarAndamento(double andamento) {
+    if (_fechado || andamento == state.andamento) return;
+    emit(state.copyWith(andamento: andamento));
+    _scheduler?.setSpeed(state.velocidade);
+    _player?.speed = state.velocidade;
+  }
+
+  /// Guarda no celular o andamento na tela, para esta partitura. O original
+  /// não é guardado: apaga o que havia. `false` = não deu para gravar.
+  Future<bool> gravarAndamento() async {
+    final original = state.andamentoOriginal;
+    final novo = state.noOriginal ? null : state.andamento;
+    try {
+      if (novo == null) {
+        await _andamentos.esquecer(caminho);
+      } else {
+        await _andamentos.gravar(
+          caminho,
+          AndamentoGravado(novo: novo, original: original),
+        );
+      }
+    } catch (e, pilha) {
+      DiagLog.erro('gravar andamento', e, pilha);
+      return false;
+    }
+    if (!_fechado) emit(state.copyWith(andamentoGravado: () => novo));
+    return true;
   }
 
   /// Abre o motor de som na primeira vez que se toca. Se não abrir, a

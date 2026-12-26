@@ -530,6 +530,13 @@ void main() {
             );
             await _espera(t, ms: 400);
             await fotos.tirar(t, 'partitura');
+            await t.tap(find.byKey(const Key('botao-andamento')));
+            await _espera(t, ms: 400);
+            visualizador.mudarAndamento(96);
+            await _espera(t);
+            await fotos.tirar(t, 'andamento');
+            nav.pop();
+            await _espera(t, ms: 400);
           }
 
           // Fecha tudo antes do teste acabar (timers do respiro e da gravação).

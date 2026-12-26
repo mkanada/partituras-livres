@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 
+import '../andamento/andamentos_gravados.dart';
 import '../diag/diag_log.dart';
 import '../download/compartilhar.dart';
 import '../download/destino_publico.dart';
@@ -114,8 +115,16 @@ class _TelaBaixadosState extends State<TelaBaixados> {
 
   Future<void> _abrirCom(ItemDownload item) async {
     final l = AppLocalizations.of(context);
+    final String caminho;
+    try {
+      caminho = await arquivoParaExportar(item.caminho);
+    } catch (e, pilha) {
+      DiagLog.erro('abrir com', e, pilha);
+      if (mounted) _avisar(l.abrirErro('$e'));
+      return;
+    }
     final resultado = await OpenFilex.open(
-      item.caminho,
+      caminho,
       type: mimeDoTipo(item.tipo),
     );
     if (!mounted) return;

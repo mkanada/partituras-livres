@@ -1,6 +1,7 @@
 import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
 
+import '../andamento/andamentos_gravados.dart';
 import 'destino_publico.dart';
 import 'queue.dart';
 
@@ -16,14 +17,17 @@ List<ItemDownload> paraCompartilhar(List<ItemDownload> itens) {
 
 /// Abre o "Compartilhar" do sistema com arquivos já baixados. O MXL sai com o
 /// tipo MIME do MusicXML, que é o que outros apps (o professor do zywny, por
-/// exemplo) filtram para receber.
+/// exemplo) filtram para receber, e com o andamento que o usuário gravou (D30).
 Future<void> compartilharArquivos(List<ItemDownload> itens) async {
+  final caminhos = [
+    for (final i in itens) await arquivoParaExportar(i.caminho),
+  ];
   await SharePlus.instance.share(
     ShareParams(
       files: [
-        for (final i in itens)
+        for (final (n, i) in itens.indexed)
           XFile(
-            i.caminho,
+            caminhos[n],
             mimeType: mimeDoTipo(i.tipo),
             name: p.basename(i.caminho),
           ),

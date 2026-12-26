@@ -1,7 +1,7 @@
 // Tela "Ver partitura" (passos 16b e 20): a gravura do MXL baixado, no mesmo
 // desenho do zywny. A partitura ocupa quase tudo; em cima, uma faixa fina com
 // o ✕ e o título; à direita, a coluna de controles (tocar, voltar ao início,
-// página e velocidade), em pé e deitado. Os botões de página são os quartos
+// página e andamento), em pé e deitado. Os botões de página são os quartos
 // de círculo do zywny-comum (`ScorePager`), nos cantos de baixo da partitura,
 // e somem enquanto toca (a haste vira a página).
 //
@@ -14,7 +14,9 @@ import 'package:score_bridge/score_bridge.dart';
 import 'package:zywny_bloc/zywny_bloc.dart';
 import 'package:zywny_comum/ui/score_paging.dart';
 
+import '../andamento/marca_andamento.dart';
 import '../l10n/gerado/app_localizations.dart';
+import 'painel_andamento.dart';
 import 'visualizador_cubit.dart';
 import 'visualizador_estado.dart';
 
@@ -225,7 +227,7 @@ class _Partitura extends StatelessWidget {
   }
 }
 
-/// A coluna da direita: tocar, voltar ao início, página e velocidade.
+/// A coluna da direita: tocar, voltar ao início, página e andamento.
 /// Desligada enquanto a partitura não está pronta ou quando ela não tem
 /// música para tocar.
 class _ColunaControles extends StatelessWidget {
@@ -276,22 +278,23 @@ class _ColunaControles extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 16),
-                  PopupMenuButton<double>(
-                    tooltip: l.verVelocidade,
-                    enabled: podeTocar,
-                    onSelected: cubit.mudarVelocidade,
-                    itemBuilder: (_) => [
-                      for (final v in kVelocidades)
-                        PopupMenuItem(
-                          value: v,
-                          child: Text(_rotuloVelocidade(v)),
+                  Tooltip(
+                    message: l.verAndamento,
+                    child: TextButton(
+                      key: const Key('botao-andamento'),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        foregroundColor: tema.colorScheme.onSurface,
+                      ),
+                      onPressed: podeTocar
+                          ? () => abrirPainelAndamento(context)
+                          : null,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: MarcaAndamento(
+                          batida: estado.batida,
+                          valor: estado.batidasPorMinuto,
                         ),
-                    ],
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                        _rotuloVelocidade(estado.velocidade),
-                        style: tema.textTheme.titleMedium,
                       ),
                     ),
                   ),
@@ -314,7 +317,4 @@ class _ColunaControles extends StatelessWidget {
       ),
     );
   }
-
-  static String _rotuloVelocidade(double v) =>
-      '${v == v.roundToDouble() ? v.toInt().toString() : v.toString()}×';
 }

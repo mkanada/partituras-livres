@@ -148,7 +148,7 @@ limpo, suíte inteira de 106 testes passando):
   `ScorePlayer` e o `ScoreAudioScheduler` sobre o `SoundEngine` do app; pausa ao
   sair para segundo plano; libera o motor ao fechar a tela) e `TelaPartitura`
   (`ScoreView` do `score_bridge`, barra: voltar ao início, tocar/pausar,
-  velocidade de 0,5× a 1,25×).
+  velocidade de 0,5× a 1,25×, trocada pelo andamento em batidas por minuto na D30).
 - Entradas: "Ver partitura" na ficha da obra (usa o MXL já baixado; avisa se não
   houver) e no menu de cada `.mxl` em "Baixados".
 - Créditos (Verovio, zywny-comum, SoundFont) na tela Sobre, em pt e en.

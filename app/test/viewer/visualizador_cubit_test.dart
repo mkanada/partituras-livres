@@ -8,11 +8,14 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:partituras_livres/andamento/andamento_mxl.dart';
+import 'package:partituras_livres/andamento/andamentos_gravados.dart';
 import 'package:partituras_livres/viewer/articulacao.dart';
 import 'package:partituras_livres/viewer/visualizador_cubit.dart';
 import 'package:partituras_livres/viewer/visualizador_estado.dart';
 import 'package:path/path.dart' as p;
 import 'package:score_bridge/score_bridge.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zywny_comum/leitura/course/ui/screen_awake.dart';
 import 'package:zywny_audio/performance_track.dart';
 import 'package:zywny_audio/silent_sound_engine.dart';
@@ -276,16 +279,75 @@ void main() {
         expect(cubit.state.tocando, isFalse);
       });
 
-      test('velocidade: só os valores da barra', () async {
-        final cubit = _criar(_fixture('minueto_petzold.mxl'));
+      test('andamento: muda em batidas e volta ao original', () async {
+        SharedPreferences.setMockInitialValues({});
+        final relogio = ManualClock(DateTime(2026, 12, 26));
+        final cubit = _criar(
+          _fixture('minueto_petzold.mxl'),
+          abrirSom: () async => SilentSoundEngine(clock: relogio),
+          relogio: relogio,
+        );
         addTearDown(cubit.close);
         await _abrir(cubit, _caixaEmPe);
+        // Sem marca na partitura: 120 semínimas por minuto.
+        expect(cubit.state.batida, Batida.seminima);
+        expect(cubit.state.batidasPorMinuto, 120);
+        expect(cubit.state.andamentoPorGravar, isFalse);
 
-        cubit.mudarVelocidade(0.3);
-        expect(cubit.state.velocidade, 1.0);
-
-        cubit.mudarVelocidade(0.5);
+        await cubit.tocar();
+        cubit.mudarAndamento(60);
         expect(cubit.state.velocidade, 0.5);
+        expect(cubit.state.tocando, isTrue);
+        expect(cubit.state.andamentoPorGravar, isTrue);
+
+        cubit.mudarAndamento(5);
+        expect(cubit.state.batidasPorMinuto, kBatidasMinimas);
+        cubit.voltarAndamentoOriginal();
+        expect(cubit.state.velocidade, 1);
+      });
+
+      test('andamento gravado volta ao reabrir e sobrevive ao giro', () async {
+        SharedPreferences.setMockInitialValues({});
+        final caminho = _fixture('minueto_petzold.mxl');
+        final um = _criar(caminho);
+        await _abrir(um, _caixaEmPe);
+        um.mudarAndamento(90);
+        expect(await um.gravarAndamento(), isTrue);
+        expect(um.state.andamentoPorGravar, isFalse);
+        await um.close();
+
+        final outro = _criar(caminho);
+        addTearDown(outro.close);
+        await _abrir(outro, _caixaEmPe);
+        expect(outro.state.batidasPorMinuto, 90);
+        expect(outro.state.batidasOriginais, 120);
+        outro.mudarAndamento(100);
+        outro.caixa(_caixaEmPe.flipped);
+        await _ate(() => outro.state.versao == 2);
+        expect(outro.state.batidasPorMinuto, 100);
+
+        // Gravar o original apaga a escolha.
+        outro.voltarAndamentoOriginal();
+        await outro.gravarAndamento();
+        expect(await AndamentosGravados().ler(caminho), isNull);
+      });
+
+      test('o arquivo exportado toca no andamento gravado', () async {
+        SharedPreferences.setMockInitialValues({});
+        final caminho = _fixture('minueto_petzold.mxl');
+        await AndamentosGravados().gravar(
+          caminho,
+          const AndamentoGravado(novo: 84, original: 120),
+        );
+        final copia = await arquivoParaExportar(caminho);
+        expect(p.basename(copia), p.basename(caminho));
+        expect(copia, isNot(caminho));
+
+        SharedPreferences.setMockInitialValues({});
+        final cubit = _criar(copia);
+        addTearDown(cubit.close);
+        await _abrir(cubit, _caixaEmPe);
+        expect(cubit.state.andamentoOriginal, closeTo(84, 0.01));
       });
     },
   );

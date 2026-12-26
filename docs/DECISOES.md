@@ -494,6 +494,23 @@ conversão para MusicXML e a admissão estão em `tool/nifc.py` (ids `nifc-ch-*`
 
 ---
 
+## D30 — Andamento do usuário, em batidas por minuto (2026-12-26)
+
+- **Pedido do Maurício:** mudar o andamento na tela da partitura, não em porcentagem,
+  gravar no celular e exportar a música com ele. Substitui o menu de 0,5× a 1,25×.
+- **Na figura da partitura:** ♩. = 60 aparece assim, não como ♩ = 90; sem marca, em
+  semínimas (o Verovio toca a 120). Mudanças no meio da música acompanham na proporção.
+- **Gravar é um botão:** mudar vale na hora, mas só fica para a próxima vez se gravado.
+  Um por partitura, nas preferências do app, pelo nome do arquivo.
+- **Exportar** é "Compartilhar" e "Abrir com": sai uma cópia temporária do MXL com
+  `<sound tempo>` e `<per-minute>` reescritos (ou uma marca nova no início, se não havia).
+- **O arquivo baixado não muda**, nem a cópia em Download: a D23 compara e troca o arquivo.
+- **Medido:** 190 obras do acervo exportadas a 70% e reabertas no Verovio: todas no
+  andamento certo.
+- **Limite:** andamento escrito só como texto ("Allegro (♩ = 120)") continua com o número antigo.
+
+---
+
 ## Licença dos dados
 
 O pacote PDMX é distribuído sob **CC-BY 4.0**: redistribuir é permitido

@@ -1328,11 +1328,59 @@ abstract class AppLocalizations {
   /// **'Back to the start'**
   String get verVoltarInicio;
 
-  /// No description provided for @verVelocidade.
+  /// No description provided for @verAndamento.
   ///
   /// In en, this message translates to:
-  /// **'Speed'**
-  String get verVelocidade;
+  /// **'Tempo'**
+  String get verAndamento;
+
+  /// No description provided for @andamentoMenos.
+  ///
+  /// In en, this message translates to:
+  /// **'Slower'**
+  String get andamentoMenos;
+
+  /// No description provided for @andamentoMais.
+  ///
+  /// In en, this message translates to:
+  /// **'Faster'**
+  String get andamentoMais;
+
+  /// No description provided for @andamentoPorMinuto.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} per minute'**
+  String andamentoPorMinuto(int n);
+
+  /// No description provided for @andamentoOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the original ({n})'**
+  String andamentoOriginal(int n);
+
+  /// No description provided for @andamentoGravar.
+  ///
+  /// In en, this message translates to:
+  /// **'Save on this phone'**
+  String get andamentoGravar;
+
+  /// No description provided for @andamentoGravado.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get andamentoGravado;
+
+  /// No description provided for @andamentoErro.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the tempo.'**
+  String get andamentoErro;
+
+  /// No description provided for @andamentoExplica.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved tempo applies to this score and goes with it when you share it or open it in another app.'**
+  String get andamentoExplica;
 
   /// No description provided for @verCarregando.
   ///

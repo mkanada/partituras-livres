@@ -766,7 +766,36 @@ class AppLocalizationsPt extends AppLocalizations {
   String get verVoltarInicio => 'Voltar ao início';
 
   @override
-  String get verVelocidade => 'Velocidade';
+  String get verAndamento => 'Andamento';
+
+  @override
+  String get andamentoMenos => 'Mais lento';
+
+  @override
+  String get andamentoMais => 'Mais rápido';
+
+  @override
+  String andamentoPorMinuto(int n) {
+    return '$n por minuto';
+  }
+
+  @override
+  String andamentoOriginal(int n) {
+    return 'Voltar ao original ($n)';
+  }
+
+  @override
+  String get andamentoGravar => 'Gravar no celular';
+
+  @override
+  String get andamentoGravado => 'Gravado';
+
+  @override
+  String get andamentoErro => 'Não foi possível gravar o andamento.';
+
+  @override
+  String get andamentoExplica =>
+      'O andamento gravado vale para esta partitura e vai junto quando você a compartilha ou abre em outro app.';
 
   @override
   String get verCarregando => 'Preparando a partitura…';

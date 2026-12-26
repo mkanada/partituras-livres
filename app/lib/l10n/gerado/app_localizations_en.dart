@@ -765,7 +765,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get verVoltarInicio => 'Back to the start';
 
   @override
-  String get verVelocidade => 'Speed';
+  String get verAndamento => 'Tempo';
+
+  @override
+  String get andamentoMenos => 'Slower';
+
+  @override
+  String get andamentoMais => 'Faster';
+
+  @override
+  String andamentoPorMinuto(int n) {
+    return '$n per minute';
+  }
+
+  @override
+  String andamentoOriginal(int n) {
+    return 'Back to the original ($n)';
+  }
+
+  @override
+  String get andamentoGravar => 'Save on this phone';
+
+  @override
+  String get andamentoGravado => 'Saved';
+
+  @override
+  String get andamentoErro => 'Could not save the tempo.';
+
+  @override
+  String get andamentoExplica =>
+      'The saved tempo applies to this score and goes with it when you share it or open it in another app.';
 
   @override
   String get verCarregando => 'Preparing the score…';

@@ -2,19 +2,31 @@
 // o documento, o player e o motor de som ficam no Cubit, não aqui (são objetos
 // com ciclo de vida próprio).
 
+import 'dart:math' as math;
+
 import 'package:zywny_bloc/zywny_bloc.dart';
+
+import '../andamento/andamento_mxl.dart';
 
 enum SituacaoVisualizador { carregando, pronta, erro }
 
-/// Velocidades que a barra oferece (1 = o andamento do MXL).
-const kVelocidades = <double>[0.5, 0.75, 1.0, 1.25];
+/// O andamento de uma partitura sem marca nenhuma (o que o Verovio usa).
+const kAndamentoPadrao = 120.0;
+
+/// Os limites do controle, em batidas por minuto. Abrem para caber o andamento
+/// da própria partitura.
+const kBatidasMinimas = 20;
+const kBatidasMaximas = 300;
 
 class VisualizadorEstado extends Equatable {
   const VisualizadorEstado({
     this.situacao = SituacaoVisualizador.carregando,
     this.temMusica = false,
     this.tocando = false,
-    this.velocidade = 1.0,
+    this.batida = Batida.seminima,
+    this.andamentoOriginal = kAndamentoPadrao,
+    this.andamento = kAndamentoPadrao,
+    this.andamentoGravado,
     this.semSom = false,
     this.pagina = 0,
     this.paginas = 0,
@@ -29,8 +41,15 @@ class VisualizadorEstado extends Equatable {
 
   final bool tocando;
 
-  /// Andamento escolhido na barra (ver [kVelocidades]).
-  final double velocidade;
+  /// A figura em que o andamento é mostrado (a da marca da partitura).
+  final Batida batida;
+
+  /// O andamento inicial da partitura, o que está valendo e o gravado no
+  /// celular (`null` = nenhum), em semínimas por minuto. As mudanças de
+  /// andamento no meio da música acompanham na mesma proporção.
+  final double andamentoOriginal;
+  final double andamento;
+  final double? andamentoGravado;
 
   /// O motor de som não abriu neste aparelho: a partitura anda sem áudio.
   final bool semSom;
@@ -43,11 +62,33 @@ class VisualizadorEstado extends Equatable {
   /// refazer a `ScoreView` com a página nova.
   final int versao;
 
+  /// Por quanto o player multiplica o tempo da partitura (1 = o do MXL).
+  double get velocidade => andamento / andamentoOriginal;
+
+  int _batidas(double seminimas) =>
+      math.max(1, (seminimas / batida.seminimas).round());
+
+  int get batidasPorMinuto => _batidas(andamento);
+  int get batidasOriginais => _batidas(andamentoOriginal);
+  int get batidasMinimas =>
+      [kBatidasMinimas, batidasOriginais, batidasPorMinuto].reduce(math.min);
+  int get batidasMaximas =>
+      [kBatidasMaximas, batidasOriginais, batidasPorMinuto].reduce(math.max);
+
+  bool get noOriginal => andamento == andamentoOriginal;
+
+  /// O andamento na tela difere do que esta partitura terá ao reabrir.
+  bool get andamentoPorGravar =>
+      andamento != (andamentoGravado ?? andamentoOriginal);
+
   VisualizadorEstado copyWith({
     SituacaoVisualizador? situacao,
     bool? temMusica,
     bool? tocando,
-    double? velocidade,
+    Batida? batida,
+    double? andamentoOriginal,
+    double? andamento,
+    double? Function()? andamentoGravado,
     bool? semSom,
     int? pagina,
     int? paginas,
@@ -56,7 +97,12 @@ class VisualizadorEstado extends Equatable {
     situacao: situacao ?? this.situacao,
     temMusica: temMusica ?? this.temMusica,
     tocando: tocando ?? this.tocando,
-    velocidade: velocidade ?? this.velocidade,
+    batida: batida ?? this.batida,
+    andamentoOriginal: andamentoOriginal ?? this.andamentoOriginal,
+    andamento: andamento ?? this.andamento,
+    andamentoGravado: andamentoGravado == null
+        ? this.andamentoGravado
+        : andamentoGravado(),
     semSom: semSom ?? this.semSom,
     pagina: pagina ?? this.pagina,
     paginas: paginas ?? this.paginas,
@@ -68,7 +114,10 @@ class VisualizadorEstado extends Equatable {
     situacao,
     temMusica,
     tocando,
-    velocidade,
+    batida,
+    andamentoOriginal,
+    andamento,
+    andamentoGravado,
     semSom,
     pagina,
     paginas,
